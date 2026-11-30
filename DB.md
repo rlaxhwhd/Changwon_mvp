@@ -89,7 +89,7 @@
 
 2026-09-11 사용자 결정: 매일 새벽 학사 데이터를 우리 PostgreSQL로 동기화하고 서비스는 우리 DB를 조회한다. 원본 DB에는 SELECT만 수행한다. `academic` 스키마는 원본 9개 테이블·174개 컬럼을 보존하고, `dc`의 자체 업무 데이터와 분리한다. 컬럼 드리프트·행수 급감·전체 값 검증 실패 시 기존 복제본을 유지한다.
 
-**2026-11-25 원천 전환(0021, migration 176):** 원천은 전산원이 제공한 `INTRANET`·`REQUEST` 스키마의 `DC_V_*` 뷰 16개다(dreamcatch 계정 → `@V_BRDB`, SELECT 만, 14개 실재·`LECT_OPEN`/`LECT_CAP` 2개 미제공). `academic.dc_v_<view>` 에 원본 컬럼 그대로(PK·NOT NULL 없음, 중복 보존) 복제하고, 동기화가 건드리지 않는 로컬 테스트 인원 `academic.local_usr_inf` 와 `academic.usr_inf`(UNION ALL + `origin`)로 합친다. 앱의 학사 읽기 모델(`dc.student_login_source`·`academic_people`·`academic_organizations`·`department_staff_candidates`·스코프 체인)은 이 사본만 읽는다. 학생 = `USER_TY_CD='0001'`, 교직원 키 = 사번 `EMP_NO`, 조직 트리 키 = `(lvl, dept_cd)` 쌍(전공·학과 코드 겹침). `dc.department` 는 학사 학과의 투영이며 동기화 공개 트랜잭션 끝에 `dc.refresh_department_from_academic()` 이 삭제 없이 갱신(비활성·단대 이동·학생 조직 정합)한다. 자체 C-코드 학과 79행은 학사 코드로 이관했고(`dc.org_code_remap` 에 로그), 전공 `M` 접두어도 걷어냈다. 동기화는 스테이징(autocommit 임시 테이블)과 짧은 공개 트랜잭션을 분리하고, 순서 무관 가산 해시로 원본·사본을 대조하며, 학생 INTG_UID·DEPT_CODE·COL_CODE 중복과 로컬 인원 충돌이 있으면 공개하지 않는다. 옛 053/054 미러 9+3 테이블은 **롤백 경로로만 남아 있고 앱이 읽지 않는다** — 삭제 기한은 §9 #46. 아래 문단은 2026-09-11 당시 기록이다.
+**2026-11-25 원천 전환(0021, migration 176):** 원천은 전산원이 제공한 `INTRANET`·`REQUEST` 스키마의 `DC_V_*` 뷰 16개다(dreamcatch 계정 → `@V_BRDB`, SELECT 만, 16개 모두 실재 — `LECT_OPEN`/`LECT_CAP` 는 2026-11-30 부터 보여 실측 명세로 고정·복제). `academic.dc_v_<view>` 에 원본 컬럼 그대로(PK·NOT NULL 없음, 중복 보존) 복제하고, 동기화가 건드리지 않는 로컬 테스트 인원 `academic.local_usr_inf` 와 `academic.usr_inf`(UNION ALL + `origin`)로 합친다. 앱의 학사 읽기 모델(`dc.student_login_source`·`academic_people`·`academic_organizations`·`department_staff_candidates`·스코프 체인)은 이 사본만 읽는다. 학생 = `USER_TY_CD='0001'`, 교직원 키 = 사번 `EMP_NO`, 조직 트리 키 = `(lvl, dept_cd)` 쌍(전공·학과 코드 겹침). `dc.department` 는 학사 학과의 투영이며 동기화 공개 트랜잭션 끝에 `dc.refresh_department_from_academic()` 이 삭제 없이 갱신(비활성·단대 이동·학생 조직 정합)한다. 자체 C-코드 학과 79행은 학사 코드로 이관했고(`dc.org_code_remap` 에 로그), 전공 `M` 접두어도 걷어냈다. 동기화는 스테이징(autocommit 임시 테이블)과 짧은 공개 트랜잭션을 분리하고, 순서 무관 가산 해시로 원본·사본을 대조하며, 학생 INTG_UID·DEPT_CODE·COL_CODE 중복과 로컬 인원 충돌이 있으면 공개하지 않는다. 옛 053/054 미러 9+3 테이블은 **롤백 경로로만 남아 있고 앱이 읽지 않는다** — 삭제 기한은 §9 #46. 아래 문단은 2026-09-11 당시 기록이다.
 
 초기 복제 원천은 기존 `DREAMCATCH`의 학사 미러다. `V_BRDB` 링크는 학사DB가 아니라 같은 서버의 12c 중계 인스턴스로 가며, 진짜 `BRDB`로 가는 경로는 우리 계정에 없다(`CURRENT.md` §4-2 정정 2026-09-22). 수강·개설처럼 중계에 없는 데이터는 전산원이 12c로 밀어 줘야 받을 수 있다. 현재 적재는 테이블별 SELECT 시점이며 전체 테이블의 동일 시점 스냅샷은 보장하지 않는다. 초기 복제와 `dc` 서비스 반영은 별도 단계다. 구현·실행·복구 절차는 [ACADEMIC_SYNC.md](docs/ACADEMIC_SYNC.md)를 참조한다.
 
@@ -775,7 +775,6 @@ LLM 생성 후 본문·근거·모델·입력 스냅샷을 원자적으로 저�
 | 51 | **지급 행 FK 검증** (2026-11-30, 0028) | 186 이 `eco.roadmap_application_skill_point` → `eco.vw_eco_roadmap_application` FK(`skill_point_application_fk`)를 `NOT VALID` 로 붙였다. 서버 첫 성공 공개 뒤 고아 0 을 확인하고 `VALIDATE CONSTRAINT` 마이그레이션을 낸다 |
 | 52 | **전용 수집 DB 역할 `dc_sync`** (2026-11-30, 0028) | 수집 컨테이너가 PG 소유자(postgres) 비밀로 접속한다(기존 수동 수집과 같은 수준). academic·eco·`dc.source_sync_run` 쓰기와 `dc.refresh_department_from_academic()` 실행만 가진 역할로 좁힌다 |
 | 53 | **새벽 복제 시각** (2026-11-30, 0028) | 03:30 로 시작. 전산원 V_BRDB 중계 뷰 갱신 시각을 확인해(사용자에게 요청함) 갱신 직후로 조정한다. 업체 뷰 갱신 주기도 미확인 |
-| 54 | **전산원 `LECT_OPEN`·`LECT_CAP` 뷰 등장** (2026-11-30, 0028) | 0021 때 없던 두 뷰가 이제 보인다. 엑셀 추정 명세와 컬럼이 달라 `drift_new` 로 건너뛴다(정상 동작). 실측 메타로 명세를 고정하는 새 마이그레이션이 필요하다 — 개설 강좌 데이터를 쓸 기능이 생길 때 |
 
 ---
 

@@ -4,7 +4,7 @@
 
 이 절이 현재 정본이다. 아래 「2026-09-11 기록」은 옛 9개 미러의 이력이며, 그 테이블은 롤백 경로로만 남아 있고 앱이 읽지 않는다(삭제 기한 `DB.md` §9 #46).
 
-- **원천**: dreamcatch 계정 → `@V_BRDB` 링크 대상의 `INTRANET`(USR·ADD_JOB_PART·COL·DEPT·MAJOR·ORG·PART)·`REQUEST`(STU_SUGANG·SUBJ·CURRI·CAP·STU_CAP·USR_MAJOR·CODE·LECT_OPEN·LECT_CAP) 뷰 16개. 명세 `backend/academic/dc_view_columns.json`(`ALL_TAB_COLUMNS@V_BRDB` 2026-11-25, LECT_OPEN/LECT_CAP 은 엑셀 추정). SQL 은 메타 SELECT 1종 + 뷰별 명시 컬럼 SELECT 만 허용한다.
+- **원천**: dreamcatch 계정 → `@V_BRDB` 링크 대상의 `INTRANET`(USR·ADD_JOB_PART·COL·DEPT·MAJOR·ORG·PART)·`REQUEST`(STU_SUGANG·SUBJ·CURRI·CAP·STU_CAP·USR_MAJOR·CODE·LECT_OPEN·LECT_CAP) 뷰 16개. 명세 `backend/academic/dc_view_columns.json`(`ALL_TAB_COLUMNS@V_BRDB` 2026-11-25. LECT_OPEN/LECT_CAP 은 2026-11-30 실측 — 이름·순서·타입·길이·NULL 이 엑셀 추정과 같아 `DATA_LENGTH` 만 채웠고 176 표 그대로, 마이그레이션 없음). 2026-11-30 첫 복제: LECT_OPEN 160,072행·LECT_CAP 251,399행, daily 계획에 포함. SQL 은 메타 SELECT 1종 + 뷰별 명시 컬럼 SELECT 만 허용한다.
 - **사본**: `academic.dc_v_<view>`(PK·NOT NULL 없음, 원본 중복 보존, CHAR 패딩 보존). 로컬 테스트 인원 `academic.local_usr_inf` 는 동기화가 건드리지 않고, `academic.usr_inf` 가 둘을 합친다(`origin` = source|local).
 - **실행**(PowerShell, 저장소 루트 — 비밀번호는 Git 제외 secrets 파일, 값을 출력하지 않는다):
 

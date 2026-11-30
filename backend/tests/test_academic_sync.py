@@ -228,12 +228,16 @@ def test_missing_view_with_rows_and_drift_abort_but_new_view_drift_is_skipped(mi
     drifted[1][7] = '80'
     with pytest.raises(RuntimeError, match='drift'):
         run(migrated, FakeDcSource(base_rows(), present=ALL_BUT_LECT, metadata={'DC_V_COL_INF': drifted}))
-    # 처음 나타난 엑셀 추정 뷰가 명세와 다르면 그 뷰만 건너뛰고 나머지는 공개한다.
-    estimated = [list(r) for r in spec_of('DC_V_LECT_OPEN_INF')]
-    estimated[0][9] = '4'
+    # 지난 실행에서 missing 이던 뷰가 처음 나타났는데 명세와 다르면 그 뷰만 건너뛰고 나머지는 공개한다.
+    # (2026-11-30 LECT 두 뷰는 실측으로 명세를 고정했다 — 여기서는 길이를 바꿔 드리프트를 만든다.)
+    drifted_new = [list(r) for r in spec_of('DC_V_LECT_OPEN_INF')]
+    drifted_new[0][7] = '8'
     result = run(migrated, FakeDcSource(base_rows(), present=ALL_BUT_LECT | {'DC_V_LECT_OPEN_INF'},
-                                        metadata={'DC_V_LECT_OPEN_INF': estimated}))
+                                        metadata={'DC_V_LECT_OPEN_INF': drifted_new}))
     assert result['views']['REQUEST.DC_V_LECT_OPEN_INF'] == {'status': 'drift_new'}
+    # 실측과 같은 메타로 나타나면 받아들인다(가짜 원천은 이 뷰에 행이 없어 빈 사본 그대로 = unchanged).
+    result = run(migrated, FakeDcSource(base_rows(), present=ALL_BUT_LECT | {'DC_V_LECT_OPEN_INF'}))
+    assert result['views']['REQUEST.DC_V_LECT_OPEN_INF']['status'] in {'published', 'unchanged'}
 
 
 def test_duplicate_department_code_blocks_publish(migrated):

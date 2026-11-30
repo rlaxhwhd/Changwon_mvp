@@ -443,7 +443,7 @@
 
 ## 8. 2026-11-24 별도 조회 기록 (원본 정의와 별개)
 
-기존 `dreamcatch` 계정에서 `V_BRDB` 링크는 원격 `DREAMCATCH` 사용자로 접속됨을 확인했다. 이 경로의 `ALL_OBJECTS@V_BRDB`에서는 16개 중 14개 VIEW가 `VALID`로 보였고, 확인된 224개 컬럼은 엑셀과 이름·순서·자료형·길이가 일치했다. 해당 경로에서 `REQUEST.DC_V_LECT_OPEN_INF`와 `REQUEST.DC_V_LECT_CAP_INF`는 목록에 보이지 않았고 직접 조회도 `ORA-00942` (`ORA-02063` 동반)였다. **미생성과 권한 미부여는 현재 계정에서 구분되지 않는다.**
+기존 `dreamcatch` 계정에서 `V_BRDB` 링크는 원격 `DREAMCATCH` 사용자로 접속됨을 확인했다. 이 경로의 `ALL_OBJECTS@V_BRDB`에서는 16개 중 14개 VIEW가 `VALID`로 보였고, 확인된 224개 컬럼은 엑셀과 이름·순서·자료형·길이가 일치했다. 해당 경로에서 `REQUEST.DC_V_LECT_OPEN_INF`와 `REQUEST.DC_V_LECT_CAP_INF`는 목록에 보이지 않았고 직접 조회도 `ORA-00942` (`ORA-02063` 동반)였다. **미생성과 권한 미부여는 현재 계정에서 구분되지 않는다.** → **해소(2026-11-30):** 두 뷰가 `ALL_TAB_COLUMNS@V_BRDB` 에 보이고 정의가 이 문서 §의 컬럼표와 일치한다. 우리 사본 `academic.dc_v_lect_open_inf`·`dc_v_lect_cap_inf` 로 매일 복제한다(`docs/ACADEMIC_SYNC.md`).
 
 행 존재 여부를 확인하는 제한된 조회에서는 7개 VIEW가 각 1행을 반환했다 (`DC_V_ADD_JOB_PART`, `DC_V_COL_INF`, `DC_V_DEPT_INF`, `DC_V_MAJOR_INF`, `DC_V_ORG_INF`, `DC_V_PART_INF`, `DC_V_STU_SUGANG_INF`). 다음 `DC_V_SUBJ_INF` 조회 중 `ORA-12592`가 발생해 나머지 행 조회를 중단했다. 따라서 14개 전체가 데이터가 있거나 정상 조회된다고 확정할 수 없다. `DC_V_USR_INF`는 패키지 의존성 때문에 행 조회를 수행하지 않았다.
 
