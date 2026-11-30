@@ -353,6 +353,12 @@
   stroke-width: 2.5
 }
 
+/* 0029 비교과 탭 — 교과(#competency-mine 그라데이션)와 색만 다르게. 같은 id 를 쓰면 색이 안 바뀌므로 단색으로 덮는다. */
+.al-page .radar[data-kind="program"] .mine {
+  fill: var(--competency-program);
+  stroke: var(--competency-program)
+}
+
 .al-page .radar text {
   font-family: inherit;
   font-size: 12px;

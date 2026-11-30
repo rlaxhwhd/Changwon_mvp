@@ -1,6 +1,10 @@
-"""0026 — 핵심역량 교과(학사 CORE) + 비교과(이뤄드림 지급) 합산 계약.
+"""0026 — 핵심역량 교과(학사 CORE) + 비교과(이뤄드림 지급) 합산 뷰(183) 계약.
+0029 — 화면 API 는 합산 뷰를 더 읽지 않는다. 교과(강의계획서 배정 누적)·비교과(이뤄드림 지급)를
+courseCompetencyScores·programCompetencyScores 로 따로 내린다. 183 뷰는 DEPRECATED 로 남아 있으므로
+뷰 단위 테스트는 유지하고 API 단언만 새 계약으로 바꿨다(0029 architecture-review §6, C2~C4).
+187 뷰 자체의 단위 테스트는 test_core_competency_split_contract.py.
 
-architecture-review §6 1~11 · 조건 C2~C4. 모든 행은 롤백 전용 트랜잭션(db) 안의 합성값이다(실학생·업체 접속 없음).
+모든 행은 롤백 전용 트랜잭션(db) 안의 합성값이다(실학생·업체 접속 없음).
 API 호출은 픽스처를 만든 뒤 `SET LOCAL ROLE dc_app` 으로 앱 계정 권한에서 돈다.
 """
 
@@ -11,15 +15,16 @@ from uuid import uuid4
 import psycopg
 import pytest
 
-from academic_test_support import add_academic_dept, add_academic_user
+from academic_test_support import add_academic_dept, add_academic_user, add_enrollment, add_lecture_allocation
 from test_academic_profile_display import caps, service_student
 from test_api import headers
 from test_psych_referrals import db  # noqa: F401
 
 VIEW_COLUMNS = ['student_uid', 'competency_code', 'academic_score', 'program_score', 'score']
-SOURCES = (None, 'DEVELOPMENT_CARE7_TEST', 'ACADEMIC_PROGRAM')
+SOURCES = (None, 'DEVELOPMENT_CARE7_TEST')   # 0029: API 는 'ACADEMIC_PROGRAM'·'ACADEMIC' 을 내지 않는다
 CODES = ('LOCAL_LEADER', 'CREATIVE', 'CONVERGENCE', 'COMMUNICATION', 'GLOBAL')
 FULL_CAPS = [('ACE1', 1), ('ACE2', 2), ('ACE3', 3), ('ACE4', 4), ('ACE5', 5)]
+SCORE_KEYS = ('courseCompetencyScores', 'programCompetencyScores', 'coreCompetencyScores')
 
 
 def application(db, run_id, uid, elements):
@@ -69,6 +74,11 @@ def w(db):
     application(db, run, k['sb'], [(2, '1.5'), (5, 10)])
     for name in ('s4', 'sdup', 'snull', 'local', 'over', 'fix', 'ghost'):
         application(db, run, k[name], [(1, 2), (4, '0.25')])
+    # 0029: 이수 강좌 1개(배정 합 100). sb 는 교과·비교과 둘 다, local·override·fixture·ghost 는 받지 않아야 한다.
+    k['course'] = ('2024', '10', 'UG', 'CC' + x, '01')
+    add_lecture_allocation(db, k['course'], [('ACE1', 10), ('ACE2', 20), ('ACE3', 30), ('ACE4', 15), ('ACE5', 25)])
+    for name in ('sb', 'local', 'over', 'fix', 'ghost'):
+        add_enrollment(db, k[name], k['course'])
     return k
 
 
@@ -100,21 +110,29 @@ def test_view_columns_and_privileges(db, w):
 
 # §6-1~5 · C3 · C4
 def test_academic_program_merge_values_and_partial_rules(client, db, w):
+    # 183 합산 뷰는 그대로 계산한다(DEPRECATED, 187 은 COMMENT 만 바꿨다).
+    merged = {r['competency_code']: r['score'] for r in db.execute(
+        'SELECT competency_code,score FROM dc.student_core_competency_combined WHERE student_uid=%s', (w['sb'],)).fetchall()}
+    assert merged == dict(zip(CODES, (1, Decimal('3.5'), 3, 4, 15)))
     db.execute('SET LOCAL ROLE dc_app')
+    # 0029: (교과, 비교과) — 서로 더하지 않는다. 학사 CORE(DC_V_STU_CAP_INF) 는 더 이상 화면 점수가 아니다.
     expected = {
-        'sa': scores([12, 5, '7.5', 0, 147]),          # 교과만 → 교과값 그대로
-        'sp': scores(['0.3', 0, 16, 0, 0]),             # 비교과만 → 없는 축 0
-        'sb': scores([1, '3.5', 3, 4, 15]),             # 둘 다 → 축별 합
+        'sa': (None, None),                                         # 학사 CORE 만 → 세 키 null
+        'sp': (None, scores(['0.3', 0, 16, 0, 0])),                 # 비교과만 → 없는 축 0
+        'sb': (scores([10, 20, 30, 15, 25]), scores([0, '1.5', 0, 0, 10])),   # 둘 다 → 각자 원천 값
+        'sn': (None, None),
+        # 학사 CORE 가 부분·중복·NULL 이어도 비교과에는 영향이 없다(합산하지 않는다).
+        's4': (None, scores([2, 0, 0, '0.25', 0])),
+        'sdup': (None, scores([2, 0, 0, '0.25', 0])),
+        'snull': (None, scores([2, 0, 0, '0.25', 0])),
     }
-    for name, values in expected.items():
-        data = get(client, f'/students/{w[name]}', w[name])
-        assert data['coreCompetencySource'] == 'ACADEMIC_PROGRAM', name
-        assert data['coreCompetencyScores'] == values, name
-        assert all(isinstance(v, float) for v in data['coreCompetencyScores'].values())
-    # 둘 다 없음 · 교과 4행 · 5행4코드 · NULL 점수(비교과가 있어도 부분 합을 그리지 않는다)
-    for name in ('sn', 's4', 'sdup', 'snull'):
-        data = get(client, f'/students/{w[name]}', 'career_kim')
+    for name, (course, program) in expected.items():
+        data = get(client, f'/students/{w[name]}', w[name] if name in ('sa', 'sp', 'sb') else 'career_kim')
+        assert (data['courseCompetencyScores'], data['programCompetencyScores']) == (course, program), name
         assert (data['coreCompetencyScores'], data['coreCompetencySource']) == (None, None), name
+        for values in (course, program):
+            if values is not None:
+                assert all(isinstance(v, float) for v in values.values())
 
 
 # §6-6 · §6-7 · C2
@@ -126,10 +144,16 @@ def test_local_override_fixture_and_unknown_numbers_get_nothing(client, db, w):
     # 180 교과 뷰에는 그대로 있다 — 차단은 합산 뷰의 대상 규칙이다.
     assert db.execute('SELECT count(*) AS n FROM dc.academic_student_core_competency WHERE student_uid=%s',
                       (w['over'],)).fetchone()['n'] == 5
+    # 0029 두 뷰도 같은 대상 규칙이다 — 수강+배정·지급 행이 모두 있어도 행이 없다.
+    for view in ('student_core_competency_course', 'student_core_competency_program'):
+        for name in ('local', 'over', 'fix', 'ghost'):
+            n = db.execute(f'SELECT count(*) AS n FROM dc.{view} WHERE student_uid=%s', (w[name],)).fetchone()['n']
+            assert n == 0, (view, name)
     db.execute('SET LOCAL ROLE dc_app')
     for name in ('local', 'over', 'fix'):
         data = get(client, f'/students/{w[name]}', 'career_kim')
-        assert (data['coreCompetencyScores'], data['coreCompetencySource']) == (None, None), name
+        assert [data[k] for k in SCORE_KEYS] == [None, None, None], name
+        assert data['coreCompetencySource'] is None, name
 
 
 # §6-8 · C4
@@ -141,7 +165,8 @@ def test_response_keys_unchanged_and_bootstrap_matches_detail(client, db, w):
     rows = {r['id']: r for r in boot['students'] + boot['counselOwners']}
     for name in ('sa', 'sp', 'sb', 'sn', 'over'):
         detail = get(client, f'/students/{w[name]}', 'career_kim')
-        assert (rows[w[name]]['coreCompetencyScores'], rows[w[name]]['coreCompetencySource']) == (
-            detail['coreCompetencyScores'], detail['coreCompetencySource']), name
+        assert [rows[w[name]][k] for k in (*SCORE_KEYS, 'coreCompetencySource')] == [
+            detail[k] for k in (*SCORE_KEYS, 'coreCompetencySource')], name
+    assert rows[w['sb']]['courseCompetencyScores'] is not None and rows[w['sp']]['programCompetencyScores'] is not None
     assert all(r['coreCompetencySource'] in SOURCES for r in rows.values())
-    assert 'ACADEMIC' not in {r['coreCompetencySource'] for r in rows.values()}
+    assert all(set(SCORE_KEYS) <= set(r) for r in rows.values())

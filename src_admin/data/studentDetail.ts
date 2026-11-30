@@ -12,7 +12,7 @@ import type { StudentData } from '../../src_v2/data/students'
 import type { RoadmapAxis, RoadmapAxisPlan } from '../../src_v2/data/schema/roadmap'
 import type { StudentStat } from '../../src_v2/components/StudentStatCards'
 import { getCompetencyAxes, getCompetencyOverall } from '../../src_v2/data/competency'
-import type { CompetencyAxisView } from '../../src_v2/data/competency'
+import type { CompetencyAxisView, CompetencyKind } from '../../src_v2/data/competency'
 import {
   getVisibleDiagnosisModules, buildCareerJourney,
   type CareerJourney, type DiagnosisModule, type StudentType,
@@ -47,12 +47,13 @@ export interface CompetencyRadar {
   weakest: CompetencyAxis
 }
 
-export function getCompetencyRadar(student: StudentData): CompetencyRadar {
-  const axes = getCompetencyAxes(student)
+/** 0029: 교과·비교과 종류별(카드 하단 탭). overall·overallTarget·weakest 는 화면에 그리지 않는다. */
+export function getCompetencyRadar(student: StudentData, kind: CompetencyKind): CompetencyRadar {
+  const axes = getCompetencyAxes(student, kind)
   const weakest = axes.reduce((lo, a) => ((a.gap ?? a.plot) < (lo.gap ?? lo.plot) ? a : lo), axes[0])
   return {
     axes,
-    overall: getCompetencyOverall(student),
+    overall: getCompetencyOverall(student, kind),
     overallTarget: axes[0]?.target ?? 75,
     weakest,
   }

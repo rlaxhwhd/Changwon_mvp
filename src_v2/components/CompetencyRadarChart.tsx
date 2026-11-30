@@ -1,5 +1,5 @@
-import { formatCompetencyScore } from '../data/competency'
-import type { CompetencyAxisView } from '../data/competency'
+import { COMPETENCY_EMPTY_TEXT, formatCompetencyScore } from '../data/competency'
+import type { CompetencyAxisView, CompetencyKind } from '../data/competency'
 import { COMPETENCY_ORDER, COMPETENCY_LABELS } from '../lib/scoring'
 import { LockedContent } from './LockedContent'
 
@@ -50,10 +50,12 @@ interface Props {
   classes?: Partial<RadarClassNames>
   /** '나의 현재' 면을 그라데이션으로 채울 때 그 <defs> 의 id. */
   currentFill?: string
+  /** 교과·비교과(0029). <svg data-kind> 로 내려가 화면 CSS 가 면·선 색을 바꾼다. 빈 상태 문구도 종류를 따른다. */
+  kind?: CompetencyKind
   children?: React.ReactNode
 }
 
-export default function CompetencyRadarChart({ axes, classes, currentFill, children }: Props) {
+export default function CompetencyRadarChart({ axes, classes, currentFill, kind, children }: Props) {
   const c = { ...DEFAULT_CLASSES, ...classes }
   const empty = axes.length === 0
   const n = empty ? COMPETENCY_ORDER.length : axes.length
@@ -64,7 +66,7 @@ export default function CompetencyRadarChart({ axes, classes, currentFill, child
   const targets = axes.every(a => a.target != null) ? axes.map(a => a.target as number) : null
 
   const chart = (
-    <svg className={c.svg} viewBox="0 0 300 280" role="img" aria-label={label}>
+    <svg className={c.svg} viewBox="0 0 300 280" role="img" aria-label={label} data-kind={kind}>
       {children}
       {[100, 66, 33].map(pct => (
         <polygon
@@ -107,5 +109,6 @@ export default function CompetencyRadarChart({ axes, classes, currentFill, child
       })}
     </svg>
   )
-  return empty ? <LockedContent className="locked-content--competency" text="핵심역량 점수가 등록되면 확인할 수 있어요.">{chart}</LockedContent> : chart
+  const emptyText = kind ? COMPETENCY_EMPTY_TEXT[kind] : '핵심역량 점수가 등록되면 확인할 수 있어요.'
+  return empty ? <LockedContent className="locked-content--competency" text={emptyText}>{chart}</LockedContent> : chart
 }

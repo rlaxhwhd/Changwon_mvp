@@ -1,5 +1,7 @@
 # 핵심 5대역량 DB
 
+**2026-11-30 사용자 확정:** 핵심 5대역량은 **교과**(전산원 강의계획서 `REQUEST.LECTURE_PLAN.ACE_ABILITY1~5` → 사본 `academic.dc_v_lect_cap_inf`, 학사 코드 `CORE` `ACE1~5`)와 **비교과**(이뤄드림 `eco.*`) 두 갈래다. **전공역량(학과별, `DC_V_CAP_INF` `MAJOR` 385개)은 이 프로젝트에서 다루지 않는다** — 학생·강좌 점수 원천도 없다. 교과 점수는 「수강 이력의 강좌별 배정 점수 누적」으로 보이나(사용자 추정) 공식 계산식은 미확정이다. 기존 학사 점수 `DC_V_STU_CAP_INF` 는 21학번까지만 있고 단순 누적식으로 재현되지 않는다(2026-11-30 집계 대조).
+
 2026-09-14 사용자 지시: 핵심역량은 교과·비교과에 배정된 비율과 인정 실적에서 집계한다. 학사 과목 배점은 향후 학사 DB에서 가져온다. 우선 DB 구조를 구성하며 진단·로드맵·내성장 퀘스트와 연결하지 않는다.
 
 ## 구성 — 마이그레이션 065
@@ -74,9 +76,27 @@
 
 프로필은 개발 환경의 fixture에 5축이 모두 있을 때만 점수를 반환한다. 출처 `DEVELOPMENT_CARE7_TEST`는 유지하고, 사용자 요청에 따라 메인·라운지의 예시 점수 안내 문구만 제거했다. 운영 환경에서는 이 테이블 값을 그래프에 제공하지 않는다. 복구 시 해당 두 학생의 개발 전용 행만 제거하면 기존 배점 누락 상태로 돌아간다. 자세한 검증은 [학생·라운지 변경 기록](STUDENT_LOUNGE_2026-09-28.md)을 참조한다.
 
-## 이뤄드림 비교과 합산 (183, 2026-11-27 · 0026)
+## 교과·비교과 분리 (187, 2026-11-30 · 0029)
 
-5대 핵심역량은 하나다. 교과 이수분은 전산원 `DC_V_STU_CAP_INF` CORE(180 뷰 `dc.academic_student_core_competency`), 비교과 이수분은 이뤄드림(업체) `VW_ECO_ROADMAP_APPLICATION.skill_scores` 지급 점수다. 화면 점수는 축마다 **교과 + 비교과 원점수 합**이며 환산·백분위·100점 정규화·목표선은 없다(0023 확정 유지). 상세 설계·조건은 `.ai/handoff-db/0026-core-competency-merge/`.
+**0026 의 「교과 + 비교과 = 한 점수」를 대체한다.** 5대 핵심역량은 **교과**와 **비교과** 두 갈래를 따로 보인다 — 합산 점수·합산 그래프는 없다. 환산·백분위·100점 정규화·목표선도 없다(원점수 그대로, 그래프는 본인 최고 축이 바깥 테두리). 상세 설계·조건은 `.ai/handoff-db/0029-core-competency-course-program-split/`.
+
+- **교과 뷰 `dc.student_core_competency_course(student_uid, competency_code, score)`:** 이수 완료(`finish_yn='Y'`) 수강(`academic.dc_v_stu_sugang_inf`) × 강의계획서 역량 배정(`academic.dc_v_lect_cap_inf`, `cap_div='CORE'`·`cap_cd` ACE1~5·`cap_point` NOT NULL) 원값 합. 강좌 키 = `(year, smt, grad_div, curi_num, course_cls)`. ACE1~5 → `LOCAL_LEADER·CREATIVE·CONVERGENCE·COMMUNICATION·GLOBAL`(180 과 같은 고정 대응). 강좌마다 5개 역량 합이 100 이라 축 하나가 수백 점이 된다(정상). 배정이 없는 강좌는 0 기여, 수강 `N`·NULL(대개 수강 중) 행은 넣지 않는다. 배정 연결 이수 행이 하나라도 있으면 5축 전부(연결 안 된 축 0), 없으면 행 없음. 배정이 전부 0 인 강좌만 이수한 학생은 5축 0 으로 나온다(빈 상태 아님).
+- **같은 강좌 반복 이수:** 같은 학생·같은 강좌번호의 이수(Y) 행이 여러 학기에 있으면 **각각 더한다**(사용자 정의 「들은 강의별로 합쳐서 누적」 문자 그대로. 재수강 표시 `chk_recuri` 는 이수 행에서 전부 비어 있어 구분 불가). 재수강이면 마지막 이수만 넣어야 한다는 규정이 확인되면 뷰만 같은 열로 `CREATE OR REPLACE` 한다 — 확인 대기 `DB.md` §9.
+- **비교과 뷰 `dc.student_core_competency_program(student_uid, competency_code, score)`:** 이뤄드림 지급 합(`eco.roadmap_application_skill_point`, essential 1~5 → 같은 5코드). numeric 합이라 0.1 + 0.2 = 0.3 정확. 지급 행이 하나라도 있으면 5축 전부, 없으면 행 없음.
+- **대상·제외(두 뷰 공통, 183 과 같은 조건):** 학사 원본 학생(`academic.dc_v_usr_inf`, `user_ty_cd='0001'`)만. `origin='local'` 계정·`dc.student_login_override` 계정·`dc.fixture_student_login` 계정은 실학생 값을 받지 않는다. 학사 원본에 없는 학번의 수강·지급 행은 아무 영향이 없다.
+- **인덱스:** `academic.ix_dc_v_lect_cap_inf_course (year, smt, grad_div, curi_num, course_cls) INCLUDE (cap_div, cap_cd, cap_point)` — 비유일(사본은 원천 행 보존). 교과 점조회는 학생 수강 행(`ix_dc_v_stu_sugang_inf_intg_uid`) → 강좌마다 배정 Index Only Scan 이다. 인덱스 전 1명 183~239ms(Seq Scan + Hash) → 후 1ms 안팎. 0028 동기화는 바뀐 행만 ctid DELETE/INSERT 하므로 인덱스가 유지된다. 두 뷰 모두 **점조회 전용**(`WHERE student_uid = $1`), 전체 SELECT 금지.
+- **프로필 API:** `courseCompetencyScores`·`programCompetencyScores` = `{5코드: float} | null`(5행·5코드일 때만). 모든 학생의 응답 키 집합은 같다. 실학생은 `coreCompetencyScores`·`coreCompetencySource` 가 null 이고, 이 둘은 개발 fixture(`'DEVELOPMENT_CARE7_TEST'`, development 환경만) 전용이다. `'ACADEMIC_PROGRAM'`·`'ACADEMIC'` 은 더 내지 않는다.
+- **화면:** 학생 메인 「나의 5대 핵심역량」·AI 라운지 「5대 핵심역량」·마이페이지 포트폴리오 「핵심역량」·교직원 학생상세 GAP 탭 「5대 핵심역량」 카드 하단에 공용 탭 `src_v2/components/CompetencyKindTabs`(「교과」「비교과」, 기본 교과, 카드 로컬 상태). 두 레이더 모두 같은 모양, 색만 다르다 — 교과 = `--competency-current`(→ sky 그라데이션), 비교과 = `--competency-program`(= `--teal`, admin 은 `var(--competency-program, var(--teal))` 폴백). 판정 순서는 `src_v2/data/competency.ts` `getCompetencyAxes(student, kind)` 한 곳 — ① 종류별 원점수 ② 출처가 정확히 `'DEVELOPMENT_CARE7_TEST'` 일 때만 0~100 개발 모드 ③ 빈 상태.
+- **신선도:** 수강 사본은 0028 **주간** 계획(`LONG_VIEWS`)이라 학기말 이수 확정이 최대 1주 늦게 보인다. 배정 사본은 매일, 비교과는 이뤄드림 수집 시점 기준.
+- **이중 집계 감시:** 교과 뷰는 (강좌, `cap_cd`) 당 1행을 전제로 더한다. 학사 동기화 보고 `lectCapKeyDuplicates`(`DC_V_LECT_CAP_INF` 의 `(year, smt, grad_div, curi_num, course_cls, cap_div, cap_cd)` 중복 묶음 수, 보고만·공개를 막지 않음)가 0 이 아니면 원천이 학과별 CORE 행 등을 내기 시작한 것이고, 교과 점수가 부풀어 보이므로 설계를 다시 본다. `dept_cd` 를 일부러 키에서 뺐다.
+- **옛 뷰:** 180 `dc.academic_student_core_competency`(옛 학사 점수 `DC_V_STU_CAP_INF`, 21학번까지만)·183 `dc.student_core_competency_combined`(합산)는 187 에서 DEPRECATED COMMENT 만 달고 남겼다 — 배포 전환 중 옛 API 가 읽기 때문이다(expand/contract). 앱은 더 읽지 않는다. DROP 은 새 API 가 로컬·서버 모두에 배포된 뒤 별도 마이그레이션(`DB.md` §9). `DC_V_STU_CAP_INF` 복제(0028)는 그대로다.
+- **롤백(수동, 순서 중요, CASCADE 금지):** migration 187 머리말 ①→④ — API·프론트를 183 합산 뷰 읽기로 먼저 되돌리고(183 이 살아 있어 즉시 가능), 두 새 뷰, 인덱스 순으로 제거한 뒤 180·183 COMMENT 를 원문으로 되돌린다.
+
+## 이뤄드림 비교과 합산 (183, 2026-11-27 · 0026) — 0029 로 대체
+
+> **0029(위 절)로 화면 점수는 교과·비교과 분리가 됐다.** 아래의 원천 사본·수집·운영 순서는 비교과 원천으로 그대로 유효하고, 「합산」·`'ACADEMIC_PROGRAM'`·`isRawCompetencySource`·부분 합 금지 서술은 이력이다.
+
+(0026 당시) 5대 핵심역량은 하나였다. 교과 이수분은 전산원 `DC_V_STU_CAP_INF` CORE(180 뷰 `dc.academic_student_core_competency`), 비교과 이수분은 이뤄드림(업체) `VW_ECO_ROADMAP_APPLICATION.skill_scores` 지급 점수였고, 화면 점수는 축마다 교과 + 비교과 원점수 합이었다. 상세 설계·조건은 `.ai/handoff-db/0026-core-competency-merge/`.
 
 - **원천 사본(스키마 `eco`, `dc_app` 권한 없음):** 186(0028) 부터 업체가 준 뷰 2개를 **모든 컬럼·모든 행** 그대로 둔다 — `eco.vw_eco_roadmap_program_topic`(54컬럼, PK `(program_id, topic_id)`) · `eco.vw_eco_roadmap_application`(11컬럼, PK `application_id`, UNIQUE `(application_id, student_id)`). 컬럼명·순서·타입은 업체 `information_schema` 실측(`backend/eco/vendor_view_columns.json`)에서 생성했고 JSON·HTML(`essential_skills`·`target_course_data`·`skill_scores`·`program_detail`)과 `TRUE/FALSE` 열은 `text` 원문, 그 밖 NOT NULL·CHECK 없음(WRITING·미지급·학번 이상 행 보존). 파생 `eco.roadmap_application_skill_point`(`skill_scores` 원소 1개 = 1행, essential 1~5·child 0·point ≥0 유한 CHECK, `(student_id, essential) INCLUDE (point)` 인덱스)의 FK 는 신청서 전체 사본을 가리킨다(`skill_point_application_fk`, `DEFERRABLE INITIALLY DEFERRED`, 186 시점 `NOT VALID` — 서버 첫 성공 공개 뒤 별도 마이그레이션으로 VALIDATE). 옛 부분 사본 `eco.roadmap_application`(지급 행이 있는 신청서 9컬럼)은 186 에서 퇴역했다. `eco.sync_run`(집계만, append-only)은 그대로다. 화면 합계는 지급 행 표만 읽는다(읽기 시점 JSON 파싱 없음).
 - **읽기 뷰:** `dc.student_core_competency_combined(student_uid, competency_code, academic_score, program_score, score)` — 점조회 전용(`WHERE student_uid = $1`), 소유자 권한, `dc_app` SELECT. essential 1~5 → `LOCAL_LEADER·CREATIVE·CONVERGENCE·COMMUNICATION·GLOBAL`(번호 대응, 이름 매칭 아님). 프로필 API 는 `coreCompetencySource='ACADEMIC_PROGRAM'` 으로 낸다(옛 `'ACADEMIC'` 은 더 내지 않는다). 프론트 원점수 판정은 `src_v2/data/competency.ts` 의 `isRawCompetencySource()` 한 곳이다.

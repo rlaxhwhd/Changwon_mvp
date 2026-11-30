@@ -70,6 +70,9 @@
 
   --competency-current: var(--violet);
   --competency-target:  var(--coral);
+  /* 0029 비교과 핵심역량(이뤄드림) — 교과(--competency-current)와 구분하는 색. 새 색이 아니라 기존 teal 별칭.
+     admin 에는 이 토큰이 없다 → 공용 CSS 는 var(--competency-program, var(--teal)). */
+  --competency-program: var(--teal);
 
   --program-accent: var(--sky);
   --job-accent:     var(--mint);

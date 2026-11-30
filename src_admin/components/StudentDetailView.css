@@ -283,6 +283,14 @@
       stroke: var(--violet);
       stroke-width: 2.5
     }
+/* 0029 비교과 탭 — 교과(보라)와 색만 다르게. admin 에는 --competency-program 이 없어 --teal 로 떨어진다. */
+.sdv .radar[data-kind="program"] .mine {
+      fill: color-mix(in srgb, var(--competency-program, var(--teal)) 18%, transparent);
+      stroke: var(--competency-program, var(--teal))
+    }
+.sdv .chart-layout[data-kind="program"] .axis-track i {
+      background: var(--competency-program, var(--teal))
+    }
 .sdv .radar text {
       font-family: inherit;
       font-size: 12px;

@@ -1514,6 +1514,29 @@
   border-radius: 3px;
 }
 
+/* 0029 비교과 탭 — 교과(보라→하늘 그라데이션)와 색만 다르게. 그라데이션 id 를 재사용하면 색이 안 바뀌므로 단색으로 덮는다. */
+.mn-page .radar-chart[data-kind="program"] .radar-current {
+  fill: var(--competency-program);
+  stroke: var(--competency-program);
+}
+
+.mn-page .competency-layout[data-kind="program"] .axis-track i {
+  background: var(--competency-program);
+}
+
+.mn-page .competency-layout[data-kind="program"] .axis-head strong {
+  color: var(--teal-ink);
+}
+
+/* 0029 하단 탭 — 이 카드는 옆 「나의 진로 여정」과 높이(332px)를 맞춘 고정 높이라 탭 줄 여백을 줄여 안에 넣는다. */
+.mn-page .hero-competency [data-slot="card-content"] {
+  padding-bottom: 10px;
+}
+
+.mn-page .hero-competency .competency-kind-tabs {
+  margin-top: 2px;
+}
+
 @media (max-width: 1360px) and (min-width: 761px) {
   .mn-page .topbar-inner {
     padding: 8px 24px 0;

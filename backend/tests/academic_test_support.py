@@ -32,3 +32,17 @@ def add_academic_dept(db, college_code, college_name, dept_code, dept_name, univ
     db.execute('''INSERT INTO academic.dc_v_dept_inf(dept_code,col_code,dept_name,class3,day_flag,degree_code,gubun_code,use_flag,univ_code)
       SELECT %s,%s,%s,'1','1','1','0','1',%s WHERE NOT EXISTS (SELECT 1 FROM academic.dc_v_dept_inf WHERE dept_code=%s)''',
       (dept_code, college_code, dept_name, univ_code, dept_code))
+
+
+def add_lecture_allocation(db, course, points, cap_div='CORE', dept_cd='ALL'):
+    """Syllabus competency allocation rows (DC_V_LECT_CAP_INF stand-in, 0029).
+    course = (year, smt, grad_div, curi_num, course_cls); points = [(cap_cd, cap_point)]."""
+    for cap_cd, point in points:
+        db.execute('''INSERT INTO academic.dc_v_lect_cap_inf(year,smt,grad_div,curi_num,course_cls,cap_div,dept_cd,cap_cd,cap_point)
+          VALUES(%s,%s,%s,%s,%s,%s,%s,%s,%s)''', (*course, cap_div, dept_cd, cap_cd, point))
+
+
+def add_enrollment(db, intg_uid, course, finish_yn='Y'):
+    """One enrollment row (DC_V_STU_SUGANG_INF stand-in, 0029). course as in add_lecture_allocation."""
+    db.execute('''INSERT INTO academic.dc_v_stu_sugang_inf(intg_uid,year,smt,grad_div,curi_num,course_cls,finish_yn)
+      VALUES(%s,%s,%s,%s,%s,%s,%s)''', (intg_uid, *course, finish_yn))

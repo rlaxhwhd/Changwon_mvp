@@ -216,6 +216,7 @@ REPORT_CHECKS = {
     'stuCapKeyDuplicates': ('DC_V_STU_CAP_INF', ['intg_uid', 'cap_div', 'dept_cd', 'cap_cd']),
     'usrMajorKeyDuplicates': ('DC_V_USR_MAJOR_INF', ['intg_uid', 'major_type', 'major_seq']),
     'codeKeyDuplicates': ('DC_V_CODE_INF', ['code_grp', 'code']),
+    'lectCapKeyDuplicates': ('DC_V_LECT_CAP_INF', ['year', 'smt', 'grad_div', 'curi_num', 'course_cls', 'cap_div', 'cap_cd']),
 }
 EMP_NO_SHARED_NAMES = ('DC_V_USR_INF', 'SELECT count(*) FROM (SELECT emp_no FROM {} WHERE emp_no IS NOT NULL '
                        'GROUP BY emp_no HAVING count(DISTINCT usr_nm)>1) d')

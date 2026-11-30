@@ -60,6 +60,10 @@ def profile(conn,row):
         data['collegeName'] = organization['college_name'] if organization else ''
     # 이행률은 목록 뷰·상세 API 와 같은 SQL 함수가 센다. 화면이 칸 배열을 받아 세지 않는다.
     data['progress']=conn.execute('SELECT pct FROM dc.roadmap_progress(%s,now())',(row['intg_uid'],)).fetchone()['pct']
+    # 0029 — 교과·비교과 원점수는 따로 내린다(합산 없음). 키 집합을 모든 학생에서 같게 하려고
+    # 아래 개발 fixture 분기(일찍 return)보다 먼저 넣는다.
+    data['courseCompetencyScores']=None
+    data['programCompetencyScores']=None
     # Raw accumulated points are not a general 100-point scoring policy.
     # Only the explicitly supplied development fixture uses them as graph scores.
     examples=[]
@@ -71,14 +75,18 @@ def profile(conn,row):
         data['coreCompetencyScores']={s['competency_code']:s['score'] for s in examples}
         data['coreCompetencySource']='DEVELOPMENT_CARE7_TEST'
         return data
-    # 핵심역량 원점수 = 교과(학사 CORE, 0023) + 비교과(이뤄드림 지급 합, 0026). 100점 환산·목표선 없음 —
-    # 화면이 본인 최고 축 기준으로 그린다. 대상 제외·부분 합 금지는 뷰가 판정하고, 여기선 5행·5코드만 방어 확인한다.
-    combined=conn.execute('SELECT competency_code,score FROM dc.student_core_competency_combined WHERE student_uid=%s',
-                          (row['intg_uid'],)).fetchall()
-    combined_scores={r['competency_code']:float(r['score']) for r in combined}
-    if len(combined)==5 and len(combined_scores)==5:
-        data['coreCompetencyScores']=combined_scores
-        data['coreCompetencySource']='ACADEMIC_PROGRAM'
+    # 0029 핵심역량 원점수 두 종류(사용자 확정 2026-11-30, 187). 환산·목표선·합산 없음 — 화면이 탭마다
+    # 본인 최고 축 기준으로 그린다. 교과 = 이수 강좌 강의계획서 배정 합, 비교과 = 이뤄드림 지급 합.
+    # 대상 제외는 뷰가 판정하고, 여기선 5행·5코드만 방어 확인한다.
+    course=conn.execute('SELECT competency_code,score FROM dc.student_core_competency_course WHERE student_uid=%s',(row['intg_uid'],)).fetchall()
+    program=conn.execute('SELECT competency_code,score FROM dc.student_core_competency_program WHERE student_uid=%s',(row['intg_uid'],)).fetchall()
+    for key,rows in (('courseCompetencyScores',course),('programCompetencyScores',program)):
+        values={r['competency_code']:float(r['score']) for r in rows}
+        if len(rows)==5 and len(values)==5:
+            data[key]=values
+    if data['courseCompetencyScores'] is not None or data['programCompetencyScores'] is not None:
+        data['coreCompetencyScores']=None
+        data['coreCompetencySource']=None
         return data
     scores=conn.execute('''SELECT competency_code,accumulated_points
       FROM dc.student_core_competency_points WHERE student_uid=%s''',(row['intg_uid'],)).fetchall()

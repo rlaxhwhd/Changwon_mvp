@@ -1,0 +1,51 @@
+/* 핵심역량 「교과 / 비교과」 탭 (0029) — 학생·교직원 두 SPA 공용.
+   admin :root 에는 학생 토큰(--competency-*·--muted-foreground)이 없다 → 모든 색은 var(--x, 폴백).
+   교과 = 지금의 핵심역량 색(--competency-current, admin 은 --violet), 비교과 = --competency-program(→ --teal). */
+.competency-kind-tabs {
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+  margin-top: 14px;
+}
+
+.competency-kind-tabs button {
+  --kind-color: var(--competency-current, var(--violet, var(--purple)));
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 0 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm, 8px);
+  background: transparent;
+  color: var(--muted-foreground, var(--text-sub));
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.competency-kind-tabs button[data-kind="program"] {
+  --kind-color: var(--competency-program, var(--teal));
+}
+
+/* 탭 앞의 점 = 그 탭 그래프의 색(범례 역할). */
+.competency-kind-tabs button::before {
+  content: '';
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--kind-color);
+}
+
+.competency-kind-tabs button[aria-selected="true"] {
+  border-color: var(--kind-color);
+  background: color-mix(in srgb, var(--kind-color) 10%, transparent);
+  color: var(--foreground, var(--text));
+  font-weight: 700;
+}
+
+.competency-kind-tabs button:focus-visible {
+  outline: 2px solid var(--kind-color);
+  outline-offset: 2px;
+}

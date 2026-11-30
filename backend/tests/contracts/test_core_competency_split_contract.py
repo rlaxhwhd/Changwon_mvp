@@ -1,0 +1,227 @@
+"""0029 — 핵심역량 교과·비교과 분리(187) 계약.
+
+교과 = 이수 완료(finish_yn='Y') 수강 × 강의계획서 CORE 배정 원값 합, 비교과 = 이뤄드림 지급 합.
+환산·정규화·두 원천 합산 없음. API 는 courseCompetencyScores·programCompetencyScores 로 따로 내린다.
+work-order rev2 §4 · architecture-review §6 · 조건 C1~C4.
+모든 행은 롤백 전용 트랜잭션(db) 안의 합성값이다(실학생·업체 접속 없음).
+"""
+from decimal import Decimal
+from uuid import uuid4
+
+import psycopg
+import pytest
+from psycopg import sql
+
+from academic_test_support import add_academic_dept, add_academic_user, add_enrollment, add_lecture_allocation
+from test_academic_profile_display import service_student
+from test_api import headers
+from contracts.test_core_competency_contract import application
+from test_psych_referrals import db  # noqa: F401
+
+VIEWS = ('student_core_competency_course', 'student_core_competency_program')
+VIEW_COLUMNS = ['student_uid', 'competency_code', 'score']
+CODES = ('LOCAL_LEADER', 'CREATIVE', 'CONVERGENCE', 'COMMUNICATION', 'GLOBAL')
+SCORE_KEYS = ('courseCompetencyScores', 'programCompetencyScores', 'coreCompetencyScores')
+ALLOC_A = [('ACE1', 10), ('ACE2', 20), ('ACE3', 30), ('ACE4', 15), ('ACE5', 25)]
+ALLOC_B = [('ACE1', 50), ('ACE2', 0), ('ACE3', 0), ('ACE4', 0), ('ACE5', 50)]
+EVEN = [(f'ACE{i}', 20) for i in range(1, 6)]
+ZERO = [(f'ACE{i}', 0) for i in range(1, 6)]
+
+
+@pytest.fixture
+def w(db):
+    x = uuid4().hex[:6]
+    k = dict(x=x, college='S' + x[0], dept='S' + x + '1')
+    names = ('c1', 'crep', 'cnon', 'cun', 'czero', 'cb', 'p1', 'pnone', 'local', 'over', 'fix', 'staff', 'dev')
+    for name in names:
+        k[name] = f'sp{name}-{x}'
+    k['ghost'] = 'spghost-' + x
+    c, d = k['college'], k['dept']
+    db.execute("INSERT INTO dc.department VALUES(%s,%s,%s,%s,'test')", (c, d, 'Split College ' + x, 'Split Dept ' + x))
+    add_academic_dept(db, c, 'Split College ' + x, d, 'Split Dept ' + x)
+    base = dict(usr_nm='Split Test', hofc_sta_cd='0001', univ_cd='00', stu_schgr='3', daehak_cd=c, hakbu_cd=d)
+    for name in names:
+        if name == 'local':
+            add_academic_user(db, k[name], local=True, **base)            # 테스트 계정 ① origin='local'
+        elif name == 'staff':
+            add_academic_user(db, k[name], **{**base, 'user_ty_cd': '0002'})   # 학생이 아닌 학사 인원
+        elif name != 'dev':
+            add_academic_user(db, k[name], **base)
+        service_student(db, k[name], c, d)
+    db.execute('''INSERT INTO dc.student_login_override(intg_uid,name,college_code,dept_code,college_name,dept_name)
+      VALUES(%s,'Override Test',%s,%s,'Split College','Split Dept')''', (k['over'], c, d))
+    db.execute('INSERT INTO dc.fixture_student_login(student_no,student_uid) VALUES(%s,%s)', ('spfxno-' + x, k['fix']))
+    # 개발 fixture 학생(person.source='fixture' + 5행) — development 환경에서만 0~100 개발 경로.
+    for code, score in zip(CODES, (70, 84, 63, 77, 56)):
+        db.execute('INSERT INTO dc.development_core_competency_score(student_uid,competency_code,score) VALUES(%s,%s,%s)',
+                   (k['dev'], code, score))
+
+    def course(tag, year='2024', smt='10'):
+        return (year, smt, 'UG', ('Q' + x + tag)[:14], '01')
+    k['A'], k['B'], k['N'], k['M'], k['U'], k['Z'] = (course(t) for t in 'ABNMUZ')
+    k['R1'], k['R2'] = course('R', '2023', '10'), course('R', '2024', '20')     # 같은 강좌번호, 다른 학기
+    add_lecture_allocation(db, k['A'], ALLOC_A)
+    add_lecture_allocation(db, k['B'], ALLOC_B)
+    add_lecture_allocation(db, k['N'], EVEN)
+    add_lecture_allocation(db, k['M'], EVEN)
+    add_lecture_allocation(db, k['R1'], EVEN)
+    add_lecture_allocation(db, k['R2'], EVEN)
+    add_lecture_allocation(db, k['Z'], ZERO)
+    # 무시해야 할 배정 행: CORE 가 아닌 분류 · ACE 밖 코드 · NULL 점수
+    add_lecture_allocation(db, k['A'], [('ACE1', 999)], cap_div='MAJOR', dept_cd='D1')
+    add_lecture_allocation(db, k['A'], [('MAJ01', 999)])
+    add_lecture_allocation(db, k['B'], [('ACE3', None)])
+    # c1: A·B 이수(Y) + N·NULL 수강 + 배정 없는 강좌 이수
+    add_enrollment(db, k['c1'], k['A'])
+    add_enrollment(db, k['c1'], k['B'])
+    add_enrollment(db, k['c1'], k['N'], 'N')
+    add_enrollment(db, k['c1'], k['M'], None)
+    add_enrollment(db, k['c1'], k['U'])
+    # crep: 같은 강좌번호를 두 학기에 이수 → 두 번 더한다(Q1 기본값)
+    add_enrollment(db, k['crep'], k['R1'])
+    add_enrollment(db, k['crep'], k['R2'])
+    # cnon: N·NULL 만 / cun: 배정 없는 강좌만 / czero: 배정 전부 0 강좌만
+    add_enrollment(db, k['cnon'], k['N'], 'N')
+    add_enrollment(db, k['cnon'], k['R1'], None)
+    add_enrollment(db, k['cun'], k['U'])
+    add_enrollment(db, k['czero'], k['Z'])
+    # cb: 교과 + 비교과 / 대상 제외 계정: 둘 다 넣는다
+    for name in ('cb', 'local', 'over', 'fix', 'staff', 'ghost'):
+        add_enrollment(db, k[name], k['A'])
+    run = db.execute('''INSERT INTO eco.sync_run(id,started_at,status,report)
+      VALUES(%s,now(),'PUBLISHED','{}') RETURNING id''', (uuid4(),)).fetchone()['id']
+    application(db, run, k['p1'], [(1, '0.1'), (1, '0.2'), (3, 16)])
+    application(db, run, k['pnone'], [])
+    application(db, run, k['cb'], [(2, '1.5'), (5, 10)])
+    for name in ('local', 'over', 'fix', 'staff', 'ghost'):
+        application(db, run, k[name], [(1, 2), (4, '0.25')])
+    return k
+
+
+def rows(db, view, uid):
+    return {r['competency_code']: r['score'] for r in db.execute(
+        f'SELECT competency_code,score FROM dc.{view} WHERE student_uid=%s', (uid,)).fetchall()}
+
+
+def scores(values):
+    return dict(zip(CODES, map(Decimal, map(str, values))))
+
+
+def get(client, path, who):
+    response = client.get('/api/v1' + path, headers=headers(who))
+    assert response.status_code == 200, response.text
+    return response.json()
+
+
+# §6-12 · §6-11 · C1
+def test_columns_privileges_and_deprecated_views_kept(db, w):
+    for view in VIEWS:
+        columns = [r['column_name'] for r in db.execute('''SELECT column_name FROM information_schema.columns
+          WHERE table_schema='dc' AND table_name=%s ORDER BY ordinal_position''', (view,)).fetchall()]
+        assert columns == VIEW_COLUMNS, view
+    # 180·183 은 지우지 않고 DEPRECATED 표시만 했다.
+    for view in ('student_core_competency_combined', 'academic_student_core_competency'):
+        comment = db.execute("SELECT obj_description(('dc.' || %s)::regclass) AS c", (view,)).fetchone()['c']
+        assert comment.startswith('DEPRECATED (0029'), view
+    index = db.execute("SELECT indexdef FROM pg_indexes WHERE schemaname='academic' AND indexname='ix_dc_v_lect_cap_inf_course'").fetchone()
+    assert index and 'UNIQUE' not in index['indexdef'] and 'INCLUDE (cap_div, cap_cd, cap_point)' in index['indexdef']
+    db.execute('SET LOCAL ROLE dc_app')
+    assert rows(db, VIEWS[0], w['c1']) and rows(db, VIEWS[1], w['p1'])
+    for table, schema in (('academic.dc_v_lect_cap_inf', 'academic'), ('academic.dc_v_stu_sugang_inf', 'academic'),
+                          ('eco.roadmap_application_skill_point', 'eco')):
+        with pytest.raises(psycopg.errors.InsufficientPrivilege, match='schema ' + schema):
+            with db.transaction():
+                db.execute(f'SELECT 1 FROM {table} LIMIT 1')
+
+
+# §4 교과 뷰 · C3
+def test_course_view_sums_completed_allocations_only(db, w):
+    # A + B. N·NULL 수강 제외, 배정 없는 강좌 0 기여, MAJOR·ACE 밖·NULL 배정 행 무시.
+    assert rows(db, VIEWS[0], w['c1']) == scores([60, 20, 30, 15, 75])
+    assert sum(rows(db, VIEWS[0], w['c1']).values()) == 100 * 2         # 강좌 합 100 × 배정 연결 이수 강좌 수
+    assert rows(db, VIEWS[0], w['crep']) == scores([40, 40, 40, 40, 40])   # 같은 강좌번호 두 학기 → 두 번
+    assert rows(db, VIEWS[0], w['czero']) == scores([0, 0, 0, 0, 0])       # 배정 0 강좌만 → 5행 0(빈 상태 아님)
+    for name in ('cnon', 'cun', 'p1', 'pnone'):
+        assert rows(db, VIEWS[0], w[name]) == {}, name
+    # 학사 원본에 없는 학번·대상 제외 계정의 수강 행은 아무 영향이 없다.
+    for name in ('local', 'over', 'fix', 'staff', 'ghost'):
+        assert rows(db, VIEWS[0], w[name]) == {}, name
+    assert rows(db, VIEWS[0], w['cb']) == scores([10, 20, 30, 15, 25])
+
+
+# §4 비교과 뷰 · C3
+def test_program_view_sums_vendor_points_exactly(db, w):
+    assert rows(db, VIEWS[1], w['p1']) == {**scores([0, 0, 16, 0, 0]), 'LOCAL_LEADER': Decimal('0.3')}
+    assert rows(db, VIEWS[1], w['cb']) == scores([0, '1.5', 0, 0, 10])
+    for name in ('pnone', 'c1', 'local', 'over', 'fix', 'staff', 'ghost'):
+        assert rows(db, VIEWS[1], w[name]) == {}, name
+
+
+def plan_nodes(plan):
+    yield plan
+    for child in plan.get('Plans', []):
+        yield from plan_nodes(child)
+
+
+# §4 인덱스 경로. 격리 DB 는 표가 작아 비용 기준으로는 Seq Scan 이 고를 수 있으므로 seq/bitmap 을 끄고
+# 「인덱스로 갈 수 있는 모양인지」만 본다. 실데이터 계획(C6)은 로컬 DB 에서 따로 측정해 구현 기록에 남긴다.
+def test_point_lookups_can_use_the_indexes_custom_and_generic(db, w):
+    db.execute('SET LOCAL enable_seqscan=off')
+    db.execute('SET LOCAL enable_bitmapscan=off')
+    expected = {
+        VIEWS[0]: {('Index Only Scan', 'ix_dc_v_lect_cap_inf_course'), ('Index Scan', 'ix_dc_v_stu_sugang_inf_intg_uid'),
+                   ('Index Scan', 'ix_dc_v_usr_inf_intg_uid')},
+        VIEWS[1]: {('Index Only Scan', 'ix_eco_skill_point_student'), ('Index Scan', 'ix_dc_v_usr_inf_intg_uid')},
+    }
+    watched = {'dc_v_lect_cap_inf', 'dc_v_stu_sugang_inf', 'dc_v_usr_inf', 'roadmap_application_skill_point'}
+    for i, (view, must) in enumerate(expected.items()):
+        name = f'split_{w["x"]}_{i}'
+        db.execute(f'PREPARE {name}(text) AS SELECT competency_code,score FROM dc.{view} WHERE student_uid=$1')
+        for mode in ('force_custom_plan', 'force_generic_plan'):
+            db.execute(f'SET LOCAL plan_cache_mode={mode}')
+            plan = db.execute(sql.SQL('EXPLAIN (FORMAT JSON) EXECUTE {}({})').format(
+                sql.Identifier(name), sql.Literal(w['c1']))).fetchone()
+            nodes = list(plan_nodes(next(iter(plan.values()))[0]['Plan']))
+            used = {(n['Node Type'], n.get('Index Name')) for n in nodes}
+            assert must <= used, (view, mode, used)
+            assert not [n for n in nodes if n.get('Relation Name') in watched and n['Node Type'] == 'Seq Scan'], (view, mode)
+        db.execute(f'DEALLOCATE {name}')
+
+
+# §6-1~3 · §6-5 · C4
+def test_api_returns_both_kinds_separately(client, db, w):
+    db.execute('SET LOCAL ROLE dc_app')
+    expected = {
+        'c1': ({'LOCAL_LEADER': 60.0, 'CREATIVE': 20.0, 'CONVERGENCE': 30.0, 'COMMUNICATION': 15.0, 'GLOBAL': 75.0}, None),
+        'czero': (dict.fromkeys(CODES, 0.0), None),
+        'p1': (None, {'LOCAL_LEADER': 0.3, 'CREATIVE': 0.0, 'CONVERGENCE': 16.0, 'COMMUNICATION': 0.0, 'GLOBAL': 0.0}),
+        'cb': ({'LOCAL_LEADER': 10.0, 'CREATIVE': 20.0, 'CONVERGENCE': 30.0, 'COMMUNICATION': 15.0, 'GLOBAL': 25.0},
+               {'LOCAL_LEADER': 0.0, 'CREATIVE': 1.5, 'CONVERGENCE': 0.0, 'COMMUNICATION': 0.0, 'GLOBAL': 10.0}),
+        'cnon': (None, None), 'cun': (None, None), 'pnone': (None, None),
+    }
+    for name, (course, program) in expected.items():
+        data = get(client, f'/students/{w[name]}', w[name])
+        assert (data['courseCompetencyScores'], data['programCompetencyScores']) == (course, program), name
+        assert (data['coreCompetencyScores'], data['coreCompetencySource']) == (None, None), name
+        for values in (course, program):
+            assert values is None or all(type(v) is float for v in values.values()), name
+    for name in ('local', 'over', 'fix'):
+        data = get(client, f'/students/{w[name]}', 'career_kim')
+        assert [data[k] for k in SCORE_KEYS] == [None, None, None], name
+
+
+# §6-8 · §6-9 · C4
+def test_key_set_is_the_same_for_every_student_and_bootstrap_matches(client, db, w):
+    db.execute('SET LOCAL ROLE dc_app')
+    shapes = {name: get(client, f'/students/{w[name]}', 'career_kim') for name in ('c1', 'pnone', 'local', 'dev', 'cb')}
+    assert len({frozenset(s) for s in shapes.values()}) == 1
+    dev = shapes['dev']
+    assert dev['coreCompetencySource'] == 'DEVELOPMENT_CARE7_TEST'
+    assert (dev['courseCompetencyScores'], dev['programCompetencyScores']) == (None, None)
+    boot = get(client, '/bootstrap/profiles', 'career_kim')
+    listed = {r['id']: r for r in boot['students'] + boot['counselOwners']}
+    for name in ('c1', 'p1', 'cb', 'pnone', 'over', 'dev'):
+        detail = get(client, f'/students/{w[name]}', 'career_kim')
+        keys = (*SCORE_KEYS, 'coreCompetencySource')
+        assert [listed[w[name]][k] for k in keys] == [detail[k] for k in keys], name
+    assert {r['coreCompetencySource'] for r in listed.values()} <= {None, 'DEVELOPMENT_CARE7_TEST'}

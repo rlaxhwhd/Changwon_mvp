@@ -172,22 +172,27 @@ def test_app_role_reads_both_views_and_columns_are_additive(db, w):
 
 # §4-2 · §4-9
 def test_academic_core_competency_is_raw_and_keys_are_unchanged(client, db, w):
+    # 180 뷰는 그대로 학사 CORE 원값을 낸다(DEPRECATED, 0029 이후 화면은 읽지 않는다).
+    assert {r['competency_code']: r['score'] for r in db.execute(
+        'SELECT competency_code,score FROM dc.academic_student_core_competency WHERE student_uid=%s', (w['s'],)).fetchall()} == {
+        'LOCAL_LEADER': 12, 'CREATIVE': 5, 'CONVERGENCE': Decimal('7.5'), 'COMMUNICATION': 0, 'GLOBAL': 147}
     db.execute('SET LOCAL ROLE dc_app')
     mine = get(client, f"/students/{w['s']}", w['s'])
-    assert mine['coreCompetencySource'] == 'ACADEMIC_PROGRAM'   # 0026: 교과+비교과 합산 뷰(비교과 0 이면 교과값 그대로)
-    assert mine['coreCompetencyScores'] == {'LOCAL_LEADER': 12.0, 'CREATIVE': 5.0, 'CONVERGENCE': 7.5,
-                                            'COMMUNICATION': 0.0, 'GLOBAL': 147.0}
-    assert all(isinstance(v, float) for v in mine['coreCompetencyScores'].values())
+    # 0029: 학사 CORE(DC_V_STU_CAP_INF)만 있는 학생은 세 점수 키 모두 null — 교과 점수 원천은 강의계획서 배정 누적이다.
+    assert (mine['courseCompetencyScores'], mine['programCompetencyScores']) == (None, None)
+    assert mine['coreCompetencyScores'] is None and mine['coreCompetencySource'] is None
     none = get(client, f"/students/{w['s0']}", w['s0'])
     assert none['coreCompetencyScores'] is None and none['coreCompetencySource'] is None
+    assert (none['courseCompetencyScores'], none['programCompetencyScores']) == (None, None)
     # 키 집합은 값과 무관하다 — 학사 원점수 학생과 점수 없는 학생의 응답 모양이 같다.
     assert set(mine) == set(none)
     # 교직원 부팅 묶음도 같은 값이다.
     boot = get(client, '/bootstrap/profiles', 'career_kim')
     row = next(r for r in boot['students'] + boot['counselOwners'] if r['id'] == w['s'])
-    assert (row['coreCompetencyScores'], row['coreCompetencySource']) == (mine['coreCompetencyScores'], 'ACADEMIC_PROGRAM')
+    keys = ('courseCompetencyScores', 'programCompetencyScores', 'coreCompetencyScores', 'coreCompetencySource')
+    assert [row[k] for k in keys] == [mine[k] for k in keys]
     for r in boot['students'] + boot['counselOwners']:
-        assert r['coreCompetencySource'] in (None, 'DEVELOPMENT_CARE7_TEST', 'ACADEMIC_PROGRAM')
+        assert r['coreCompetencySource'] in (None, 'DEVELOPMENT_CARE7_TEST')
 
 
 # §4-3
@@ -198,6 +203,7 @@ def test_partial_duplicate_or_null_scores_are_not_drawn(client, db, w):
     for uid in (w['s4'], w['sdup'], w['snull']):
         data = get(client, f'/students/{uid}', 'career_kim')
         assert data['coreCompetencyScores'] is None and data['coreCompetencySource'] is None, uid
+        assert (data['courseCompetencyScores'], data['programCompetencyScores']) == (None, None), uid   # 0029
 
 
 # §4-4 · §4-8 · §4-9
