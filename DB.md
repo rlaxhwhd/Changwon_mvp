@@ -776,7 +776,7 @@ LLM 생성 후 본문·근거·모델·입력 스냅샷을 원자적으로 저�
 | 52 | **전용 수집 DB 역할 `dc_sync`** (2026-11-30, 0028) | 수집 컨테이너가 PG 소유자(postgres) 비밀로 접속한다(기존 수동 수집과 같은 수준). academic·eco·`dc.source_sync_run` 쓰기와 `dc.refresh_department_from_academic()` 실행만 가진 역할로 좁힌다 |
 | 53 | **새벽 복제 시각** (2026-11-30, 0028) | 03:30 로 시작. 전산원 V_BRDB 중계 뷰 갱신 시각을 확인해(사용자에게 요청함) 갱신 직후로 조정한다. 업체 뷰 갱신 주기도 미확인 |
 | 54 | **180·183 핵심역량 뷰 DROP(contract)** (2026-11-30, 0029 C9) | 187 은 expand 단계라 `dc.student_core_competency_combined`(183)·`dc.academic_student_core_competency`(180)를 DEPRECATED COMMENT 만 달고 남겼다(배포 전환 중 옛 API 가 읽는다). **0029 API 가 로컬·서버 모두에 배포된 뒤** 새 마이그레이션에서 183 → 180 순으로 DROP(CASCADE 금지). 함께 고칠 테스트: `tests/contracts/test_core_competency_contract.py` 의 183 뷰 테스트, `tests/test_academic_profile_display.py` 의 180 뷰 테스트, `tests/test_source_sync_migrations.py` T1(185·186 만 적용하도록 범위 지정). 커밋 안 된 0028 배포 점검 스크립트 `_workspace/deploy-nightly-20261130/*.py` 는 두 뷰를 읽으므로 DROP 이후 재사용할 수 없다 |
-| 55 | **같은 강좌 반복 이수의 교과 핵심역량 합산** (2026-11-30, 0029 Q1) | 교과 뷰(187)는 같은 학생·같은 강좌번호의 이수(Y) 행이 여러 학기에 있으면 **각각 더한다**(기본값 — 「들은 강의별로 합쳐서 누적」 문자 그대로). 대개 체육·영어·심층상담처럼 학기마다 다시 듣는 과목이고 재수강 표시 `chk_recuri` 는 이수 행에서 비어 있어 구분할 수 없다. 재수강이면 마지막 이수만 넣는 학교 규정이 있으면 사용자가 정하고, 그때 교과 뷰만 같은 열로 `CREATE OR REPLACE`(API·화면 불변) |
+| 55 | ~~같은 강좌 반복 이수의 교과 핵심역량 합산~~ (2026-11-30, 0029 Q1) | **해소(2026-11-30, 0029 188)** — 사용자 확정 「마지막 이수만 인정」. 188 이 교과 뷰만 같은 열로 `CREATE OR REPLACE` 했다: 과목 = (학생, `grad_div`, `curi_num`), 가장 늦은 이수(Y) 1건(같은 해는 학기 1 → 3 → 2 → 4)의 배정만 더하고, 그 강좌에 배정이 없으면 0 기여. API·화면 불변. 상세 `.ai/handoff-db/0029-core-competency-course-program-split/amendment-188.md` |
 
 ---
 

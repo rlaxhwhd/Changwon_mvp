@@ -94,3 +94,38 @@ src_v2/data/competency.ts:70:  if (student.coreCompetencySource !== 'DEVELOPMENT
 - Q1(반복 이수 합산)은 기본값으로 구현, 사용자 결정 대기(`DB.md` §9 #55).
 - 180·183 DROP 은 contract 단계(`DB.md` §9 #54).
 - Atlas 공유 기억 도구는 이 세션에 없어 조회·저장하지 않았다. graft 는 MCP 대신 CLI 로 썼다.
+
+## 7. Amendment 188 — 같은 과목 반복 이수는 마지막 이수만 (Sol · 2026-11-30)
+
+- 기준 = `amendment-188.md` **rev2** · `architecture-review.md` 「Amendment 188」 ASTRA_APPROVED. **상태: IMPLEMENTED_FOR_LEAD_REVIEW.** 커밋하지 않았다(지시).
+- 읽는 곳 재확인(§6-1): 앱은 `backend/app/students.py` `profile()` 한 곳, 테스트는 `test_core_competency_contract.py`·`test_core_competency_split_contract.py` 두 파일 — amendment 와 같다(grep, 이번 세션은 graft MCP 없음).
+
+| 구분 | 파일 | 내용 |
+|---|---|---|
+| migration | `backend/migrations/188_core_competency_course_last_completion.sql` (신규) | amendment §3-1 SQL 블록을 **글자 그대로** 추출(주석 포함). 187·비교과 뷰·180/183·인덱스 무수정 |
+| 테스트 | `backend/tests/contracts/test_core_competency_split_contract.py` | `crep` 단언 40×5 → `scores([20]*5)`(주석 「Q1 기본값」 교체). 새 테스트 2개: ① `LAST_CASES` 11명 — 실제 학기 코드 `'1'`~`'4'` 로 같은 해 1·3→3, 3·2→2, 2·4→4, 3회 이수→2024-1, 분반만 다른 반복의 마지막 분반 무배정→행 없음, 같은 경우 + 다른 과목→그 과목만, 이수 뒤 더 늦은 N·NULL→앞선 Y, 같은 해 학기 NULL + 1→1, 같은 해 모르는 코드 `'10'` + 1→1, 더 늦은 해 학기 NULL→행 없음, 같은 `curi_num` 다른 `grad_div`→각각 합, 같은 학기 분반 01·02→02 ② 뷰 정의 — `pg_get_viewdef` 에 `DISTINCT ON`, COMMENT 에 `LAST completion`, `dc_app` SELECT, 열 목록. 다른 기존 단언·API 테스트 무수정 |
+| 문서 | `DB.md` §9 #55 | 취소선 제목 + 「해소(2026-11-30, 0029 188)」 |
+| 문서 | `docs/CORE_COMPETENCY_DB.md` 0029 절 | 「각각 더한다」 줄을 「마지막 이수만(188)」 한 줄로 교체 |
+| 문서 | `DB_SCHEMA.md` | 188 항목(187 위) |
+
+| 단계 | 명령 | 결과 |
+|---|---|---|
+| 격리 DB | 스크래치 `iso.py dc_sol0188_test --create` (001~188 적용 → 재실행 → seed) | 188 적용, **재실행 Applied 0건**, `schema_migration` 최신 = 188 |
+| 분리 계약 | `tests/contracts/test_core_competency_split_contract.py` | **8 passed**(기존 6 + 신규 2) |
+| 관련 묶음 | 187 때와 같은 목록(`tests/contracts` … `test_empty_student_profile.py`) | **147 passed**(187 때 145 + 신규 2). `test_core_competency_contract.py` 등 API 계약 무수정 통과 |
+| 전체 회귀 | `backend/.venv/Scripts/python.exe scripts/run_regression.py`(backend 에서) | **10 failed, 999 passed, 2 skipped** — 실패 집합이 `baseline_failed.txt` 와 동일. 로그 `backend/var/dc_regression_20261130082256_aacae6_test.log` |
+| 로컬 적용 | `npm run docker:migrate` | 백업 `_workspace/db-backups/local-before-migrate-20261130082610085.dump` → `Applied 188_core_competency_course_last_completion.sql`, 원장 최신 = 188. API·웹 재기동 없음(열 불변이라 불필요) |
+
+**재측정(로컬, 188 적용 후, 학번 셸 변수·출력 치환, 값 미출력)** — 교과 뷰 점조회 `EXPLAIN (ANALYZE, BUFFERS)`:
+
+| 학생 | 경로 | first | warm custom | warm generic |
+|---|---|---|---|---|
+| 이수(Y) 최다(102행 → 과목 95, 배정 연결 0 → 0행) | `ix_dc_v_usr_inf_intg_uid` → `ix_dc_v_stu_sugang_inf_intg_uid`(102) → Sort(quicksort 29kB) + Unique(95) → `ix_dc_v_lect_cap_inf_course` Index Only ×95, Heap Fetches 0 | 0.635ms | 0.584ms | 0.623ms |
+| 배정 연결 이수 최다(87행 → 과목 85, 5행) | 같은 경로, Index Only 5행 ×85 | 1.380ms | 1.186ms | 1.301ms |
+
+- **기준 ≤ 2ms 충족.** 187 때(같은 두 학생 1.39ms·1.04ms)와 같은 범위 — 최다 이수 학생은 배정 탐색이 102 → 95회로 줄어 더 빨라졌다. 큰 표 Seq Scan 없음.
+- 지시는 1회 재측정이었으나, 최다 이수 학생이 배정 연결 0(결과 0행)이라 합산 경로가 실제로 도는 학생 1명을 더 쟀다(읽기 전용).
+
+**다르게 간 곳:** 없음(SQL 원문 그대로). 테스트에 amendment §4 최소 묶음 외 2건(같은 해 모르는 학기 코드 `'10'`, 같은 학기 분반 동률)을 더했다 — §3 설계에 명시된 동작(`DESC NULLS LAST`·`course_cls DESC`)을 고정한다.
+
+**남은 것(팀장):** `npm run docker:up` 후 교과 탭 한 화면 재검증(amendment §6-6), 커밋·dev 푸시. 서버 배포 없음. Oracle·업체 MySQL·CentOS 접속 없음.

@@ -291,6 +291,28 @@
 .sdv .chart-layout[data-kind="program"] .axis-track i {
       background: var(--competency-program, var(--teal))
     }
+/* 막대 위 「교과/비교과 총점」(2026-11-30 사용자 지시) — 지금 탭 5개 역량 합. */
+.sdv .competency-total {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 8px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid var(--border);
+      font-size: 13px
+    }
+.sdv .competency-total span {
+      color: var(--muted-foreground);
+      font-weight: 600
+    }
+.sdv .competency-total strong {
+      font-size: 17px;
+      font-weight: 900;
+      color: var(--violet)
+    }
+.sdv .chart-layout[data-kind="program"] .competency-total strong {
+      color: var(--competency-program, var(--teal))
+    }
 .sdv .radar text {
       font-family: inherit;
       font-size: 12px;

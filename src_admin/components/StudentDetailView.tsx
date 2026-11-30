@@ -38,7 +38,7 @@ import CareerJourneyCard from '../../src_v2/components/CareerJourneyCard'
 // 레이더 좌표 계산은 학생 화면과 같은 한 벌만 둔다 — 기본 클래스 이름(radar/grid/axis/
 // need/mine)이 이 화면의 시안 CSS 와 그대로 맞아서 넘길 것이 없다.
 import CompetencyRadarChart from '../../src_v2/components/CompetencyRadarChart'
-import { formatCompetencyScore, type CompetencyKind } from '../../src_v2/data/competency'
+import { COMPETENCY_KIND_LABELS, formatCompetencyScore, formatCompetencyTotal, type CompetencyKind } from '../../src_v2/data/competency'
 import CompetencyKindTabs from '../../src_v2/components/CompetencyKindTabs'
 // 포트폴리오 탭은 학생 이력서 화면을 그대로 쓴다 — 값도 같은 단일소스에서 읽는다.
 import PortfolioSheet from '../../shared/PortfolioSheet'
@@ -610,6 +610,9 @@ function GapTab({ student }: { student: StudentData }) {
                 </div>}
               </div>
               <div className="axis-list">
+                {radar.axes.length > 0 && <div className="competency-total">
+                  <span>{COMPETENCY_KIND_LABELS[kind]} 총점</span><strong>{formatCompetencyTotal(radar.axes)}</strong>
+                </div>}
                 {radar.axes.map(a => (
                   <div key={a.key} className="axis-row">
                     {a.label}

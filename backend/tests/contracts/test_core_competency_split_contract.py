@@ -2,6 +2,7 @@
 
 교과 = 이수 완료(finish_yn='Y') 수강 × 강의계획서 CORE 배정 원값 합, 비교과 = 이뤄드림 지급 합.
 환산·정규화·두 원천 합산 없음. API 는 courseCompetencyScores·programCompetencyScores 로 따로 내린다.
+같은 과목(학생, grad_div, curi_num) 반복 이수는 마지막 이수만(188, amendment-188 rev2 §4).
 work-order rev2 §4 · architecture-review §6 · 조건 C1~C4.
 모든 행은 롤백 전용 트랜잭션(db) 안의 합성값이다(실학생·업체 접속 없음).
 """
@@ -77,7 +78,7 @@ def w(db):
     add_enrollment(db, k['c1'], k['N'], 'N')
     add_enrollment(db, k['c1'], k['M'], None)
     add_enrollment(db, k['c1'], k['U'])
-    # crep: 같은 강좌번호를 두 학기에 이수 → 두 번 더한다(Q1 기본값)
+    # crep: 같은 강좌번호를 두 학기에 이수 → 마지막(2024) 이수만 더한다(188, DB.md §9 #55)
     add_enrollment(db, k['crep'], k['R1'])
     add_enrollment(db, k['crep'], k['R2'])
     # cnon: N·NULL 만 / cun: 배정 없는 강좌만 / czero: 배정 전부 0 강좌만
@@ -139,7 +140,7 @@ def test_course_view_sums_completed_allocations_only(db, w):
     # A + B. N·NULL 수강 제외, 배정 없는 강좌 0 기여, MAJOR·ACE 밖·NULL 배정 행 무시.
     assert rows(db, VIEWS[0], w['c1']) == scores([60, 20, 30, 15, 75])
     assert sum(rows(db, VIEWS[0], w['c1']).values()) == 100 * 2         # 강좌 합 100 × 배정 연결 이수 강좌 수
-    assert rows(db, VIEWS[0], w['crep']) == scores([40, 40, 40, 40, 40])   # 같은 강좌번호 두 학기 → 두 번
+    assert rows(db, VIEWS[0], w['crep']) == scores([20] * 5)               # 같은 강좌번호 두 학기 → 마지막만(188)
     assert rows(db, VIEWS[0], w['czero']) == scores([0, 0, 0, 0, 0])       # 배정 0 강좌만 → 5행 0(빈 상태 아님)
     for name in ('cnon', 'cun', 'p1', 'pnone'):
         assert rows(db, VIEWS[0], w[name]) == {}, name
@@ -155,6 +156,65 @@ def test_program_view_sums_vendor_points_exactly(db, w):
     assert rows(db, VIEWS[1], w['cb']) == scores([0, '1.5', 0, 0, 10])
     for name in ('pnone', 'c1', 'local', 'over', 'fix', 'staff', 'ghost'):
         assert rows(db, VIEWS[1], w[name]) == {}, name
+
+
+# 188 마지막 이수 케이스. 학기는 실제 코드 '1' 1학기 · '2' 2학기 · '3' 하계 · '4' 동계(시간순 1 → 3 → 2 → 4).
+# (태그, 연도, 학기, 배정, 분반, grad_div, finish_yn) — 한 학생 안의 같은 태그 = 같은 강좌번호(같은 과목).
+LAST_CASES = {
+    't13': ([('S', '2024', '1', ALLOC_A), ('S', '2024', '3', EVEN)], EVEN),           # 하계가 1학기 뒤
+    't32': ([('S', '2024', '3', ALLOC_A), ('S', '2024', '2', EVEN)], EVEN),           # 2학기가 하계 뒤
+    't24': ([('S', '2024', '2', ALLOC_A), ('S', '2024', '4', EVEN)], EVEN),           # 동계가 같은 해 마지막
+    't3x': ([('S', '2023', '1', ALLOC_A), ('S', '2023', '2', ALLOC_B), ('S', '2024', '1', EVEN)], EVEN),   # 3회 이수
+    'tcls': ([('S', '2023', '1', ALLOC_A, '01'), ('S', '2024', '1', None, '02')], None),   # 마지막 분반 배정 없음 → 0 기여
+    'tcls2': ([('S', '2023', '1', ALLOC_A, '01'), ('S', '2024', '1', None, '02'), ('T', '2024', '2', EVEN)], EVEN),
+    'tlate': ([('S', '2023', '1', ALLOC_A), ('S', '2024', '1', EVEN, '01', 'UG', 'N'),
+               ('S', '2024', '2', ALLOC_B, '01', 'UG', None)], ALLOC_A),              # 더 늦은 N·NULL 은 이수가 아니다
+    'tnull1': ([('S', '2024', None, None), ('S', '2024', '1', ALLOC_A)], ALLOC_A),      # 같은 해 학기 NULL 은 가장 이른 것
+    'tunk': ([('S', '2024', '10', EVEN), ('S', '2024', '1', ALLOC_A)], ALLOC_A),        # 모르는 학기 코드도 같은 해 가장 이른 것
+    'tnull2': ([('S', '2025', None, None), ('S', '2024', '2', ALLOC_A)], None),        # 더 늦은 해 학기 NULL 이수가 마지막 → 0 기여
+    'tgd': ([('S', '2023', '1', ALLOC_A, '01', 'UG'), ('S', '2024', '1', ALLOC_B, '01', 'GR')],
+            [('ACE1', 60), ('ACE2', 20), ('ACE3', 30), ('ACE4', 15), ('ACE5', 75)]),   # grad_div 가 다르면 다른 과목
+    'ttie': ([('S', '2024', '1', ALLOC_A, '01'), ('S', '2024', '1', EVEN, '02')], EVEN),   # 같은 학기 동률 → 분반 큰 쪽(결정적)
+}
+
+
+@pytest.fixture
+def last(db, w):
+    base = dict(usr_nm='Split Test', hofc_sta_cd='0001', univ_cd='00', stu_schgr='3',
+                daehak_cd=w['college'], hakbu_cd=w['dept'])
+    uids = {}
+    for name, (takes, _) in LAST_CASES.items():
+        uids[name] = uid = f'sl{name}-{w["x"]}'
+        add_academic_user(db, uid, **base)
+        for tag, year, smt, alloc, *rest in takes:
+            cls, grad, finish = rest + ['01', 'UG', 'Y'][len(rest):]          # 기본 분반 01 · UG · 이수 Y
+            course = (year, smt, grad, ('L' + w['x'] + name + tag)[:14], cls)
+            if alloc is not None:
+                add_lecture_allocation(db, course, alloc)
+            add_enrollment(db, uid, course, finish)
+    return uids
+
+
+# amendment-188 §4: 같은 과목 반복 이수는 마지막 이수 1행의 배정만.
+def test_course_view_counts_only_the_last_completion_of_each_course(db, w, last):
+    for name, (_, expected) in LAST_CASES.items():
+        want = {} if expected is None else scores([p for _, p in expected])
+        assert rows(db, VIEWS[0], last[name]) == want, name
+    # 반복 없는 학생은 187 과 같다(c1·cb 는 위 테스트가 187 값 그대로 단언한다).
+    assert rows(db, VIEWS[0], w['c1']) == scores([60, 20, 30, 15, 75])
+
+
+# amendment-188 §4: 뷰 정의 — DISTINCT ON 모양, 열·권한·COMMENT 유지.
+def test_course_view_definition_is_last_completion(db):
+    r = db.execute('''SELECT pg_get_viewdef('dc.student_core_competency_course'::regclass) AS d,
+        obj_description('dc.student_core_competency_course'::regclass) AS c,
+        has_table_privilege('dc_app', 'dc.student_core_competency_course', 'SELECT') AS g''').fetchone()
+    assert 'DISTINCT ON' in r['d']
+    assert 'LAST completion' in r['c']
+    assert r['g']
+    columns = [x['column_name'] for x in db.execute('''SELECT column_name FROM information_schema.columns
+      WHERE table_schema='dc' AND table_name='student_core_competency_course' ORDER BY ordinal_position''').fetchall()]
+    assert columns == VIEW_COLUMNS
 
 
 def plan_nodes(plan):

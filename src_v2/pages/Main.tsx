@@ -8,7 +8,7 @@ import { useState } from 'react'
 import CompetencyRadarChart from '../components/CompetencyRadarChart'
 import CompetencyKindTabs from '../components/CompetencyKindTabs'
 import { buildCareerJourney } from '../data/careerProcess'
-import { formatCompetencyScore, getCompetencyAxes, type CompetencyKind } from '../data/competency'
+import { COMPETENCY_KIND_LABELS, formatCompetencyScore, formatCompetencyTotal, getCompetencyAxes, type CompetencyKind } from '../data/competency'
 import { getTodayTasks } from '../data/todayTasks'
 import { getActiveStudent } from '../data/students'
 import { getPipelineState } from '../data/pipeline'
@@ -162,6 +162,7 @@ export default function Main() {
                 {competencyAxes.length > 0 && <div className="competency-side">
                   {/* 범례는 목표선이 있을 때(개발 테스트 점수)만 — 교과·비교과 원점수에는 「나의 현재」·출처 문구를 두지 않는다(2026-11-27 사용자 지시). 종류 색은 하단 탭의 점이 알려 준다(0029). */}
                   {competencyAxes.every(axis => axis.target != null) && <div className="competency-legend" aria-label="차트 범례"><span><i style={{ background: 'linear-gradient(90deg, var(--competency-current), var(--competency-growth))' } as React.CSSProperties}></i>나의 현재</span><span><i style={{ background: 'var(--competency-target)' } as React.CSSProperties}></i>목표 수준</span></div>}
+                  <div className="competency-total"><span>{COMPETENCY_KIND_LABELS[competencyKind]} 총점</span><strong>{formatCompetencyTotal(competencyAxes)}</strong></div>
                   <div className="axis-list">
                     {competencyAxes.map(axis => (
                       <div key={axis.key} className="axis-item">

@@ -1,4 +1,4 @@
-import type { CompetencyKind } from '../data/competency'
+import { COMPETENCY_KIND_LABELS, type CompetencyKind } from '../data/competency'
 import './CompetencyKindTabs.css'
 
 // ─────────────────────────────────────────────────────────────────────────
@@ -8,10 +8,8 @@ import './CompetencyKindTabs.css'
 // CSS 는 옆 파일을 컴포넌트가 import 하므로 두 SPA 에 한 벌로 들어간다(토큰은 폴백 필수).
 // ─────────────────────────────────────────────────────────────────────────
 
-const KINDS: { kind: CompetencyKind; label: string }[] = [
-  { kind: 'course', label: '교과' },
-  { kind: 'program', label: '비교과' },
-]
+const KINDS: { kind: CompetencyKind; label: string }[] = (['course', 'program'] as const)
+  .map(kind => ({ kind, label: COMPETENCY_KIND_LABELS[kind] }))
 
 interface Props {
   value: CompetencyKind

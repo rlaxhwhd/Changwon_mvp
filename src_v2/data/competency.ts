@@ -90,6 +90,17 @@ export function formatCompetencyScore(score: number): string {
   return String(Math.round(score * 100) / 100)
 }
 
+/** 탭 이름 — 하단 탭과 총점 줄이 같은 말을 쓴다. */
+export const COMPETENCY_KIND_LABELS: Record<CompetencyKind, string> = { course: '교과', program: '비교과' }
+
+/** 막대 위 「총점」 — 지금 탭 5개 역량 원점수의 합(2026-11-30 사용자 지시). 교과·비교과를 더하지 않는다.
+ *  소수 둘째 자리까지 반올림하고 천 단위 쉼표를 찍는다(교과는 수천 점). 축이 없으면 null. */
+export function formatCompetencyTotal(axes: CompetencyAxisView[]): string | null {
+  if (!axes.length) return null
+  const total = Math.round(axes.reduce((sum, a) => sum + a.score, 0) * 100) / 100
+  return total.toLocaleString('ko-KR', { maximumFractionDigits: 2 })
+}
+
 /** 종합 점수 — 5개 축의 평균. 배점표가 나오면 가중평균으로 바뀔 수 있다.
  *  화면에 표시하지 않는다(0029) — 반올림이 비교과 소수 점수를 지운다. */
 export function getCompetencyOverall(student: StudentData, kind: CompetencyKind): number {
