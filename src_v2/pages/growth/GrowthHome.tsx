@@ -14,7 +14,7 @@ import { axisLabel } from '../../data/schema/roadmap'
 import { roadmapEnvelope } from '../../../shared/roadmapStore'
 // 스킬 후보·분류는 사전 단일소스에서 온다 — 여기에 스킬명·분류 리터럴을 두지 않는다.
 import { catalogOptions, catalogText } from '../../data/growthInputCatalog'
-import GrowthCatalogPicker from '../../components/GrowthCatalogPicker'
+import GrowthAutocomplete from '../../components/GrowthAutocomplete'
 import { codeLabel } from '../../../shared/metadataStore'
 import { useMetadata } from '../../../shared/useMetadata'
 import { createGrowthEntry, deleteGrowthEntry, growthEntries, growthLoadError, growthState, reloadGrowth,
@@ -348,8 +348,7 @@ export default function GrowthHome() {
             <fieldset disabled={saving} className="gh-editor-fields">
             {editor.kind === 'project' && (
               <>
-                <GrowthCatalogPicker label="프로젝트 예시" options={catalogOptions('GROWTH_PROJECT_EXAMPLE')} onPick={item => updateField('title', item.label)} />
-                <label><span>프로젝트명</span><input required maxLength={200} placeholder="예: 지역 상권 매출 분석 프로젝트" value={editor.fields.title} onChange={event => updateField('title', event.target.value)} /></label>
+                <GrowthAutocomplete label="프로젝트명" required maxLength={200} placeholder="예: 지역 상권 매출 분석 프로젝트" value={editor.fields.title} onChange={value => updateField('title', value)} options={catalogOptions('GROWTH_PROJECT_EXAMPLE')} onPick={item => updateField('title', item.label)} />
                 <div className="gh-form-row"><label><span>담당 역할</span><input required maxLength={200} placeholder="예: 팀장, 데이터 분석, 기구 설계" value={editor.fields.role} onChange={event => updateField('role', event.target.value)} /></label><label><span>활동 기간</span><input required placeholder="2026.03 ~ 2026.06" value={editor.fields.period} onChange={event => updateField('period', event.target.value)} /></label></div>
                 <label><span>성과</span><input required placeholder="수상, 배포, 사용자 수 등" value={editor.fields.result} onChange={event => updateField('result', event.target.value)} /></label>
                 <label><span>사용 기술</span><input required placeholder="React, TypeScript, Figma" value={editor.fields.stack} onChange={event => updateField('stack', event.target.value)} /><small>쉼표로 구분해 주세요.</small></label>
@@ -358,9 +357,8 @@ export default function GrowthHome() {
             )}
             {editor.kind === 'skill' && (
               <>
-                <GrowthCatalogPicker label="기술역량"options={skillOptions} onPick={item => setEditor(current => current ? { ...current, fields: { ...current.fields, name: item.label, category: catalogText(item, 'categoryCode') } } : current)} />
                 <div className="gh-form-row">
-                  <label><span>기술역량명</span><input required maxLength={200} placeholder="예: Python, 엑셀 피벗테이블, AutoCAD" value={editor.fields.name} onChange={event => updateField('name', event.target.value)} /></label>
+                  <GrowthAutocomplete label="기술역량명" required maxLength={200} placeholder="예: Python, 엑셀 피벗테이블, AutoCAD" value={editor.fields.name} onChange={value => updateField('name', value)} options={skillOptions} onPick={item => setEditor(current => current ? { ...current, fields: { ...current.fields, name: item.label, category: catalogText(item, 'categoryCode') } } : current)} />
                   <label><span>분류</span><select required value={editor.fields.category} onChange={event => updateField('category', event.target.value)}><option value="" disabled>분류 선택</option>{skillCategories.map(category => <option key={category.code} value={category.code}>{category.label}</option>)}</select></label>
                   <label><span>숙련도 · 자기평가</span><select value={editor.fields.level} onChange={event => updateField('level', event.target.value)}>{['1단계 · 기초 학습', '2단계 · 도움을 받아 활용', '3단계 · 독립적으로 활용', '4단계 · 복잡한 문제 해결', '5단계 · 설계·지도 가능'].map((label, index) => <option value={index + 1} key={label}>{label}</option>)}</select></label>
                 </div>
@@ -369,8 +367,7 @@ export default function GrowthHome() {
             {editor.kind === 'qualification' && (
               <>
                 <label><span>구분</span><select disabled={editor.index !== null} value={editor.fields.qualificationKind} onChange={event => setEditor(current => current ? { ...current, fields: { ...current.fields, qualificationKind: event.target.value, title: '', detail: '', scoreText: '', language: '', certificateNumber: '', description: '' } } : current)}><option value="CERTIFICATE">자격증</option><option value="LANGUAGE">어학시험</option></select></label>
-                <GrowthCatalogPicker key={editor.fields.qualificationKind} label={editor.fields.qualificationKind === 'LANGUAGE' ? '어학시험' : '자격증'} options={catalogOptions(editor.fields.qualificationKind === 'LANGUAGE' ? 'GROWTH_LANGUAGE_OPTION' : 'GROWTH_CERT_OPTION')} onPick={item => setEditor(current => current ? { ...current, fields: { ...current.fields, title: item.label, language: catalogText(item, 'language') } } : current)} />
-                <label><span>자격·시험명</span><input required maxLength={100} placeholder="추천 항목을 선택하거나 직접 입력" value={editor.fields.title} onChange={event => updateField('title', event.target.value)} /></label>
+                <GrowthAutocomplete label="자격·시험명" required maxLength={100} placeholder={editor.fields.qualificationKind === 'LANGUAGE' ? '예: TOEIC, JLPT' : '예: 한국사능력검정시험'} value={editor.fields.title} onChange={value => updateField('title', value)} options={catalogOptions(editor.fields.qualificationKind === 'LANGUAGE' ? 'GROWTH_LANGUAGE_OPTION' : 'GROWTH_CERT_OPTION')} onPick={item => setEditor(current => current ? { ...current, fields: { ...current.fields, title: item.label, language: catalogText(item, 'language') } } : current)} />
                 {editor.fields.qualificationKind === 'LANGUAGE' && <label><span>언어</span><input required maxLength={100} placeholder="예: 영어, 일본어, 중국어" value={editor.fields.language} onChange={event => updateField('language', event.target.value)} /></label>}
                 <div className="gh-form-row">
                   <label><span>발급·시행기관</span><input maxLength={200} placeholder="증명서에 기재된 기관명" value={editor.fields.detail} onChange={event => updateField('detail', event.target.value)} /></label>
