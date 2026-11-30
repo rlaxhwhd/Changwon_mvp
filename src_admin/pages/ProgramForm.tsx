@@ -1,7 +1,7 @@
 import {
   LuCalendar, LuCalendarClock, LuCalendarRange, LuChevronRight,
   LuCircleHelp, LuClipboardList, LuClock, LuGripVertical, LuHouse, LuImage,
-  LuMapPin, LuMinus, LuPlus, LuSmile, LuTrash2,
+  LuMapPin, LuMinus, LuPlus, LuSmile,
   LuUpload, LuUserRound, LuUsers, LuX,
 } from 'react-icons/lu'
 import { useEffect, useMemo, useRef, useState } from 'react'
@@ -922,7 +922,7 @@ export default function ProgramForm() {
                     </div>}
                     {item.type === 'FILE' && <label>최대 파일 개수 <input type="number" min={1} max={5} value={item.maxFiles} onChange={e => patchExtra(item.id, { maxFiles: Number(e.target.value) })} /><span className="pf-help">문서·이미지·ZIP, 파일당 10MB 이하</span></label>}
                   </div>
-                  <button type="button" className="pf-btn-danger-soft pf-extra-del" onClick={() => removeExtra(item.id)}><LuTrash2 style={{ width: 14, height: 14 }} /> 삭제</button>
+                  <button type="button" className="pf-btn-danger-soft pf-extra-del" onClick={() => removeExtra(item.id)}>삭제</button>
                   {item.type === 'CONSENT' && <div className="pf-extra-consent">
                     <ProgramConsentForm />
                   </div>}
