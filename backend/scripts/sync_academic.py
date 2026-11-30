@@ -2,10 +2,13 @@
 
 --source mirror (default): the nine legacy DREAMCATCH tables (053; --staff-only: 054).
 --source dc-views: the INTRANET/REQUEST DC_V_* views via @V_BRDB (176, handoff 0021).
+  Publication writes only the changed rows (row-text sha256 multiset diff, handoff 0028 rev2 §3-2).
+  --plan daily leaves REQUEST.DC_V_STU_SUGANG_INF out (metadata compare, extraction and publication).
 
 Oracle SQL is generated here: SELECT metadata or SELECT explicit columns only.
 No source commit, DDL, DML, procedure, session command or SELECT FOR UPDATE.
 Each SELECT has its own source snapshot; no cross-table snapshot is claimed.
+PostgreSQL is opened first: when it is unavailable, Oracle is never logged into.
 """
 import argparse
 from collections import Counter
@@ -36,6 +39,21 @@ DATA_SQL = {
     + ' FROM "' + t + '"' for t in TABLES
 }
 ALLOWED_SQL = frozenset([METADATA_SQL, *DATA_SQL.values()])
+PG_HOSTS = ('127.0.0.1', 'db')   # loopback (host) or the compose service (sync container); nothing else
+
+
+class SyncAbort(RuntimeError):
+    """Safety stop before or during publication. failure = dc.source_sync_run code, code = fixed detail.
+    The message keeps object names and counts only (no row value)."""
+
+    def __init__(self, failure, code, message):
+        super().__init__(message)
+        self.failure, self.code = failure, code
+
+
+def pg_port(args):
+    # Inside the compose network the server listens on 5432; on the host the dev DB is published on 15432.
+    return args.pg_port if args.pg_port is not None else (5432 if args.pg_host == 'db' else 15432)
 
 
 def fingerprint(row):
@@ -62,7 +80,7 @@ def digest(counts):
 
 class Source:
     def __init__(self, args):
-        jpype.startJVM(str(args.jvm), classpath=[str(args.jdbc)])
+        jpype.startJVM(str(args.jvm), '-Xmx512m', classpath=[str(args.jdbc)])
         props = jpype.JClass('java.util.Properties')()
         props.setProperty('user', args.oracle_user)
         props.setProperty('password', args.oracle_password_file.read_text(
@@ -231,13 +249,16 @@ def estimated_spec(view):
     return all(r[9] in (None, '') for r in DC_COLUMNS if (r[0], r[1]) == view)
 
 
-def sync_dc_views(source, target, args, log=lambda message: print(message, flush=True)):
-    """Stage (autocommit, session temp tables) -> verify -> pre-publish checks -> one short publish."""
+def sync_dc_views(source, target, args, log=lambda message: print(message, flush=True), on_publish=None):
+    """Stage (autocommit, session temp tables) -> verify -> pre-publish checks -> diff plan -> one short publish.
+
+    on_publish(target, report) runs inside the publication transaction (dc.source_sync_run SUCCESS, 0028).
+    The advisory lock is re-entrant per session: a caller may already hold it (nightly_sync try-lock)."""
     if not target.autocommit:
         raise RuntimeError('dc-views staging runs in autocommit; only publication is one transaction')
     target.execute('SELECT pg_advisory_lock(480093)')
     try:
-        return _sync_dc_views(source, target, args, log)
+        return _sync_dc_views(source, target, args, log, on_publish)
     finally:
         target.execute('SELECT pg_advisory_unlock(480093)')
 
@@ -246,7 +267,87 @@ def _stage(view):
     return sql.Identifier('stage_' + view[1].lower())
 
 
-def _sync_dc_views(source, target, args, log):
+def in_plan(view, plan):
+    # daily = every view except the weekly enrolment view (0028 rev2 §3-1).
+    return plan != 'daily' or view not in LONG_VIEWS
+
+
+def _planned(meta, plan):
+    return {view: rows for view, rows in meta.items() if in_plan(view, plan)}
+
+
+def _hash_tables(view):
+    base = view[1].lower()
+    return {part: sql.Identifier(f'h_{part}_{base}') for part in ('st', 'dt', 'del', 'ins', 'deltid', 'instid')}
+
+
+ROW_HASH = "sha256(convert_to({}::text, 'UTF8'))"
+
+
+def _diff_plan(target, item):
+    """Row-text sha256 multiset diff (EXCEPT ALL keeps counts). Same session => same DateStyle and text form."""
+    h, stage, dest = item['hash'], item['stage'], item['dest']
+    for table in h.values():
+        target.execute(sql.SQL('DROP TABLE IF EXISTS {}').format(table))
+    target.execute("SET work_mem = '64MB'")
+    try:
+        target.execute(sql.SQL('CREATE TEMP TABLE {} AS SELECT ctid AS tid, ' + ROW_HASH.format('s') + ' AS h FROM {} s')
+                       .format(h['st'], stage))
+        target.execute(sql.SQL('CREATE TEMP TABLE {} AS SELECT ctid AS tid, ' + ROW_HASH.format('d') + ' AS h FROM {} d')
+                       .format(h['dt'], dest))
+        target.execute(sql.SQL('CREATE TEMP TABLE {} AS SELECT h, count(*) AS n FROM '
+                               '(SELECT h FROM {} EXCEPT ALL SELECT h FROM {}) x GROUP BY h').format(h['del'], h['dt'], h['st']))
+        target.execute(sql.SQL('CREATE TEMP TABLE {} AS SELECT h, count(*) AS n FROM '
+                               '(SELECT h FROM {} EXCEPT ALL SELECT h FROM {}) x GROUP BY h').format(h['ins'], h['st'], h['dt']))
+        # Physical rows to delete/insert: per hash, only the surplus count (lowest ctid first).
+        target.execute(sql.SQL('''CREATE TEMP TABLE {} AS SELECT tid, h FROM (
+            SELECT t.tid, t.h, row_number() OVER (PARTITION BY t.h ORDER BY t.tid) AS rn, d.n
+            FROM {} t JOIN {} d USING (h)) x WHERE rn <= n''').format(h['deltid'], h['dt'], h['del']))
+        target.execute(sql.SQL('''CREATE TEMP TABLE {} AS SELECT tid FROM (
+            SELECT t.tid, row_number() OVER (PARTITION BY t.h ORDER BY t.tid) AS rn, i.n
+            FROM {} t JOIN {} i USING (h)) x WHERE rn <= n''').format(h['instid'], h['st'], h['ins']))
+    finally:
+        target.execute('RESET work_mem')
+    item['deleted'] = target.execute(sql.SQL('SELECT count(*) FROM {}').format(h['deltid'])).fetchone()[0]
+    item['inserted'] = target.execute(sql.SQL('SELECT count(*) FROM {}').format(h['instid'])).fetchone()[0]
+
+
+def _delete_rows(target, item):
+    h = item['hash']
+    # The hash is re-checked on delete: a ctid that no longer holds the planned row is not deleted.
+    cursor = target.execute(sql.SQL('DELETE FROM {} d USING {} t WHERE d.ctid = t.tid AND ' + ROW_HASH.format('d')
+                                    + ' = t.h').format(item['dest'], h['deltid']))
+    if cursor.rowcount != item['deleted']:
+        raise SyncAbort('VERIFY_MISMATCH', 'DELETE_COUNT', f"{item['key']}: planned delete count differs; no data published")
+
+
+def _insert_rows(target, item):
+    cursor = target.execute(sql.SQL('INSERT INTO {} SELECT s.* FROM {} s JOIN {} t ON s.ctid = t.tid')
+                            .format(item['dest'], item['stage'], item['hash']['instid']))
+    if cursor.rowcount != item['inserted']:
+        raise SyncAbort('VERIFY_MISMATCH', 'INSERT_COUNT', f"{item['key']}: planned insert count differs; no data published")
+
+
+def _verify_copy(target, item):
+    """After the diff: published copy == staged source as a multiset (both directions) and by row count."""
+    dest, st = item['dest'], item['hash']['st']
+    grouped = sql.SQL('SELECT ' + ROW_HASH.format('d') + ' AS h, count(*) AS n FROM {} d GROUP BY 1').format(dest)
+    staged = sql.SQL('SELECT h, count(*) AS n FROM {} GROUP BY h').format(st)
+    differs, rows = target.execute(sql.SQL('''SELECT
+        (SELECT count(*) FROM ({} EXCEPT {}) a) + (SELECT count(*) FROM ({} EXCEPT {}) b), (SELECT count(*) FROM {})''')
+        .format(grouped, staged, staged, grouped, dest)).fetchone()
+    if differs or rows != item['rows']:
+        raise SyncAbort('VERIFY_MISMATCH', 'POST_VERIFY', f"{item['key']}: published copy differs from the source; no data published")
+
+
+def _drop_temp(target, staged):
+    for item in staged:
+        for table in (item['stage'], *item['hash'].values()):
+            target.execute(sql.SQL('DROP TABLE IF EXISTS {}').format(table))
+
+
+def _sync_dc_views(source, target, args, log, on_publish):
+    plan = getattr(args, 'plan', 'weekly')
     started = datetime.now(timezone.utc)
     previous = previous_dc_report(target)
     meta = dc_metadata(source)
@@ -255,16 +356,22 @@ def _sync_dc_views(source, target, args, log):
         key = f'{view[0]}.{view[1]}'
         spec = [r for r in DC_COLUMNS if (r[0], r[1]) == view]
         before = previous.get(key, {})
+        if not in_plan(view, plan):
+            # Carry the last report forward so the next weekly run still judges `unchanged` (rows + sha256).
+            views[key] = dict(before, plan='not_in_plan')
+            log(f'{key}: not in the {plan} plan (report carried forward)')
+            continue
         if view not in meta:
             if before.get('rows'):
-                raise RuntimeError(f'{key}: view with rows in the last publish is missing; no data published')
+                raise SyncAbort('SCHEMA_DRIFT', 'VIEW_MISSING',
+                                f'{key}: view with rows in the last publish is missing; no data published')
             views[key] = dict(status='missing')
             log(f'{key}: missing (skipped)')
             continue
         if meta[view] != spec:
             never_present = before.get('status') in ('missing', 'drift_new') or (not before and estimated_spec(view))
             if not never_present:
-                raise RuntimeError(f'{key}: column schema drift; no data published')
+                raise SyncAbort('SCHEMA_DRIFT', 'COLUMN_DRIFT', f'{key}: column schema drift; no data published')
             views[key] = dict(status='drift_new')
             log(f'{key}: newly visible but differs from the estimated spec (skipped)')
             continue
@@ -293,21 +400,22 @@ def _sync_dc_views(source, target, args, log):
                     copied = (copied + row_value(row)) % (1 << 256)
                     copied_rows += 1
         if (copied, copied_rows) != (total, count):
-            raise RuntimeError(f'{key}: value verification failed; no data published')
+            raise SyncAbort('VERIFY_MISMATCH', 'STAGE_HASH', f'{key}: value verification failed; no data published')
         current = target.execute(sql.SQL('SELECT count(*) FROM {}').format(dest)).fetchone()[0]
         if current and count < current * 0.8:
-            raise RuntimeError(f'{key}: unexpected >20% row decrease; no data published')
+            raise SyncAbort('ROW_DROP', 'ROW_DECREASE', f'{key}: unexpected >20% row decrease; no data published')
         digest_hex = format(total, '064x')
         unchanged = before.get('rows') == count and before.get('sha256') == digest_hex and current == count
         views[key] = dict(status='unchanged' if unchanged else 'published', rows=count, previous_rows=current,
                           sha256=digest_hex, verified=True, extract_seconds=round(extracted, 1),
-                          total_seconds=round(time.monotonic() - began, 1))
-        staged.append((view, stage, dest, count, unchanged))
+                          total_seconds=round(time.monotonic() - began, 1), inserted=0, deleted=0)
+        staged.append(dict(view=view, key=key, stage=stage, dest=dest, rows=count, unchanged=unchanged,
+                           hash=_hash_tables(view), inserted=0, deleted=0))
         log(f'{key}: {count} rows verified ({views[key]["status"]}, {extracted:.1f}s extract)')
-    if dc_metadata(source) != meta:
-        raise RuntimeError('Source schema changed during extraction; no data published')
+    if _planned(dc_metadata(source), plan) != _planned(meta, plan):
+        raise SyncAbort('SCHEMA_DRIFT', 'DRIFT_DURING_EXTRACT', 'Source schema changed during extraction; no data published')
 
-    stages = {view[1]: stage for view, stage, *_ in staged}
+    stages = {item['view'][1]: item['stage'] for item in staged}
     checks, blocking = {}, []
     for name, (view, query) in BLOCKING_CHECKS.items():
         if view in stages:
@@ -324,50 +432,88 @@ def _sync_dc_views(source, target, args, log):
         checks['empNoSharedByDifferentNames'] = target.execute(
             sql.SQL(EMP_NO_SHARED_NAMES[1]).format(stages[EMP_NO_SHARED_NAMES[0]])).fetchone()[0]
     if blocking:
-        raise RuntimeError('Pre-publish check failed (' + ', '.join(f'{n}={checks[n]}' for n in blocking)
-                           + '); no data published')
+        raise SyncAbort('KEY_DUPLICATE', blocking[0], 'Pre-publish check failed ('
+                        + ', '.join(f'{n}={checks[n]}' for n in blocking) + '); no data published')
 
-    # 공개: 짧은 트랜잭션 하나. 큰 테이블부터 DELETE+INSERT(MVCC — 읽기는 이전 세대를 본다), 마지막에 학과 투영.
-    changed = sorted([s for s in staged if not s[4]], key=lambda s: -s[3])
+    # Diff plan before the publication transaction (autocommit, advisory lock held). Unchanged views are skipped.
+    for item in staged:
+        if not item['unchanged']:
+            _diff_plan(target, item)
+            if not (item['inserted'] or item['deleted']):
+                views[item['key']]['status'] = 'unchanged'
+            views[item['key']].update(inserted=item['inserted'], deleted=item['deleted'])
+    changed = sorted([i for i in staged if i['inserted'] or i['deleted']], key=lambda i: -i['rows'])
+    if getattr(args, 'dry_run', False):
+        # Extraction, verification and the diff plan only (session temp tables); no copy or sync_run write.
+        _drop_temp(target, staged)
+        return dict(views=views, checks=checks, refresh=None, plan=plan, dry_run=True)
+
+    # Publication: one short transaction. Readers keep ACCESS SHARE (SHARE ROW EXCLUSIVE blocks only writers,
+    # VACUUM/ANALYZE and VACUUM FULL, so ctid stays put). Any mismatch rolls everything back.
     wal_before = target.execute('SELECT pg_current_wal_lsn()').fetchone()[0]
     began = time.monotonic()
     with target.transaction():
         target.execute("SET LOCAL lock_timeout = '10s'")
-        for view, stage, dest, _, _ in changed:
-            target.execute(sql.SQL('DELETE FROM {}').format(dest))
-            target.execute(sql.SQL('INSERT INTO {} SELECT * FROM {}').format(dest, stage))
-        refresh = target.execute('SELECT dc.refresh_department_from_academic()').fetchone()[0]
-        report = dict(views=views, checks=checks, refresh=refresh)
+        target.execute("SET LOCAL statement_timeout = '120s'" if plan == 'daily' else "SET LOCAL statement_timeout = '600s'")
+        for item in changed:
+            target.execute(sql.SQL('LOCK TABLE {} IN SHARE ROW EXCLUSIVE MODE').format(item['dest']))
+        for item in changed:
+            _delete_rows(target, item)
+            _insert_rows(target, item)
+            _verify_copy(target, item)
+        refresh = target.execute('SELECT dc.refresh_department_from_academic()').fetchone()[0] if changed else None
+        report = dict(views=views, checks=checks, refresh=refresh, plan=plan)
         target.execute('''INSERT INTO academic.sync_run (id,started_at,source_label,snapshot_mode,report)
             VALUES (%s,%s,'DC_VIEWS','per-table-select',%s)''', (uuid.uuid4(), started, Jsonb(report)))
+        if on_publish is not None:
+            on_publish(target, report)
     published_seconds = time.monotonic() - began
     wal = target.execute('SELECT pg_wal_lsn_diff(pg_current_wal_lsn(), %s)', (wal_before,)).fetchone()[0]
-    # 공개 후(autocommit): 통계 갱신. SUGANG 은 갱신마다 사본만큼 dead tuple 이 생긴다.
-    for view, _, dest, _, _ in changed:
-        target.execute(sql.SQL('VACUUM (ANALYZE) {}' if view in LONG_VIEWS else 'ANALYZE {}').format(dest))
-    for _, stage, *_ in staged:
-        target.execute(sql.SQL('DROP TABLE IF EXISTS {}').format(stage))
+    # After publication (autocommit): statistics for changed copies; VACUUM only when ≥10% of the rows were deleted.
+    for item in changed:
+        heavy = item['deleted'] >= item['rows'] * 0.1
+        target.execute(sql.SQL('VACUUM (ANALYZE) {}' if heavy else 'ANALYZE {}').format(item['dest']))
+    _drop_temp(target, staged)
     sugang = target.execute('''SELECT pg_relation_size('academic.dc_v_stu_sugang_inf'),
       pg_indexes_size('academic.dc_v_stu_sugang_inf'), pg_total_relation_size('academic.dc_v_stu_sugang_inf')''').fetchone()
     return dict(report, publish_seconds=round(published_seconds, 1), publish_wal_bytes=int(wal),
                 sugang_heap_bytes=sugang[0], sugang_index_bytes=sugang[1], sugang_total_bytes=sugang[2])
 
-def main():
-    p = argparse.ArgumentParser(description=__doc__)
+
+def add_target_arguments(p):
+    p.add_argument('--pg-host', choices=PG_HOSTS, default='127.0.0.1',
+                   help='127.0.0.1 (host, default) or db (the sync container on the compose network)')
+    p.add_argument('--pg-port', type=int, default=None, help='default 15432 on 127.0.0.1, 5432 on db')
+    p.add_argument('--pg-database', default='dreamcatch')
+    p.add_argument('--pg-password-file', type=Path, required=True)
+
+
+def add_source_arguments(p):
     p.add_argument('--oracle-url', required=True)
     p.add_argument('--oracle-user', required=True)
     p.add_argument('--oracle-password-file', type=Path, required=True)
     p.add_argument('--jvm', type=Path, required=True)
     p.add_argument('--jdbc', type=Path, required=True)
-    p.add_argument('--pg-port', type=int, default=15432)
-    p.add_argument('--pg-database', default='dreamcatch')
-    p.add_argument('--pg-password-file', type=Path, required=True)
-    p.add_argument('--staff-only', action='store_true', help='Copy the three fixed counselor/assistant source tables')
-    p.add_argument('--source', choices=('mirror', 'dc-views'), default='mirror',
-                   help='mirror: legacy DREAMCATCH tables (053/054); dc-views: INTRANET/REQUEST DC_V_* via @V_BRDB (176)')
     p.add_argument('--query-timeout', type=int, default=120, help='dc-views: seconds per view statement')
     p.add_argument('--long-query-timeout', type=int, default=1800, help='dc-views: seconds for DC_V_STU_SUGANG_INF')
     p.add_argument('--fetch-size', type=int, default=5000, help='dc-views: JDBC rows per round trip')
+
+
+def connect_target(args, autocommit, application_name='academic-copy'):
+    return psycopg.connect(host=args.pg_host, port=pg_port(args), dbname=args.pg_database, user='postgres',
+                           password=args.pg_password_file.read_text().strip(), connect_timeout=5,
+                           application_name=application_name, autocommit=autocommit)
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__)
+    add_source_arguments(p)
+    add_target_arguments(p)
+    p.add_argument('--staff-only', action='store_true', help='Copy the three fixed counselor/assistant source tables')
+    p.add_argument('--source', choices=('mirror', 'dc-views'), default='mirror',
+                   help='mirror: legacy DREAMCATCH tables (053/054); dc-views: INTRANET/REQUEST DC_V_* via @V_BRDB (176)')
+    p.add_argument('--plan', choices=('daily', 'weekly'), default='weekly',
+                   help='dc-views: daily leaves DC_V_STU_SUGANG_INF out; weekly copies every view (default)')
     args = p.parse_args()
     if args.staff_only and args.source != 'mirror':
         p.error('--staff-only applies to the legacy mirror source only')
@@ -376,31 +522,27 @@ def main():
     if args.source == 'dc-views':
         configure_dc_views()
     started = datetime.now(timezone.utc)
-    source = Source(args)
-    try:
-        # Destination host is deliberately fixed to loopback.
-        connect = dict(host='127.0.0.1', port=args.pg_port, dbname=args.pg_database, user='postgres',
-                       password=args.pg_password_file.read_text().strip(), connect_timeout=5,
-                       application_name='academic-copy')
-        if args.source == 'dc-views':
-            with psycopg.connect(autocommit=True, **connect) as target:
+    # PostgreSQL first: when the target is unavailable, Oracle is never logged into (0028 rev2 §3-1).
+    with connect_target(args, autocommit=args.source == 'dc-views') as target:
+        source = Source(args)
+        try:
+            if args.source == 'dc-views':
                 result = sync_dc_views(source, target, args)
-            # 집계만 출력한다(행 값 없음).
-            print(json.dumps(result, ensure_ascii=False, default=str, indent=1), flush=True)
-            statuses = [v['status'] for v in result['views'].values()]
-            print(f'COMMITTED: {statuses.count("published")} views published, '
-                  f'{statuses.count("unchanged")} unchanged.', flush=True)
-            return
-        with psycopg.connect(**connect) as target:
+                # 집계만 출력한다(행 값 없음).
+                print(json.dumps(result, ensure_ascii=False, default=str, indent=1), flush=True)
+                statuses = [v.get('status') for v in result['views'].values() if v.get('plan') != 'not_in_plan']
+                print(f'COMMITTED: {statuses.count("published")} views published, '
+                      f'{statuses.count("unchanged")} unchanged.', flush=True)
+                return
             target.execute("SET LOCAL lock_timeout = '10s'")
             report = copy_tables(source, target)
             target.execute('''INSERT INTO academic.sync_run
                 (id,started_at,source_label,snapshot_mode,report)
                 VALUES (%s,%s,%s,'per-table-select',%s)''',
                 (uuid.uuid4(), started, args.oracle_user.upper(), Jsonb(report)))
-        print(f'COMMITTED: all {len(TABLES)} local mirror tables verified and published.', flush=True)
-    finally:
-        source.close()
+        finally:
+            source.close()
+    print(f'COMMITTED: all {len(TABLES)} local mirror tables verified and published.', flush=True)
 
 
 def configure_staff_sources():

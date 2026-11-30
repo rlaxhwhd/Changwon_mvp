@@ -29,6 +29,7 @@ from .counsel_records import router as record_router
 from .psych_tests import router as psych_tests_router
 from .psych_extra_requests import router as psych_extra_requests_router
 from .administration import router as administration_router
+from .source_sync import router as source_sync_router
 from .metadata import router as metadata_router
 from .diagnosis import router as diagnosis_router
 from .diagnosis_retake import router as diagnosis_retake_router
@@ -108,6 +109,7 @@ app.include_router(record_router, prefix='/api/v1')
 app.include_router(psych_tests_router, prefix='/api/v1')
 app.include_router(psych_extra_requests_router, prefix='/api/v1')
 app.include_router(administration_router, prefix='/api/v1')
+app.include_router(source_sync_router, prefix='/api/v1')
 app.include_router(metadata_router, prefix='/api/v1')
 app.include_router(diagnosis_router, prefix='/api/v1')
 app.include_router(diagnosis_retake_router, prefix='/api/v1')

@@ -132,10 +132,12 @@ def base_rows():
 class FakeDcSource:
     def __init__(self, rows, present=None, metadata=None):
         self.rows_by_view, self.present, self.metadata = rows, present, metadata or {}
+        self.queries = []
 
     def rows(self, query, numeric_columns=(), timeout=120, fetch_size=500):
         if query not in dc.ALLOWED_SQL:
             raise ValueError('not allowlisted')
+        self.queries.append(query)
         if query == dc.DC_METADATA_SQL:
             for o, v in dc.DC_VIEWS:
                 if self.present is None or v in self.present:
@@ -288,6 +290,156 @@ def test_app_role_can_run_the_student_login_lookup(migrated):
           LIMIT 2''', ('20990001', '20990001')).fetchall()
         with pytest.raises(psycopg.errors.InsufficientPrivilege):
             conn.execute("UPDATE dc.fixture_student_login SET student_uid = student_uid WHERE false")
+
+
+# ── 0028 T3 — 바뀐 행만 반영(행 해시 다중집합 diff) · daily/weekly 계획. 아래 시험은 이 파일의 끝에 순서대로 둔다:
+#    SUBJ 1,000행을 한 번 넣은 뒤로는 매 실행이 같은 1,000행(±소수)을 보내야 20% 감소 규칙에 걸리지 않는다.
+SUGANG = ('REQUEST', 'DC_V_STU_SUGANG_INF')
+SUBJ = [make_row('DC_V_SUBJ_INF', grad_div='1', curi_num=f'T3{i:05d}', curi_nm=f'과목{i}', cdt_num=Decimal('3.0'),
+                 use_yn='Y') for i in range(1000)]
+SUGANG_ROWS = [make_row('DC_V_STU_SUGANG_INF', intg_uid='29990001', year='2026', smt='10', grad_div='1',
+                        curi_num=f'T3{i:05d}', gpa=Decimal('4.50'), finish_yn='Y') for i in range(3)]
+
+
+def t3_rows(subj=None, sugang=None):
+    # 앞 시험(test_refresh_moves_college…)이 끝낸 사본 상태에서 출발한다(단대 3·학과 4 — 20% 감소 규칙).
+    rows = base_rows()
+    rows['DC_V_COL_INF'] = rows['DC_V_COL_INF'] + [make_row('DC_V_COL_INF', col_code='9', col_name='새단대',
+                                                            col_short_name='새', use_flag='1')]
+    rows['DC_V_DEPT_INF'] = [dept('414', '9', '컴퓨터공학과')] + rows['DC_V_DEPT_INF'][2:]
+    rows['DC_V_SUBJ_INF'] = list(SUBJ if subj is None else subj)
+    rows['DC_V_STU_SUGANG_INF'] = list(SUGANG_ROWS if sugang is None else sugang)
+    return rows
+
+
+def run_plan(migrated, source, plan='weekly', on_publish=None):
+    args = SimpleNamespace(plan=plan, **vars(ARGS))
+    with psycopg.connect(autocommit=True, **migrated) as target:
+        return dc.sync_dc_views(source, target, args, log=lambda *_: None, on_publish=on_publish)
+
+
+def physical(migrated):
+    """(ctid, xmin) of every copy row — identical before/after means no row was inserted, deleted or updated."""
+    with psycopg.connect(**migrated) as conn:
+        return {v: set(conn.execute(sql.SQL('SELECT ctid::text, xmin::text FROM {}').format(
+            sql.Identifier('academic', v.lower()))).fetchall()) for _, v in dc.DC_VIEWS}
+
+
+def copy_multiset(migrated, view):
+    with psycopg.connect(**migrated) as conn:
+        return Counter(dc.fingerprint(r) for r in conn.execute(sql.SQL('SELECT * FROM {}').format(
+            sql.Identifier('academic', view.lower()))))
+
+
+def source_multiset(rows):
+    return Counter(dc.fingerprint(r) for r in rows)
+
+
+def changed_subj(index, **values):
+    row = dict(zip([r[3].lower() for r in spec_of('DC_V_SUBJ_INF')], SUBJ[index]))
+    row.update(values)
+    return make_row('DC_V_SUBJ_INF', **row)
+
+
+def subj_report(result):
+    return result['views']['REQUEST.DC_V_SUBJ_INF']
+
+
+def test_t3_a_i_unchanged_rerun_writes_nothing_and_skips_refresh(migrated):
+    first = run_plan(migrated, FakeDcSource(t3_rows(), present=ALL_BUT_LECT))
+    assert first['refresh'] is not None and subj_report(first)['inserted'] == 1000
+    before = physical(migrated)
+    hooked = []
+    again = run_plan(migrated, FakeDcSource(t3_rows(), present=ALL_BUT_LECT), on_publish=lambda t, r: hooked.append(r))
+    assert {v['status'] for v in again['views'].values()} == {'unchanged', 'missing'}
+    assert again['refresh'] is None and physical(migrated) == before
+    assert hooked and hooked[0]['views'] == again['views']          # 훅은 공개 트랜잭션 안에서 1회
+
+
+def test_t3_b_one_changed_row_is_one_delete_one_insert(migrated):
+    subj = [*SUBJ[:500], changed_subj(500, curi_nm='바뀐 과목'), *SUBJ[501:]]
+    before = physical(migrated)
+    result = run_plan(migrated, FakeDcSource(t3_rows(subj), present=ALL_BUT_LECT))
+    assert (subj_report(result)['deleted'], subj_report(result)['inserted']) == (1, 1)
+    assert copy_multiset(migrated, 'DC_V_SUBJ_INF') == source_multiset(subj)
+    after = physical(migrated)
+    assert len(before['DC_V_SUBJ_INF'] - after['DC_V_SUBJ_INF']) == 1 == len(after['DC_V_SUBJ_INF'] - before['DC_V_SUBJ_INF'])
+    assert all(before[v] == after[v] for v in before if v != 'DC_V_SUBJ_INF')
+    assert result['refresh'] is not None                                     # 바뀐 뷰가 있으면 1회
+    run_plan(migrated, FakeDcSource(t3_rows(), present=ALL_BUT_LECT))
+
+
+def test_t3_c_duplicate_counts_and_d_null_vs_empty(migrated):
+    three = [*SUBJ[:997], SUBJ[0], SUBJ[0]]                                  # SUBJ[0] 3개
+    run_plan(migrated, FakeDcSource(t3_rows(three), present=ALL_BUT_LECT))
+    two = [*SUBJ[:997], SUBJ[0]]                                             # 3 → 2
+    result = run_plan(migrated, FakeDcSource(t3_rows(two), present=ALL_BUT_LECT))
+    assert (subj_report(result)['deleted'], subj_report(result)['inserted']) == (1, 0)
+    assert copy_multiset(migrated, 'DC_V_SUBJ_INF') == source_multiset(two)
+    four = [*SUBJ[:997], SUBJ[0], SUBJ[0], SUBJ[0]]                          # 2 → 4
+    result = run_plan(migrated, FakeDcSource(t3_rows(four), present=ALL_BUT_LECT))
+    assert (subj_report(result)['deleted'], subj_report(result)['inserted']) == (0, 2)
+    assert copy_multiset(migrated, 'DC_V_SUBJ_INF') == source_multiset(four)
+    # NULL ↔ '' 는 다른 값이다.
+    empty = [changed_subj(0, own_dept_cd=''), *SUBJ[1:]]
+    run_plan(migrated, FakeDcSource(t3_rows(), present=ALL_BUT_LECT))
+    result = run_plan(migrated, FakeDcSource(t3_rows(empty), present=ALL_BUT_LECT))
+    assert (subj_report(result)['deleted'], subj_report(result)['inserted']) == (1, 1)
+    result = run_plan(migrated, FakeDcSource(t3_rows(), present=ALL_BUT_LECT))
+    assert (subj_report(result)['deleted'], subj_report(result)['inserted']) == (1, 1)
+
+
+def test_t3_e_numeric_scale_is_not_a_change(migrated):
+    # numeric(3,1) 에 3.00 → 사본 3.0. 다른 1행만 바뀌면 그 1행만 쓴다(자릿수 표기 차이는 변경이 아니다).
+    scaled = [changed_subj(i, cdt_num=Decimal('3.00')) for i in range(999)] + [changed_subj(999, curi_nm='e')]
+    result = run_plan(migrated, FakeDcSource(t3_rows(scaled), present=ALL_BUT_LECT))
+    assert (subj_report(result)['deleted'], subj_report(result)['inserted']) == (1, 1)
+    run_plan(migrated, FakeDcSource(t3_rows(), present=ALL_BUT_LECT))
+
+
+def test_t3_f_failure_after_delete_or_post_verify_keeps_previous_copy(migrated, monkeypatch):
+    before, runs = copy_multiset(migrated, 'DC_V_SUBJ_INF'), scalar(migrated, 'SELECT count(*) FROM academic.sync_run')
+    subj = [changed_subj(0, curi_nm='f'), *SUBJ[1:]]
+    real_delete, real_insert = dc._delete_rows, dc._insert_rows
+
+    def delete_then_fail(target, item):
+        real_delete(target, item)
+        target.execute('SELECT 1/0')
+    monkeypatch.setattr(dc, '_delete_rows', delete_then_fail)
+    with pytest.raises(psycopg.errors.DivisionByZero):
+        run_plan(migrated, FakeDcSource(t3_rows(subj), present=ALL_BUT_LECT))
+    monkeypatch.setattr(dc, '_delete_rows', real_delete)
+
+    def insert_extra(target, item):
+        real_insert(target, item)
+        target.execute(sql.SQL('INSERT INTO {} SELECT * FROM {} LIMIT 1').format(item['dest'], item['stage']))
+    monkeypatch.setattr(dc, '_insert_rows', insert_extra)
+    with pytest.raises(dc.SyncAbort) as caught:
+        run_plan(migrated, FakeDcSource(t3_rows(subj), present=ALL_BUT_LECT))
+    assert (caught.value.failure, caught.value.code) == ('VERIFY_MISMATCH', 'POST_VERIFY')
+    assert copy_multiset(migrated, 'DC_V_SUBJ_INF') == before
+    assert scalar(migrated, 'SELECT count(*) FROM academic.sync_run') == runs
+
+
+def test_t3_g_h_daily_leaves_sugang_out_and_weekly_judges_it(migrated):
+    weekly = run_plan(migrated, FakeDcSource(t3_rows(), present=ALL_BUT_LECT))
+    before = weekly['views']['REQUEST.DC_V_STU_SUGANG_INF']
+    source = FakeDcSource(t3_rows(sugang=SUGANG_ROWS[:1]), present=ALL_BUT_LECT)     # 원천 수강이 바뀌어도 daily 는 안 본다
+    sugang_physical = physical(migrated)['DC_V_STU_SUGANG_INF']
+    daily = run_plan(migrated, source, plan='daily')
+    assert dc.DC_DATA_SQL[SUGANG] not in source.queries and dc.DC_METADATA_SQL in source.queries
+    assert daily['views']['REQUEST.DC_V_STU_SUGANG_INF'] == dict(before, plan='not_in_plan') and daily['plan'] == 'daily'
+    assert physical(migrated)['DC_V_STU_SUGANG_INF'] == sugang_physical
+    again = run_plan(migrated, FakeDcSource(t3_rows(), present=ALL_BUT_LECT))
+    assert again['views']['REQUEST.DC_V_STU_SUGANG_INF']['status'] == 'unchanged'
+    # 수강 메타만 드리프트 → daily 성공, weekly SCHEMA_DRIFT
+    drifted = [list(r) for r in spec_of('DC_V_STU_SUGANG_INF')]
+    drifted[0][7] = '41'
+    run_plan(migrated, FakeDcSource(t3_rows(), present=ALL_BUT_LECT, metadata={'DC_V_STU_SUGANG_INF': drifted}),
+             plan='daily')
+    with pytest.raises(dc.SyncAbort) as caught:
+        run_plan(migrated, FakeDcSource(t3_rows(), present=ALL_BUT_LECT, metadata={'DC_V_STU_SUGANG_INF': drifted}))
+    assert caught.value.failure == 'SCHEMA_DRIFT'
 
 
 if __name__ == '__main__':

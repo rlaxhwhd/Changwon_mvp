@@ -1,0 +1,544 @@
+{
+ "source": "information_schema.COLUMNS via sync_eco_competency.py --inspect-metadata",
+ "typeMapping": "handoff 0028 work-order rev2 §3-3",
+ "inspectedAt": "2026-11-30T02:44:16+00:00",
+ "views": {
+  "VW_ECO_ROADMAP_APPLICATION": {
+   "key": [
+    "application_id"
+   ],
+   "summary": "신청서 1행(WRITING 포함 전체). skill_scores 는 미지급이면 NULL. status·status_code 는 조회 시점 계산.",
+   "columns": [
+    {
+     "ORDINAL_POSITION": 1,
+     "COLUMN_NAME": "application_id",
+     "DATA_TYPE": "int",
+     "COLUMN_TYPE": "int(11)",
+     "IS_NULLABLE": "NO",
+     "pg_type": "bigint"
+    },
+    {
+     "ORDINAL_POSITION": 2,
+     "COLUMN_NAME": "student_id",
+     "DATA_TYPE": "varchar",
+     "COLUMN_TYPE": "varchar(200)",
+     "IS_NULLABLE": "YES",
+     "pg_type": "text"
+    },
+    {
+     "ORDINAL_POSITION": 3,
+     "COLUMN_NAME": "program_id",
+     "DATA_TYPE": "int",
+     "COLUMN_TYPE": "int(11)",
+     "IS_NULLABLE": "NO",
+     "pg_type": "bigint"
+    },
+    {
+     "ORDINAL_POSITION": 4,
+     "COLUMN_NAME": "topic_id",
+     "DATA_TYPE": "int",
+     "COLUMN_TYPE": "int(11)",
+     "IS_NULLABLE": "NO",
+     "pg_type": "bigint"
+    },
+    {
+     "ORDINAL_POSITION": 5,
+     "COLUMN_NAME": "applied_at",
+     "DATA_TYPE": "datetime",
+     "COLUMN_TYPE": "datetime",
+     "IS_NULLABLE": "YES",
+     "pg_type": "timestamp(0) without time zone"
+    },
+    {
+     "ORDINAL_POSITION": 6,
+     "COLUMN_NAME": "application_status_code",
+     "DATA_TYPE": "enum",
+     "COLUMN_TYPE": "enum('WRITING','WAITING','PENDING','CONFIRMED')",
+     "IS_NULLABLE": "NO",
+     "pg_type": "text"
+    },
+    {
+     "ORDINAL_POSITION": 7,
+     "COLUMN_NAME": "application_status",
+     "DATA_TYPE": "varchar",
+     "COLUMN_TYPE": "varchar(9)",
+     "IS_NULLABLE": "NO",
+     "pg_type": "text"
+    },
+    {
+     "ORDINAL_POSITION": 8,
+     "COLUMN_NAME": "is_completed",
+     "DATA_TYPE": "enum",
+     "COLUMN_TYPE": "enum('TRUE','FALSE')",
+     "IS_NULLABLE": "NO",
+     "pg_type": "text"
+    },
+    {
+     "ORDINAL_POSITION": 9,
+     "COLUMN_NAME": "completion_date",
+     "DATA_TYPE": "datetime",
+     "COLUMN_TYPE": "datetime",
+     "IS_NULLABLE": "YES",
+     "pg_type": "timestamp(0) without time zone"
+    },
+    {
+     "ORDINAL_POSITION": 10,
+     "COLUMN_NAME": "skill_scores",
+     "DATA_TYPE": "varchar",
+     "COLUMN_TYPE": "varchar(502)",
+     "IS_NULLABLE": "YES",
+     "pg_type": "text"
+    },
+    {
+     "ORDINAL_POSITION": 11,
+     "COLUMN_NAME": "updated_at",
+     "DATA_TYPE": "datetime",
+     "COLUMN_TYPE": "datetime",
+     "IS_NULLABLE": "YES",
+     "pg_type": "timestamp(0) without time zone"
+    }
+   ]
+  },
+  "VW_ECO_ROADMAP_PROGRAM_TOPIC": {
+   "key": [
+    "program_id",
+    "topic_id"
+   ],
+   "summary": "프로그램×주제 1행. 2026-01-01 이후 등록 프로그램, PREVIEW 제외. HTML 상세·JSON 문자열 컬럼 포함, target_user_data = 지정 회원 고유값. status·status_code 는 조회 시점 계산.",
+   "columns": [
+    {
+     "ORDINAL_POSITION": 1,
+     "COLUMN_NAME": "program_id",
+     "DATA_TYPE": "int",
+     "COLUMN_TYPE": "int(11)",
+     "IS_NULLABLE": "NO",
+     "pg_type": "bigint"
+    },
+    {
+     "ORDINAL_POSITION": 2,
+     "COLUMN_NAME": "program_name",
+     "DATA_TYPE": "varchar",
+     "COLUMN_TYPE": "varchar(150)",
+     "IS_NULLABLE": "NO",
+     "pg_type": "text"
+    },
+    {
+     "ORDINAL_POSITION": 3,
+     "COLUMN_NAME": "topic_id",
+     "DATA_TYPE": "int",
+     "COLUMN_TYPE": "int(11)",
+     "IS_NULLABLE": "NO",
+     "pg_type": "bigint"
+    },
+    {
+     "ORDINAL_POSITION": 4,
+     "COLUMN_NAME": "topic_name",
+     "DATA_TYPE": "varchar",
+     "COLUMN_TYPE": "varchar(150)",
+     "IS_NULLABLE": "YES",
+     "pg_type": "text"
+    },
+    {
+     "ORDINAL_POSITION": 5,
+     "COLUMN_NAME": "program_intro",
+     "DATA_TYPE": "text",
+     "COLUMN_TYPE": "text",
+     "IS_NULLABLE": "NO",
+     "pg_type": "text"
+    },
+    {
+     "ORDINAL_POSITION": 6,
+     "COLUMN_NAME": "program_detail",
+     "DATA_TYPE": "longtext",
+     "COLUMN_TYPE": "longtext",
+     "IS_NULLABLE": "NO",
+     "pg_type": "text"
+    },
+    {
+     "ORDINAL_POSITION": 7,
+     "COLUMN_NAME": "operation_method_code",
+     "DATA_TYPE": "int",
+     "COLUMN_TYPE": "int(11)",
+     "IS_NULLABLE": "NO",
+     "pg_type": "bigint"
+    },
+    {
+     "ORDINAL_POSITION": 8,
+     "COLUMN_NAME": "operation_method",
+     "DATA_TYPE": "varchar",
+     "COLUMN_TYPE": "varchar(100)",
+     "IS_NULLABLE": "YES",
+     "pg_type": "text"
+    },
+    {
+     "ORDINAL_POSITION": 9,
+     "COLUMN_NAME": "program_format_code",
+     "DATA_TYPE": "varchar",
+     "COLUMN_TYPE": "varchar(10)",
+     "IS_NULLABLE": "NO",
+     "pg_type": "text"
+    },
+    {
+     "ORDINAL_POSITION": 10,
+     "COLUMN_NAME": "program_format",
+     "DATA_TYPE": "varchar",
+     "COLUMN_TYPE": "varchar(50)",
+     "IS_NULLABLE": "YES",
+     "pg_type": "text"
+    },
+    {
+     "ORDINAL_POSITION": 11,
+     "COLUMN_NAME": "category1_code",
+     "DATA_TYPE": "int",
+     "COLUMN_TYPE": "int(11)",
+     "IS_NULLABLE": "NO",
+     "pg_type": "bigint"
+    },
+    {
+     "ORDINAL_POSITION": 12,
+     "COLUMN_NAME": "category1",
+     "DATA_TYPE": "varchar",
+     "COLUMN_TYPE": "varchar(100)",
+     "IS_NULLABLE": "YES",
+     "pg_type": "text"
+    },
+    {
+     "ORDINAL_POSITION": 13,
+     "COLUMN_NAME": "category2_code",
+     "DATA_TYPE": "int",
+     "COLUMN_TYPE": "int(11)",
+     "IS_NULLABLE": "NO",
+     "pg_type": "bigint"
+    },
+    {
+     "ORDINAL_POSITION": 14,
+     "COLUMN_NAME": "category2",
+     "DATA_TYPE": "varchar",
+     "COLUMN_TYPE": "varchar(100)",
+     "IS_NULLABLE": "YES",
+     "pg_type": "text"
+    },
+    {
+     "ORDINAL_POSITION": 15,
+     "COLUMN_NAME": "operator_code",
+     "DATA_TYPE": "varchar",
+     "COLUMN_TYPE": "varchar(20)",
+     "IS_NULLABLE": "NO",
+     "pg_type": "text"
+    },
+    {
+     "ORDINAL_POSITION": 16,
+     "COLUMN_NAME": "operator",
+     "DATA_TYPE": "varchar",
+     "COLUMN_TYPE": "varchar(100)",
+     "IS_NULLABLE": "YES",
+     "pg_type": "text"
+    },
+    {
+     "ORDINAL_POSITION": 17,
+     "COLUMN_NAME": "basis",
+     "DATA_TYPE": "longtext",
+     "COLUMN_TYPE": "longtext",
+     "IS_NULLABLE": "YES",
+     "pg_type": "text"
+    },
+    {
+     "ORDINAL_POSITION": 18,
+     "COLUMN_NAME": "application_method_code",
+     "DATA_TYPE": "varchar",
+     "COLUMN_TYPE": "varchar(15)",
+     "IS_NULLABLE": "NO",
+     "pg_type": "text"
+    },
+    {
+     "ORDINAL_POSITION": 19,
+     "COLUMN_NAME": "application_method",
+     "DATA_TYPE": "varchar",
+     "COLUMN_TYPE": "varchar(15)",
+     "IS_NULLABLE": "NO",
+     "pg_type": "text"
+    },
+    {
+     "ORDINAL_POSITION": 20,
+     "COLUMN_NAME": "application_url",
+     "DATA_TYPE": "varchar",
+     "COLUMN_TYPE": "varchar(150)",
+     "IS_NULLABLE": "NO",
+     "pg_type": "text"
+    },
+    {
+     "ORDINAL_POSITION": 21,
+     "COLUMN_NAME": "signin_type_code",
+     "DATA_TYPE": "enum",
+     "COLUMN_TYPE": "enum('INDIVIDUAL','PUBLIC_TEAM','PRIVATE_TEAM')",
+     "IS_NULLABLE": "NO",
+     "pg_type": "text"
+    },
+    {
+     "ORDINAL_POSITION": 22,
+     "COLUMN_NAME": "signin_type",
+     "DATA_TYPE": "varchar",
+     "COLUMN_TYPE": "varchar(12)",
+     "IS_NULLABLE": "NO",
+     "pg_type": "text"
+    },
+    {
+     "ORDINAL_POSITION": 23,
+     "COLUMN_NAME": "target_role",
+     "DATA_TYPE": "varchar",
+     "COLUMN_TYPE": "varchar(100)",
+     "IS_NULLABLE": "NO",
+     "pg_type": "text"
+    },
+    {
+     "ORDINAL_POSITION": 24,
+     "COLUMN_NAME": "target_status",
+     "DATA_TYPE": "varchar",
+     "COLUMN_TYPE": "varchar(50)",
+     "IS_NULLABLE": "NO",
+     "pg_type": "text"
+    },
+    {
+     "ORDINAL_POSITION": 25,
+     "COLUMN_NAME": "target_grade",
+     "DATA_TYPE": "varchar",
+     "COLUMN_TYPE": "varchar(7)",
+     "IS_NULLABLE": "NO",
+     "pg_type": "text"
+    },
+    {
+     "ORDINAL_POSITION": 26,
+     "COLUMN_NAME": "target_campus",
+     "DATA_TYPE": "varchar",
+     "COLUMN_TYPE": "varchar(255)",
+     "IS_NULLABLE": "NO",
+     "pg_type": "text"
+    },
+    {
+     "ORDINAL_POSITION": 27,
+     "COLUMN_NAME": "target_iidx",
+     "DATA_TYPE": "text",
+     "COLUMN_TYPE": "text",
+     "IS_NULLABLE": "NO",
+     "pg_type": "text"
+    },
+    {
+     "ORDINAL_POSITION": 28,
+     "COLUMN_NAME": "target_didx",
+     "DATA_TYPE": "text",
+     "COLUMN_TYPE": "text",
+     "IS_NULLABLE": "NO",
+     "pg_type": "text"
+    },
+    {
+     "ORDINAL_POSITION": 29,
+     "COLUMN_NAME": "target_jidx",
+     "DATA_TYPE": "text",
+     "COLUMN_TYPE": "text",
+     "IS_NULLABLE": "YES",
+     "pg_type": "text"
+    },
+    {
+     "ORDINAL_POSITION": 30,
+     "COLUMN_NAME": "target_gender",
+     "DATA_TYPE": "varchar",
+     "COLUMN_TYPE": "varchar(6)",
+     "IS_NULLABLE": "NO",
+     "pg_type": "text"
+    },
+    {
+     "ORDINAL_POSITION": 31,
+     "COLUMN_NAME": "target_course_use",
+     "DATA_TYPE": "enum",
+     "COLUMN_TYPE": "enum('TRUE','FALSE')",
+     "IS_NULLABLE": "NO",
+     "pg_type": "text"
+    },
+    {
+     "ORDINAL_POSITION": 32,
+     "COLUMN_NAME": "target_course_data",
+     "DATA_TYPE": "longtext",
+     "COLUMN_TYPE": "longtext",
+     "IS_NULLABLE": "YES",
+     "pg_type": "text"
+    },
+    {
+     "ORDINAL_POSITION": 33,
+     "COLUMN_NAME": "target_user_condition",
+     "DATA_TYPE": "tinyint",
+     "COLUMN_TYPE": "tinyint(4)",
+     "IS_NULLABLE": "NO",
+     "pg_type": "bigint"
+    },
+    {
+     "ORDINAL_POSITION": 34,
+     "COLUMN_NAME": "target_user_data",
+     "DATA_TYPE": "longtext",
+     "COLUMN_TYPE": "longtext",
+     "IS_NULLABLE": "YES",
+     "pg_type": "text"
+    },
+    {
+     "ORDINAL_POSITION": 35,
+     "COLUMN_NAME": "operation_year",
+     "DATA_TYPE": "int",
+     "COLUMN_TYPE": "int(11)",
+     "IS_NULLABLE": "NO",
+     "pg_type": "bigint"
+    },
+    {
+     "ORDINAL_POSITION": 36,
+     "COLUMN_NAME": "operation_semester",
+     "DATA_TYPE": "int",
+     "COLUMN_TYPE": "int(11)",
+     "IS_NULLABLE": "NO",
+     "pg_type": "bigint"
+    },
+    {
+     "ORDINAL_POSITION": 37,
+     "COLUMN_NAME": "signin_start_date",
+     "DATA_TYPE": "datetime",
+     "COLUMN_TYPE": "datetime",
+     "IS_NULLABLE": "YES",
+     "pg_type": "timestamp(0) without time zone"
+    },
+    {
+     "ORDINAL_POSITION": 38,
+     "COLUMN_NAME": "signin_end_date",
+     "DATA_TYPE": "datetime",
+     "COLUMN_TYPE": "datetime",
+     "IS_NULLABLE": "YES",
+     "pg_type": "timestamp(0) without time zone"
+    },
+    {
+     "ORDINAL_POSITION": 39,
+     "COLUMN_NAME": "start_date",
+     "DATA_TYPE": "datetime",
+     "COLUMN_TYPE": "datetime",
+     "IS_NULLABLE": "YES",
+     "pg_type": "timestamp(0) without time zone"
+    },
+    {
+     "ORDINAL_POSITION": 40,
+     "COLUMN_NAME": "end_date",
+     "DATA_TYPE": "datetime",
+     "COLUMN_TYPE": "datetime",
+     "IS_NULLABLE": "YES",
+     "pg_type": "timestamp(0) without time zone"
+    },
+    {
+     "ORDINAL_POSITION": 41,
+     "COLUMN_NAME": "status_code",
+     "DATA_TYPE": "varchar",
+     "COLUMN_TYPE": "varchar(9)",
+     "IS_NULLABLE": "NO",
+     "pg_type": "text"
+    },
+    {
+     "ORDINAL_POSITION": 42,
+     "COLUMN_NAME": "status",
+     "DATA_TYPE": "varchar",
+     "COLUMN_TYPE": "varchar(9)",
+     "IS_NULLABLE": "NO",
+     "pg_type": "text"
+    },
+    {
+     "ORDINAL_POSITION": 43,
+     "COLUMN_NAME": "confirm_status",
+     "DATA_TYPE": "enum",
+     "COLUMN_TYPE": "enum('NONE','WAITING','PENDING','SCHEDULED','CONFIRMED','TEMP','PREVIEW')",
+     "IS_NULLABLE": "NO",
+     "pg_type": "text"
+    },
+    {
+     "ORDINAL_POSITION": 44,
+     "COLUMN_NAME": "complete_status",
+     "DATA_TYPE": "enum",
+     "COLUMN_TYPE": "enum('NONE','WAITING','PENDING','CONFIRMED')",
+     "IS_NULLABLE": "NO",
+     "pg_type": "text"
+    },
+    {
+     "ORDINAL_POSITION": 45,
+     "COLUMN_NAME": "topic_is_complete",
+     "DATA_TYPE": "enum",
+     "COLUMN_TYPE": "enum('TRUE','FALSE')",
+     "IS_NULLABLE": "NO",
+     "pg_type": "text"
+    },
+    {
+     "ORDINAL_POSITION": 46,
+     "COLUMN_NAME": "max_capacity",
+     "DATA_TYPE": "int",
+     "COLUMN_TYPE": "int(11)",
+     "IS_NULLABLE": "NO",
+     "pg_type": "bigint"
+    },
+    {
+     "ORDINAL_POSITION": 47,
+     "COLUMN_NAME": "applicant_count",
+     "DATA_TYPE": "bigint",
+     "COLUMN_TYPE": "bigint(21)",
+     "IS_NULLABLE": "YES",
+     "pg_type": "bigint"
+    },
+    {
+     "ORDINAL_POSITION": 48,
+     "COLUMN_NAME": "participant_count",
+     "DATA_TYPE": "bigint",
+     "COLUMN_TYPE": "bigint(21)",
+     "IS_NULLABLE": "YES",
+     "pg_type": "bigint"
+    },
+    {
+     "ORDINAL_POSITION": 49,
+     "COLUMN_NAME": "mileage",
+     "DATA_TYPE": "decimal",
+     "COLUMN_TYPE": "decimal(12,3)",
+     "IS_NULLABLE": "NO",
+     "pg_type": "numeric(12,3)"
+    },
+    {
+     "ORDINAL_POSITION": 50,
+     "COLUMN_NAME": "essential_skills",
+     "DATA_TYPE": "varchar",
+     "COLUMN_TYPE": "varchar(502)",
+     "IS_NULLABLE": "YES",
+     "pg_type": "text"
+    },
+    {
+     "ORDINAL_POSITION": 51,
+     "COLUMN_NAME": "is_public",
+     "DATA_TYPE": "enum",
+     "COLUMN_TYPE": "enum('TRUE','FALSE')",
+     "IS_NULLABLE": "NO",
+     "pg_type": "text"
+    },
+    {
+     "ORDINAL_POSITION": 52,
+     "COLUMN_NAME": "is_deleted",
+     "DATA_TYPE": "enum",
+     "COLUMN_TYPE": "enum('TRUE','FALSE')",
+     "IS_NULLABLE": "NO",
+     "pg_type": "text"
+    },
+    {
+     "ORDINAL_POSITION": 53,
+     "COLUMN_NAME": "created_at",
+     "DATA_TYPE": "datetime",
+     "COLUMN_TYPE": "datetime",
+     "IS_NULLABLE": "YES",
+     "pg_type": "timestamp(0) without time zone"
+    },
+    {
+     "ORDINAL_POSITION": 54,
+     "COLUMN_NAME": "updated_at",
+     "DATA_TYPE": "datetime",
+     "COLUMN_TYPE": "datetime",
+     "IS_NULLABLE": "YES",
+     "pg_type": "timestamp(0) without time zone"
+    }
+   ]
+  }
+ }
+}

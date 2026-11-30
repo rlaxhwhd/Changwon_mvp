@@ -1,0 +1,36 @@
+# 0028 nightly source sync image (academic Oracle via JDBC + Iruodream MySQL -> PostgreSQL). Not the API image:
+# the API never carries a JVM. Build context = backend/ (its .dockerignore drops .venv, .env*, tests, var):
+#   docker build -f deploy/Dockerfile.sync -t dreamcatch-sync:<tag> backend
+# Secrets are never baked in: run.sh mounts them read-only under /run/secrets at run time.
+FROM eclipse-temurin:21-jre-jammy@sha256:a8bff88f760e87e0c8844f8461f807c203fd5e8f78c951c843024647e965eaf5 AS jre
+
+FROM python:3.12-slim-bookworm@sha256:44cf1793efa7c7a476bb0f2cff81443f4a072c90c1cb127e2924933daa3e8c64
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 JAVA_HOME=/opt/java/openjdk TZ=Asia/Seoul
+COPY --from=jre /opt/java/openjdk /opt/java/openjdk
+
+# Oracle JDBC driver from Maven Central, pinned by version and SHA256 (same jar as the local DBeaver driver).
+ARG OJDBC_VERSION=23.2.0.0
+ARG OJDBC_SHA256=0d3c38495e87ada37a3e51f3c9960e081f001e37092a28b6c6948c6089b1fc39
+RUN mkdir -p /opt/ojdbc \
+ && python -c "import sys, urllib.request; urllib.request.urlretrieve(sys.argv[1], '/opt/ojdbc/ojdbc11.jar')" \
+      "https://repo1.maven.org/maven2/com/oracle/database/jdbc/ojdbc11/${OJDBC_VERSION}/ojdbc11-${OJDBC_VERSION}.jar" \
+ && echo "${OJDBC_SHA256}  /opt/ojdbc/ojdbc11.jar" | sha256sum -c - \
+ && chmod 0644 /opt/ojdbc/ojdbc11.jar
+
+COPY requirements-sync.lock /tmp/requirements-sync.lock
+RUN pip install --no-cache-dir --require-hashes --no-deps -r /tmp/requirements-sync.lock && rm /tmp/requirements-sync.lock
+
+# Same layout as the repository (scripts resolve ROOT = parents[2] = /app).
+WORKDIR /app
+COPY scripts/nightly_sync.py scripts/sync_academic.py scripts/sync_eco_competency.py backend/scripts/
+COPY academic/source_columns.json academic/counselor_columns.json academic/dc_view_columns.json backend/academic/
+COPY eco/vendor_view_columns.json backend/eco/
+
+USER 10001
+# Fixed source endpoints and secret paths; run.sh adds --plan daily|weekly --pg-host db.
+ENTRYPOINT ["python", "/app/backend/scripts/nightly_sync.py", \
+  "--oracle-url", "jdbc:oracle:thin:@//203.246.1.146:1521/dream", "--oracle-user", "dreamcatch", \
+  "--oracle-password-file", "/run/secrets/oracle_password", \
+  "--jvm", "/opt/java/openjdk/lib/server/libjvm.so", "--jdbc", "/opt/ojdbc/ojdbc11.jar", \
+  "--pg-password-file", "/run/secrets/postgres_password", \
+  "--vendor-env-file", "/run/secrets/eco_vendor.env"]

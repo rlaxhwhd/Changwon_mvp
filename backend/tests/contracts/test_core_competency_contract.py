@@ -26,8 +26,9 @@ def application(db, run_id, uid, elements):
     """업체 신청서 1건 — elements: [(essential, point)]. 빈 목록은 빈 배열 [] 신청서다."""
     app_id = random.randrange(1, 2 ** 62)
     raw = '[' + ','.join(f'{{"essential":{e},"title":"T{e}","child":0,"point":{p}}}' for e, p in elements) + ']'
-    db.execute('''INSERT INTO eco.roadmap_application(application_id,student_id,application_status_code,is_completed,
-        skill_scores,sync_run_id) VALUES(%s,%s,'CONFIRMED',true,%s,%s)''', (app_id, uid, raw, run_id))
+    # 0028(186): 지급 행 FK 대상 = 업체 신청서 전체 사본(원값 text, sync_run 컬럼 없음 — 기준 시각은 eco.sync_run).
+    db.execute('''INSERT INTO eco.vw_eco_roadmap_application(application_id,student_id,application_status_code,is_completed,
+        skill_scores) VALUES(%s,%s,'CONFIRMED','TRUE',%s)''', (app_id, uid, raw))
     for seq, (essential, point) in enumerate(elements, 1):
         db.execute('''INSERT INTO eco.roadmap_application_skill_point(application_id,seq,student_id,essential,child,point)
           VALUES(%s,%s,%s,%s,0,%s)''', (app_id, seq, uid, essential, Decimal(str(point))))
@@ -90,7 +91,8 @@ def test_view_columns_and_privileges(db, w):
     row = db.execute('''SELECT academic_score,program_score,score FROM dc.student_core_competency_combined
       WHERE student_uid=%s AND competency_code='CREATIVE' ''', (w['sb'],)).fetchone()
     assert (row['academic_score'], row['program_score'], row['score']) == (2, Decimal('1.5'), Decimal('3.5'))
-    for table in ('eco.roadmap_application', 'eco.roadmap_application_skill_point', 'eco.sync_run'):
+    for table in ('eco.vw_eco_roadmap_application', 'eco.vw_eco_roadmap_program_topic',
+                  'eco.roadmap_application_skill_point', 'eco.sync_run'):
         with pytest.raises(psycopg.errors.InsufficientPrivilege, match='schema eco'):
             with db.transaction():
                 db.execute(f'SELECT 1 FROM {table} LIMIT 1')
