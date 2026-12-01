@@ -1080,22 +1080,11 @@ def snapshot_detail(identity: str, version: int, user=Depends(principal, scope='
 FULL_PLAN_EVENTS = ('EDIT', 'RESTORE_EDIT')
 
 
-def snapshot_axes(payload):
-    """동결 스냅샷은 축과 칸을 따로 담는다 — 화면이 쓰는 축별 칸 목록으로 묶는다."""
-    grouped = {a['axis']: {**a, 'cells': []} for a in payload.get('axes', [])}
-    for cell in payload.get('cells', []):
-        if cell.get('alive', True) and cell.get('axis') in grouped:
-            grouped[cell['axis']]['cells'].append(cell)
-    return list(grouped.values())
-
-
 @router.get('/students/{identity}/roadmap/events/{event_id}/plan')
 def event_plan(identity: str, event_id: str, user=Depends(principal, scope='function'),
                conn=Depends(connection, scope='function')):
-    """변경 이력 한 건의 **그 순간 로드맵**(2026-12-01). 새로 저장하지 않고 이미 쌓인 기록만 읽는다.
-    편집·되돌리기는 당시 계획 전체를 after 로 들고 있다. 확정·검토·재열기처럼 상태만 남긴 사건은
-    같은 세대에서 ① 직전 편집의 after → ② 직후 편집의 before → ③ 그 세대의 동결 스냅샷 →
-    ④ 지금 세대면 현재 계획 순으로 찾는다(그 사이 칸 내용은 편집으로만 바뀐다)."""
+    """해당 사건이 보관한 전체 계획만 반환한다. 부분 기록을 현재/이웃 계획으로 추정하지 않는다.
+    편집 외에도 비교과 편입·완료·만료가 칸을 바꾸므로, 전체 기록이 없으면 당시 상태를 보장할 수 없다."""
     student = resolve_student(conn, user, identity)
     require_plan_staff(conn, user)
     uid = student['intg_uid']
@@ -1103,37 +1092,16 @@ def event_plan(identity: str, event_id: str, user=Depends(principal, scope='func
                          (event_id, uid)).fetchone()
     if not event:
         fail(404, 'NOT_FOUND', '변경 이력을 찾을 수 없습니다.')
-    generation = event['roadmap_version']
-    axes, source = None, None
-    if event['action_code'] in FULL_PLAN_EVENTS:
-        axes, source = (event['after_value'] or {}).get('axes'), 'EVENT'
-    if axes is None:
-        previous = conn.execute('''SELECT after_value FROM dc.roadmap_event WHERE student_uid=%s
-          AND roadmap_version=%s AND action_code = ANY(%s) AND occurred_at<=%s AND id<>%s
-          ORDER BY occurred_at DESC LIMIT 1''',
-          (uid, generation, list(FULL_PLAN_EVENTS), event['occurred_at'], event['id'])).fetchone()
-        if previous:
-            axes, source = (previous['after_value'] or {}).get('axes'), 'PREVIOUS_EDIT'
-    if axes is None:
-        following = conn.execute('''SELECT before_value FROM dc.roadmap_event WHERE student_uid=%s
-          AND roadmap_version=%s AND action_code = ANY(%s) AND occurred_at>=%s AND id<>%s
-          ORDER BY occurred_at LIMIT 1''',
-          (uid, generation, list(FULL_PLAN_EVENTS), event['occurred_at'], event['id'])).fetchone()
-        if following:
-            axes, source = (following['before_value'] or {}).get('axes'), 'NEXT_EDIT'
-    if axes is None:
-        frozen = conn.execute('SELECT payload FROM dc.roadmap_snapshot WHERE student_uid=%s AND version=%s',
-                              (uid, generation)).fetchone()
-        if frozen:
-            axes, source = snapshot_axes(frozen['payload']), 'SNAPSHOT'
-    if axes is None:
-        current = conn.execute('SELECT version FROM dc.roadmap WHERE student_uid=%s', (uid,)).fetchone()
-        if current and current['version'] == generation:
-            axes, source = plan_body(conn, uid, as_of(conn)), 'CURRENT'
-    if axes is None:
-        fail(404, 'NOT_FOUND', '이 시점의 로드맵 기록이 없습니다.')
-    return {'eventId': str(event['id']), 'action': event['action_code'], 'roadmapVersion': generation,
-            'occurredAt': event['occurred_at'], 'source': source, 'axes': axes}
+    payload = event['after_value']
+    axes = payload.get('axes') if isinstance(payload, dict) else None
+    if (event['action_code'] not in FULL_PLAN_EVENTS or not isinstance(axes, list)
+            or any(not isinstance(a, dict) or a.get('axis') not in AXES
+                   or not isinstance(a.get('cells'), list)
+                   or any(not isinstance(cell, dict) for cell in a['cells']) for a in axes)):
+        fail(404, 'NOT_FOUND', '이 시점의 로드맵을 정확히 복원할 기록이 부족합니다.')
+    return {'eventId': str(event['id']), 'action': event['action_code'],
+            'roadmapVersion': event['roadmap_version'], 'occurredAt': event['occurred_at'],
+            'source': 'EVENT', 'axes': axes}
 
 
 # ── 변경 요청 ────────────────────────────────────────────────────────────

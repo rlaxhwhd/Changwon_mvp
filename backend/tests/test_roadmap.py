@@ -207,6 +207,14 @@ def test_regeneration_snapshots_and_carries_nothing_forward(client):
 
 def test_history_entry_opens_the_plan_of_that_moment(client):
     """변경 이력 한 건을 누르면 그 순간의 로드맵(2026-12-01). 새로 저장하지 않고 쌓인 기록에서 찾는다."""
+    from app.roadmap import plan_event
+    with pool.connection() as conn:
+        uid = uid_of('jiwoo')
+        actor = {'intg_uid': uid_of('career_kim')}
+        plan_event(conn, actor, uid, 1, 'CONFIRM', {'status': 'CONFIRMED'})
+        plan_event(conn, actor, uid, 1, 'EDIT', {'axes': [
+            {'axis': 'IAP', 'cells': [{'id': 'history-saved', 'title': '상담에서 합의한 제목'}]}]})
+        plan_event(conn, actor, uid, 2, 'CONFIRM', {'status': 'CONFIRMED'})
     events = client.get('/api/v1/students/jiwoo/roadmap/events?pageSize=100',
                         headers=headers('career_kim')).json()['items']
     plan_at = lambda e: client.get(f"/api/v1/students/jiwoo/roadmap/events/{e['id']}/plan",
@@ -216,14 +224,12 @@ def test_history_entry_opens_the_plan_of_that_moment(client):
     at_edit = plan_at(edit)
     assert at_edit.status_code == 200, at_edit.text
     assert at_edit.json()['source'] == 'EVENT' and '상담에서 합의한 제목' in titles(at_edit.json())
-    # 편집보다 먼저 한 확정은 칸 내용을 남기지 않았다 — 다음 편집의 「직전」 상태로 보인다.
+    # 전체 계획이 없는 확정은 이웃 편집/현재 계획을 과거 상태처럼 보여주지 않는다.
     early = [e for e in events if e['action'] == 'CONFIRM' and e['roadmapVersion'] == edit['roadmapVersion']]
-    body = plan_at(early[-1]).json()
-    assert body['source'] == 'NEXT_EDIT' and '상담에서 합의한 제목' not in titles(body)
-    # 새 세대에는 편집이 없다 — 그 세대의 확정은 지금 계획과 같다.
+    assert plan_at(early[-1]).status_code == 404
+    # 새 세대의 확정도 전체 기록이 없으면 현재 칸으로 대체하지 않는다.
     latest = next(e for e in events if e['action'] == 'CONFIRM' and e['roadmapVersion'] > edit['roadmapVersion'])
-    body = plan_at(latest).json()
-    assert body['source'] == 'CURRENT' and sum(len(a['cells']) for a in body['axes']) == 15
+    assert plan_at(latest).status_code == 404
     # 학생은 상담사 검수용 이력을 열 수 없고, 없는 이력은 404 다.
     assert client.get(f"/api/v1/students/jiwoo/roadmap/events/{edit['id']}/plan",
                       headers=headers('jiwoo')).status_code in (403, 404)
@@ -424,3 +430,40 @@ def test_plan_history_is_append_only(client):
         with pool.connection() as conn:
             conn.execute('SET LOCAL ROLE dc_app')
             conn.execute("UPDATE dc.roadmap_request_event SET reason='tampered'")
+
+
+@pytest.mark.parametrize('action,payload,expected', [
+    ('EDIT', {'axes': [{'axis': 'IAP', 'cells': [{'id': 'saved', 'title': 'saved cell', 'status': 'TODO'}]}]}, 200),
+    ('RESTORE_EDIT', {'axes': [{'axis': 'IAP', 'cells': [{'id': 'saved', 'title': 'saved cell', 'status': 'TODO'}]}]}, 200),
+    ('EDIT', {'axes': []}, 200),
+    ('EDIT', None, 404),
+    ('EDIT', {'axes': None}, 404),
+    ('RESTORE_EDIT', {'axes': {}}, 404),
+    ('EDIT', {'axes': [None]}, 404),
+    ('EDIT', {'axes': [{'axis': 'IAP', 'cells': [None]}]}, 404),
+    *[(action, {'axes': []}, 404) for action in
+      ('CREATE', 'CONFIRM', 'REVIEW', 'PROGRAM_INSERT', 'ITEM_COMPLETION', 'REOPEN')],
+])
+def test_history_requires_its_own_full_plan(client, action, payload, expected):
+    """부분·손상 기록은 추정하지 않고, 후속 변경과 무관하게 해당 사건의 전체 기록만 읽는다."""
+    from app.roadmap import plan_event
+    uid = uid_of('jiwoo')
+    actor = {'intg_uid': uid_of('career_kim')}
+    with pool.connection() as conn:
+        event_id = plan_event(conn, actor, uid, 1, action, payload)
+        # A later partial change must never alter an earlier stored full plan.
+        plan_event(conn, actor, uid, 1, 'PROGRAM_INSERT', {'programId': 'history-test'})
+        plan_event(conn, actor, uid, 1, 'ITEM_COMPLETION', {'status': 'DONE'})
+        count = conn.execute('SELECT count(*) AS n FROM dc.roadmap_event WHERE student_uid=%s', (uid,)).fetchone()['n']
+    path = f'/api/v1/students/jiwoo/roadmap/events/{event_id}/plan'
+    response = client.get(path, headers=headers('career_kim'))
+    assert response.status_code == expected, response.text
+    if expected == 200:
+        assert response.json()['source'] == 'EVENT'
+        assert response.json()['axes'] == payload['axes']
+    else:
+        assert '정확히 복원할 기록이 부족' in response.text
+    assert client.get(path, headers=headers('jiwoo')).status_code in (403, 404)
+    assert client.get(path.replace('/jiwoo/', '/chaewon/'), headers=headers('career_kim')).status_code == 404
+    with pool.connection() as conn:
+        assert conn.execute('SELECT count(*) AS n FROM dc.roadmap_event WHERE student_uid=%s', (uid,)).fetchone()['n'] == count
