@@ -55,6 +55,8 @@ services:
     tmpfs: [/tmp]
     environment:
       QDRANT_URL: http://qdrant:6333
+      OLLAMA_URL: ${DC_LOCAL_EMBED_URL:-http://192.168.0.230:11435}
+      EMBEDDING_MODEL: ${DC_LOCAL_EMBED_MODEL:-qwen3-embedding:0.6b}
     secrets: [rag_key, qdrant_key]
     depends_on: [qdrant]
     healthcheck:

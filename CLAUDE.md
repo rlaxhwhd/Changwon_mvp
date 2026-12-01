@@ -125,7 +125,7 @@ React 19 + TypeScript 5.9 + Vite 8 두 SPA + FastAPI + PostgreSQL.
 | 상담사가 로드맵 수정 | ✅ DB | `PATCH /students/{id}/roadmap` — 칸 단위 op + 낙관적 잠금 |
 | 로드맵 변경 요청·반려 | ✅ DB | `dc.roadmap_request` (+ 이벤트) |
 | **로드맵 스냅샷·재생성** | ✅ DB | `dc.roadmap_snapshot` · `POST …/roadmap/regenerate` |
-| **프로그램 개설 시 로드맵 편입**(추천/필수) | ❌ 미구현 | `program.roadmap_entry` · `care_types` 는 저장되나 **칸을 자동 생성하지 않는다** |
+| **프로그램 개설 시 로드맵 편입**(추천/필수) | ✅ DB | 개설·수정 때 `roadmap.enroll_program` — 대상 유형(`care_types`)이면서 IAP 축이 있는 학생의 현재 계획에 `roadmap_item(origin_code=AUTO_PROGRAM)` 1칸 + 계획·칸 이벤트. 계획이 없는 학생에게는 만들지 않고, 한 명이라도 실패하면 개설 전체 롤백 |
 | 집단상담 개설·참여·완료 | ✅ DB | `POST /group-counsels` · `…/{id}/{action}` |
 | 심리검사 결과 작성 | ✅ DB | `PUT /psych-tests/{requestId}` → `dc.psych_test_result` — 심리상담 신청 1건당 결과 1건. **CARE 7+ 진단과 별개 도메인**(채점 없음, 유형·로드맵과 연결 금지). 이로써 localStorage 업무 데이터 0 |
 | **심리상담사가 신청 없이 남기는 상담 기록** | ✅ DB | `POST /counsel-records/psych` → `counsel_request(type=PSY, DONE, origin=PSY_RECORD)` + `counsel_record` — API 만 남고 화면 진입점은 없다(2026-10-21) |
@@ -187,7 +187,7 @@ React 19 + TypeScript 5.9 + Vite 8 두 SPA + FastAPI + PostgreSQL.
 
   화면 CSS는 **셸이 준 브레이크포인트 위에** 그 화면 고유의 고정 폭·고정 높이만 푼다. 셸 규칙을 화면마다 다시 쓰지 않는다.
   ⚠️ **공유 컴포넌트는 admin 쪽 데스크톱 폭에서도 깨지지 않아야 한다** — 두 SPA가 같이 쓴다.
-  🔲 미적용 화면 6개 — `AiLounge` · `ProgramDetail` · `Notices` · `MyApplications` · `Portfolio` · `StarTrack` (CSS에 `@media` 없음).
+  🔲 미적용 화면 2개 — `Notices` · `MyApplications` (CSS에 `@media` 없음).
 - 빌드 게이트는 **`npx tsc -b`** — 루트 `tsconfig`가 `files: []`라 `tsc --noEmit`은 아무것도 검사하지 않는다.
 - **로컬 API 재기동 시 워커 고아를 정리한다.** Windows 에서 `uvicorn --reload` 는 리로더를 죽여도 `multiprocessing.spawn` 워커가 18100 소켓을 물고 **옛 코드로 응답**한다. 재기동 전 그 python 프로세스를 함께 끝내거나 reload 없이 띄운다 <span>(2026-09-11 두 번 발생)</span>.
 
