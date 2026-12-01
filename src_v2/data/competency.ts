@@ -29,7 +29,7 @@ export interface CompetencyAxisView {
 /**
  * 원점수 목표 수준 — 2026-12-01 사용자 지시.
  * 교과: 총합 480 · 영역별 120. 비교과: 총합 120 · 영역별은 지시가 없어 총합을 5개 영역에 똑같이 나눈 24.
- * ⚠ 교과는 영역별 120 × 5 = 600 으로 총합 480 과 맞지 않는다 — 사용자 지시 값 그대로 쓴다(확인 필요).
+ * 교과 총합 480 은 장학금 기준이라 영역별 120 × 5 와 맞지 않아도 된다(2026-12-01 사용자 확인).
  */
 export const COMPETENCY_GOALS: Record<CompetencyKind, { axis: number; total: number }> = {
   course: { axis: 120, total: 480 },

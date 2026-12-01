@@ -177,7 +177,8 @@
 
 .ccp-track {
   position: relative;
-  height: 6px;
+  /* 2026-12-01 사용자 지시 — 막대를 조금 더 날렵하게(6 → 5px). */
+  height: 5px;
   border-radius: 6px;
   background: var(--ccp-muted);
 }
@@ -191,7 +192,8 @@
 
 .ccp-layout[data-kind="program"] .ccp-track i { background: var(--ccp-program); }
 
-.ccp .competency-kind-tabs { margin-top: 2px; }
+/* 탭을 그래프에서 조금 띄운다(2026-12-01 사용자 지시). 학생 홈 카드는 고정 높이(332px)라 여유가 몇 px뿐이다. */
+.ccp .competency-kind-tabs { margin-top: 7px; }
 
 @media (max-width: 760px) {
   .ccp-layout {
