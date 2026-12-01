@@ -5,12 +5,13 @@ export type ChatReply = { text: string; sources: ChatSource[]; notices: string[]
 export type ChatTurn = { role: 'user' | 'assistant'; content: string }
 
 export async function askChatbot(message: string, history: ChatTurn[], signal: AbortSignal,
-  onProgress: (message: string) => void): Promise<ChatReply> {
-  return streamAi('/chatbot/chat', { message, history }, signal, onProgress)
+  onProgress: (message: string) => void, onDelta: (text: string | null) => void): Promise<ChatReply> {
+  return streamAi('/chatbot/chat', { message, history }, signal, onProgress, onDelta)
 }
 
+/** onDelta receives each new piece of answer text, or null when the drafted text must be discarded. */
 export async function streamAi(path: string, payload: unknown, signal: AbortSignal,
-  onProgress: (message: string) => void): Promise<ChatReply> {
+  onProgress: (message: string) => void, onDelta?: (text: string | null) => void): Promise<ChatReply> {
   const response = await apiResponse(path, {
     method: 'POST', signal, body: JSON.stringify(payload),
   })
@@ -33,6 +34,8 @@ export async function streamAi(path: string, payload: unknown, signal: AbortSign
         if (!data) continue
         const payload = JSON.parse(data)
         if (kind === 'progress') onProgress(payload.message)
+        if (kind === 'delta') onDelta?.(payload.text)
+        if (kind === 'reset') onDelta?.(null)
         if (kind === 'error') throw new Error(payload.message)
         if (kind === 'done') return payload as ChatReply
       }

@@ -19,12 +19,17 @@ def sources(payload):
             for i, doc in enumerate(payload['documents'])]
 
 
-async def retrieve(query: str, kind: str = 'chat'):
+async def search(query: str, kind: str = 'chat'):
+    """Raw search payload, including each document id and score."""
     async with httpx.AsyncClient(timeout=15, trust_env=False) as client:
         response = await client.post(settings.rag_url + '/search', headers=headers(),
                                      json={'query': query[:400], 'kind': kind})
         response.raise_for_status()
-        return sources(response.json())
+        return response.json()
+
+
+async def retrieve(query: str, kind: str = 'chat'):
+    return sources(await search(query, kind))
 
 
 def retrieve_sync(query: str, kind: str):

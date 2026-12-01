@@ -99,14 +99,15 @@ CLI의 현재 옵션은 먼저 `npx skills --help`로 확인한다. 재설치·�
 | 검색 평가 세트는 학생 질문 55개·고정 질의 7개다. 정답 문서가 있는 53개 기준 1순위 적중은 기존 구성(MiniLM·10문서·필터 없음) 0%, 현재 구성 94%(검증 분할 93%)이고 3위 안 적중은 96%다 | `deploy/rag/eval/questions.json`, `run_eval.py` | 검색·지식 변경은 이 세트로 전후를 비교한다. 대화 맥락이 필요한 질문은 검색만으로 풀 수 없다 |
 | AI 코멘트 4종·상담일지·AI 추천직무는 검색어가 고정 문자열이라 항상 같은 문서를 받는다. 질의가 바뀌는 곳은 챗봇(학생 질문)과 로드맵 생성(목표 직무)뿐이다 | `ai_comments.py` `generate_comment`, `counsel_ai.py` `write_journal`, `roadmap_generator.py` | 고정 질의 경로는 용도별 문서 지정으로 충분한지, 비개인 문맥(유형·검사·주제 코드)을 질의에 넣어야 하는지 평가로 정한다 |
 | AI 코멘트·상담일지는 검색 결과 0건이면 실패로 끝난다 | 같은 함수 | 검색 장애가 생성 기능 전체를 막지 않도록 경로별 대체 동작을 정한다 |
-| 생성은 원격 `qwen3-32b`(로컬은 LAN, 서버는 SSH 터널) 한 대를 쓰고 모든 호출이 `stream: False`다. 챗봇은 최대 4회 순차 호출과 웹 검색·본문 읽기를 거치고, 동시 처리는 서버 전체 2건이다. 긴 상담 기록 요약은 묶음별 순차 호출, 로드맵 생성은 180초 동기 호출이다 | `chatbot.py` `complete`·`run_chat`·`stream_reply`, `ai_comments.py`, `roadmap_generator.py` `generate_local_rag`, `compose.ai.yaml` | 체감 지연은 검색이 아니라 생성 경로가 좌우한다. 첫 글자 시간·호출 횟수·대기열을 먼저 측정·개선한다 |
-| 재사용 장치가 이미 있다: `dc.ai_run`의 입력 해시로 저장 코멘트 재사용, 종합 코멘트 하루 1회 점유, 챗봇의 최신성 정규식 라우팅(최신 질문은 RAG 생략·웹 검색 강제) | `ai_comments.py` `latest_comment`·`reserve_comprehensive`, `chatbot.py` `run_chat` | §7·§8의 캐시·라우터는 이 장치를 확장하며 같은 기능을 새로 만들지 않는다 |
+| 생성은 원격 `qwen3-32b`(로컬은 LAN, 서버는 SSH 터널) 한 대를 쓴다. 챗봇 답변만 스트리밍(SSE `delta`, 도구 호출 전 초안은 `reset`)하고, 최신 정보 질문은 서버가 먼저 웹 검색·공식 출처 읽기를 한 뒤 모델을 부르므로 보통 1회 호출이다(최대 4회). AI 코멘트·상담일지·로드맵 생성은 아직 `stream: False`이고, 동시 처리는 서버 전체 2건, 긴 상담 기록 요약은 묶음별 순차 호출, 로드맵 생성은 180초 동기 호출이다 | `chatbot.py` `complete`·`run_chat`·`stream_reply`, `shared/chatbotApi.ts`, `ai_comments.py`, `roadmap_generator.py` `generate_local_rag`, `compose.ai.yaml` | 체감 지연은 검색이 아니라 생성 경로가 좌우한다. 남은 생성 경로도 첫 글자 시간·호출 횟수·대기열 기준으로 개선한다 |
+| 챗봇 생성 경로 측정(개발 GPU, 같은 9문항): 내부 질문의 첫 글자 12~15초 → 7~8초(전체 시간은 비슷), 최신성 단어가 든 내부 질문은 LLM 3회·웹 검색 오답 → 1회·내부 지식 답변, 최신 정보 질문 LLM 3회 → 1회. 개발 GPU에서는 임베딩과 LLM이 번갈아 올라가 질문마다 약 4초가 더 든다 | `chatbot.py` `run_chat`, 측정 스크립트는 저장소 밖 | 운영 GPU에서 같은 문항으로 다시 잰다 |
+| 재사용 장치가 이미 있다: `dc.ai_run`의 입력 해시로 저장 코멘트 재사용, 종합 코멘트 하루 1회 점유, 챗봇의 최신성 라우팅(최신성 단어가 있어도 학생용 지식 점수가 `INTERNAL_SCORE` 0.6 이상이면 내부 질문, 아니면 웹 검색 강제) | `ai_comments.py` `latest_comment`·`reserve_comprehensive`, `chatbot.py` `run_chat` | §7·§8의 캐시·라우터는 이 장치를 확장하며 같은 기능을 새로 만들지 않는다 |
 
 **현재 AI 기능 목록** — 개선 작업의 측정·평가 단위다.
 
 | 기능 | 진입점 | 검색 | 생성 호출 |
 |---|---|---|---|
-| 학생 챗봇 | `chatbot.py` `POST /chat` | 학생 질문(최신 질문이면 생략) | 최대 4회 + 웹 검색·본문 읽기 |
+| 학생 챗봇 | `chatbot.py` `POST /chat` | 학생 질문(웹 질문으로 판정되면 근거에서 제외) | 보통 1회·최대 4회, 답변 스트리밍 + 웹 검색·본문 읽기 |
 | AI 코멘트(진단·상담·종합·로드맵) | `ai_comments.py` | 종류별 고정 질의 | 1회, 긴 상담 기록은 묶음 수만큼 추가 |
 | AI 상담일지 | `counsel_ai.py` | 고정 질의 | 1회 |
 | 로드맵 생성(`local-rag`) | `roadmap_generator.py` `generate_local_rag` | 목표 직무·희망 기업 | 1회(JSON 스키마) |

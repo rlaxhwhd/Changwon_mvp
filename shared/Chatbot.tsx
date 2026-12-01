@@ -42,6 +42,7 @@ export default function Chatbot() {
   const [input, setInput] = useState('')
   const [pending, setPending] = useState(false)
   const [progress, setProgress] = useState('')
+  const [draft, setDraft] = useState('')
   const [error, setError] = useState('')
   const [loginRequired, setLoginRequired] = useState(false)
   const controller = useRef<AbortController | null>(null)
@@ -62,7 +63,7 @@ export default function Chatbot() {
   }, [open])
   useEffect(() => {
     bodyRef.current?.scrollTo({ top: bodyRef.current.scrollHeight })
-  }, [messages, progress, error, open])
+  }, [messages, progress, draft, error, open])
 
   async function send(raw: string, retry = false) {
     const question = raw.trim()
@@ -81,10 +82,11 @@ export default function Chatbot() {
     }
     let recent = history.slice(-10)
     while (recent.reduce((sum, item) => sum + item.content.length, 0) > 12000) recent = recent.slice(2)
-    setMessages([...previous, userMessage]); setInput(''); setError(''); setPending(true)
+    setMessages([...previous, userMessage]); setInput(''); setError(''); setPending(true); setDraft('')
     setProgress('답변을 준비하고 있어요.')
     try {
-      const reply = await askChatbot(question, recent, abort.signal, setProgress)
+      const reply = await askChatbot(question, recent, abort.signal, setProgress,
+        text => setDraft(current => text === null ? '' : current + text))
       setMessages(current => [...current, { id: ++serial.current, role: 'assistant', text: reply.text, reply }])
     } catch (reason) {
       setMessages(current => current.map(item => item.id === id ? { ...item, failed: true } : item))
@@ -94,7 +96,7 @@ export default function Chatbot() {
         if (reason instanceof ApiError && reason.status === 401) setLoginRequired(true)
       }
     } finally {
-      controller.current = null; setPending(false); setProgress('')
+      controller.current = null; setPending(false); setProgress(''); setDraft('')
     }
   }
 
@@ -125,7 +127,9 @@ export default function Chatbot() {
         </div>}
         {messages.map(message => <article className={`dc-chat-message is-${message.role}`} key={message.id}
           aria-label={message.role === 'user' ? '내 질문' : 'AI 답변'}><Answer message={message} /></article>)}
-        {pending && <div className="dc-chat-progress" role="status"><span aria-hidden="true" />{progress}</div>}
+        {pending && draft && <article className="dc-chat-message is-assistant" aria-label="AI 답변 작성 중" aria-busy="true">
+          <Answer message={{ id: 0, role: 'assistant', text: draft }} /></article>}
+        {pending && !draft && <div className="dc-chat-progress" role="status"><span aria-hidden="true" />{progress}</div>}
         {error && <div className="dc-chat-error" role="alert"><p>{error}</p>
           {loginRequired ? <a href="/login">다시 로그인</a> : retryMessage &&
             <button type="button" onClick={() => void send(retryMessage.text, true)} disabled={pending}>다시 보내기</button>}
