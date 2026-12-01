@@ -18,7 +18,6 @@ export default function ProgramCardGrid({ programs, onSelect, wished, onToggleWi
         // 다회차 공고는 지금 열린(또는 다음) 회차의 기간을 카드에 보인다 — 지난 1차 마감으로 '마감'이 뜨지 않게.
         const round = activeRound(program)
         const dDay = programDdayLabel({ status: program.status, endDate: round.endDate, endTime: round.endTime })
-        const isUrgent = dDay === 'D-day' || /^D-[1-5]$/.test(dDay)
         const audiences = programAudiences(program)
 
         return (
@@ -43,7 +42,7 @@ export default function ProgramCardGrid({ programs, onSelect, wished, onToggleWi
               <div className="pcg-body">
                 <div className="pcg-badges">
                   <span className="pcg-category">{categoryLabel(program.category)}</span>
-                  <span className={`pcg-dday${isUrgent ? ' pcg-dday--urgent' : ''}`}>{dDay}</span>
+                  <span className="pcg-dday">{dDay}</span>
                 </div>
                 <h2 className="pcg-title">{program.title}</h2>
                 <p className="pcg-desc">{program.desc}</p>
