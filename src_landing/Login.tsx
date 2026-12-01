@@ -18,7 +18,8 @@ async function tryLogin(rawId: string, pw: string): Promise<boolean> {
     const student = await api<{id: string}>('/auth/student/login', {method:'POST', body:JSON.stringify({studentNo:id,password:pw})})
     localStorage.setItem('dc_active_student', student.id)
     localStorage.removeItem('dc_active_staff')
-    window.location.href = '/v2/main'
+    // 학생 로그인 후 첫 화면은 AI커리어 라운지(2026-12-01 사용자 지시).
+    window.location.href = '/v2/lounge'
     return true
   } catch (error) {
     if (!(error instanceof Error && 'status' in error && error.status === 401)) throw error

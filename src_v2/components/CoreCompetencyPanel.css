@@ -111,15 +111,19 @@
 .ccp-legend-target { background: var(--ccp-target); }
 
 /* ── 오른쪽: 총점 · 목표 달성 · 영역 막대 ───────────────────────────── */
-.ccp-side { min-width: 0; }
+/* 오른쪽 칸은 위에 붙인다 — 가운데 정렬이면 총점이 아래로 내려가 보인다(2026-12-01 사용자 지시). */
+.ccp-side {
+  min-width: 0;
+  align-self: start;
+}
 
 .ccp-total {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
   gap: 8px;
-  margin-bottom: 8px;
-  padding-bottom: 6px;
+  margin-bottom: 6px;
+  padding-bottom: 4px;
   border-bottom: 1px solid var(--ccp-border);
   font-size: 13px;
 }
@@ -145,13 +149,15 @@
 .ccp-axes {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 6px;
+  /* 막대 사이를 넓힌다(2026-12-01 사용자 지시: 답답해 보임). */
+  gap: 12px;
 }
 
 .ccp-axis-item { min-width: 0; }
 
 .ccp-axis-head {
-  margin-bottom: 2px;
+  /* 학생 홈 카드는 고정 높이(332px)라 막대 간격(12px)을 지키는 대신 머리 여백을 줄인다. */
+  margin-bottom: 3px;
   display: flex;
   align-items: center;
   justify-content: space-between;
