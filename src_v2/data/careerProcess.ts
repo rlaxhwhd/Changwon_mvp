@@ -610,19 +610,18 @@ export interface CareerJourney {
 }
 
 /**
- * 여정 진행률 % — 막대가 칸 위치와 어긋나지 않게 칸에서 직접 뽑는다.
+ * 여정 진행률 % — **완료한 칸만 센다.** 진행 중인 칸은 아직 끝내지 않았으므로 넣지 않는다.
+ * (2026-12-01 사용자 지적: C1 진단 전 학생이 「C1 진행 중 · 14%」로 보였다 → 0%.
+ *  진단을 마쳐야 1/7 = 14%.)
  *
- * 칸 마커는 제 열의 한가운데, 즉 전체 폭의 (i+0.5)/n 지점에 선다. 진행 중인 칸은
- * "그 칸에 들어섰지만 아직 끝내지 못한" 상태이므로 막대는 그 칸과 다음 칸의
- * 한가운데 = (k+1)/n 에서 멈춘다. 7칸 중 4번째가 진행 중이면 4/7 = 57%.
+ * 칸 마커는 전체 폭의 (i+0.5)/n 지점에 서므로, 막대는 마지막 완료 칸과
+ * 진행 중 칸의 사이 = 완료 수/n 에서 멈춘다.
  *
  * ⚠ 로드맵 이행률(3축 15칸)과 다른 수다. 그건 목표 달성 계획 카드가 보여준다.
  */
 export function journeyProgress(steps: JourneyStep[]): number {
   const n = steps.length
   if (n === 0) return 0
-  const current = steps.findIndex(s => s.status === 'current')
-  if (current >= 0) return Math.round(((current + 1) / n) * 100)
   return Math.round((steps.filter(s => s.status === 'done').length / n) * 100)
 }
 
