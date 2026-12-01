@@ -36,7 +36,7 @@ export const COMPETENCY_GOALS: Record<CompetencyKind, { axis: number; total: num
   program: { axis: 24, total: 120 },
 }
 
-/** 목표선이 그려지는 반지름 비율 — 바깥 테두리와 목표 수준 사이에 여백을 남긴다. 막대의 목표 마커도 같은 자리. */
+/** 목표선이 그려지는 반지름 비율 — 바깥 테두리와 목표 수준 사이에 여백을 남긴다. 막대도 같은 눈금이다. */
 const TARGET_RING = 0.8
 
 /** 계층별 목표 도달선 — 상위/중간/하위 학생에게 같은 잣대를 대지 않는다. */
@@ -106,14 +106,11 @@ export function getCompetencyAxes(student: StudentData, kind: CompetencyKind): C
   }))
 }
 
-/** 목표 달성 — 지금 탭의 총점 / 총합 목표. 100% 를 넘을 수 있다(넘긴 만큼 보인다). 축이 없으면 null.
+/** 총합 목표 — 총점 옆 「/ 480」. 달성률(%)은 보이지 않는다(2026-12-01 사용자 지시). 축이 없으면 null.
  *  개발 테스트 점수(0~100, 계층 목표선)는 총합 목표가 없다 → null. */
-export function getCompetencyGoal(axes: CompetencyAxisView[], kind: CompetencyKind):
-  { total: number; targetTotal: number; rate: number } | null {
+export function getCompetencyGoal(axes: CompetencyAxisView[], kind: CompetencyKind): { targetTotal: number } | null {
   if (!axes.length || axes[0].targetScore !== COMPETENCY_GOALS[kind].axis) return null
-  const total = Math.round(axes.reduce((sum, a) => sum + a.score, 0) * 100) / 100
-  const targetTotal = COMPETENCY_GOALS[kind].total
-  return { total, targetTotal, rate: Math.round((total / targetTotal) * 100) }
+  return { targetTotal: COMPETENCY_GOALS[kind].total }
 }
 
 /** 학사 원점수 표시 — 소수 둘째 자리까지, 뒤 0 은 뗀다. */

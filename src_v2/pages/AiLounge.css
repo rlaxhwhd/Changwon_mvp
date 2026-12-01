@@ -314,57 +314,6 @@
   align-items: center
 }
 
-.al-page .radar {
-  width: 300px;
-  height: 280px;
-  overflow: visible
-}
-
-.al-page .radar .grid {
-  fill: none;
-  stroke: var(--border);
-  stroke-width: 1
-}
-
-.al-page .radar .axis {
-  stroke: var(--border);
-  stroke-width: 1
-}
-
-.al-page .radar .avg {
-  fill: none;
-  stroke: var(--chart-reference);
-  stroke-width: 1.5;
-  stroke-dasharray: 5 5
-}
-
-.al-page .radar .need {
-  fill: color-mix(in srgb, var(--competency-target) 8%, transparent);
-  stroke: var(--competency-target);
-  stroke-width: 2
-}
-
-.al-page .radar .mine {
-  /* 면·선 모두 SVG 그라데이션(#competency-mine)을 쓴다 — 옆 역량 막대와 같은 보라→하늘 축.
-     그라데이션은 알파를 못 섞으므로 면 투명도는 fill-opacity 로 준다(예전 18% 와 같은 값). */
-  fill: url(#competency-mine);
-  fill-opacity: .18;
-  stroke: url(#competency-mine);
-  stroke-width: 2.5
-}
-
-/* 0029 비교과 탭 — 교과(#competency-mine 그라데이션)와 색만 다르게. 같은 id 를 쓰면 색이 안 바뀌므로 단색으로 덮는다. */
-.al-page .radar[data-kind="program"] .mine {
-  fill: var(--competency-program);
-  stroke: var(--competency-program)
-}
-
-.al-page .radar text {
-  font-family: inherit;
-  font-size: 12px;
-  fill: var(--muted-foreground)
-}
-
 .al-page .axis-list {
   display: grid;
   gap: 12px
@@ -1552,13 +1501,6 @@
   min-width: 0
 }
 
-.al-page .radar {
-  width: 248px;
-  height: 232px;
-  display: block;
-  margin: 0 auto
-}
-
 .al-page .diagnosis-result-grid {
   flex: 1;
   display: grid;
@@ -2062,10 +2004,6 @@
     gap: 24px;
   }
 
-  .al-page .radar {
-    width: 232px;
-    height: 216px;
-  }
 
   .al-page .goal-overview {
     grid-template-columns: 1fr;
@@ -2119,11 +2057,6 @@
     grid-template-columns: 1fr;
   }
 
-  .al-page .radar {
-    width: 100%;
-    max-width: 232px;
-    height: auto;
-  }
 
   .al-page .diagnosis-result-item {
     min-height: 144px;
@@ -2167,8 +2100,7 @@
   }
 }
 
-.al-page .competency-chart { display: grid; justify-items: center; width: 100%; min-width: 0; }
-.al-page .competency-chart .radar { max-width: 100%; height: auto; }
+.al-page .competency-card .ccp { width: 100%; }
 
 /* ═══ 로드맵 진행 띠 — 연한 파랑 면 (2026-11-25 사용자 확정) ═══
    진한 카드는 「목표 직무」 하나만 두고, 옆 「로드맵 진행」 띠는 연한 파랑 면 + 흰 버튼으로 받친다. */

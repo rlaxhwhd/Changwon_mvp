@@ -118,7 +118,9 @@
   align-items: baseline;
   justify-content: space-between;
   gap: 8px;
-  padding-bottom: 4px;
+  margin-bottom: 8px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--ccp-border);
   font-size: 13px;
 }
 
@@ -138,40 +140,6 @@
   color: var(--ccp-muted-fg);
   font-size: 12px;
   font-weight: 600;
-}
-
-/* 목표 달성 — 총점 / 총합 목표. 100% 를 넘으면 막대는 가득, 숫자는 그대로(예: 112%). */
-.ccp-goal {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 8px;
-  margin-bottom: 8px;
-  padding-bottom: 6px;
-  border-bottom: 1px solid var(--ccp-border);
-  font-size: 12px;
-  color: var(--ccp-muted-fg);
-  font-weight: 600;
-}
-
-.ccp-goal-track {
-  height: 6px;
-  border-radius: 6px;
-  background: var(--ccp-muted);
-  overflow: hidden;
-}
-
-.ccp-goal-track i {
-  display: block;
-  height: 100%;
-  border-radius: inherit;
-  background: var(--ccp-target);
-}
-
-.ccp-goal b {
-  color: var(--ccp-fg);
-  font-size: 13px;
-  font-weight: 800;
 }
 
 .ccp-axes {
@@ -216,17 +184,6 @@
 }
 
 .ccp-layout[data-kind="program"] .ccp-track i { background: var(--ccp-program); }
-
-/* 목표 수준 마커 — 영역별 목표 점수 자리. */
-.ccp-track u {
-  position: absolute;
-  top: -3px;
-  width: 2px;
-  height: 12px;
-  margin-left: -1px;
-  background: var(--ccp-target);
-  text-decoration: none;
-}
 
 .ccp .competency-kind-tabs { margin-top: 2px; }
 

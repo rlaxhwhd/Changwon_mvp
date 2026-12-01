@@ -12,9 +12,7 @@ import CareerJourneyCard from '../components/CareerJourneyCard'
 import NextStepBanner from '../components/NextStepBanner'
 import AiCommentCard from '../../shared/AiCommentCard'
 import { LockedContent } from '../components/LockedContent'
-import CompetencyRadarChart from '../components/CompetencyRadarChart'
-import CompetencyKindTabs from '../components/CompetencyKindTabs'
-import { getCompetencyAxes, type CompetencyKind } from '../data/competency'
+import CoreCompetencyPanel from '../components/CoreCompetencyPanel'
 import { useActivityLog } from '../data/activityLog'
 import ActivityTimeline from '../components/ActivityTimeline'
 import { getLoungeData } from '../data/lounge'
@@ -70,8 +68,6 @@ export default function AiLounge() {
     return () => events.forEach(e => window.removeEventListener(e, refresh))
   }, [])
   const student = getActiveStudent()
-  // 0029: 5대 핵심역량 카드 하단 「교과 / 비교과」 탭(합산 없음). 기본 「교과」.
-  const [competencyKind, setCompetencyKind] = useState<CompetencyKind>('course')
   const type = getStudentType(student)
   const meta = getStudentTypeMeta(student)
   const [quest, setQuest] = useState<{ studentId: string; data: QuestDashboard | null; error: string } | null>(null)
@@ -115,15 +111,8 @@ export default function AiLounge() {
         </section>}
 
       <Card id="competency" className="competency-card" title="5대 핵심역량" description="교과는 학사 수강 이수, 비교과는 이뤄드림 이수 기록입니다.">
-        <div className="competency-chart" id="lounge-competency-panel" role="tabpanel">
-          <CompetencyRadarChart axes={getCompetencyAxes(student, competencyKind)} kind={competencyKind} currentFill="competency-mine">
-            <defs><linearGradient id="competency-mine" x1="0" y1="0" x2="1" y2="0">
-              <stop offset="0%" stopColor="var(--competency-current)" />
-              <stop offset="100%" stopColor="var(--competency-growth)" />
-            </linearGradient></defs>
-          </CompetencyRadarChart>
-        </div>
-        <CompetencyKindTabs value={competencyKind} onChange={setCompetencyKind} controls="lounge-competency-panel" />
+        {/* 학생 홈·교직원 학생 상세와 같은 공용 패널(2026-12-01 사용자 지시). */}
+        <CoreCompetencyPanel student={student} idPrefix="lounge" />
       </Card>
 
       <Card id="diagnosis" className="diagnosis-card" title="진단 결과" description="대상 진단의 진행 상태와 결과입니다.">

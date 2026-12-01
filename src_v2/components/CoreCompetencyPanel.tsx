@@ -64,13 +64,6 @@ export default function CoreCompetencyPanel({ student, idPrefix }: Props) {
             <span>{COMPETENCY_KIND_LABELS[kind]} 총점</span>
             <strong>{formatCompetencyTotal(axes)}{goal && <small> / {goal.targetTotal}</small>}</strong>
           </div>
-          {goal && <div className="ccp-goal">
-            <span>목표 달성</span>
-            <span className="ccp-goal-track" role="img" aria-label={`목표 달성 ${goal.rate}%`}>
-              <i style={{ width: `${Math.min(100, goal.rate)}%` }} />
-            </span>
-            <b>{goal.rate}%</b>
-          </div>}
           <div className="ccp-axes">
             {axes.map(axis => (
               <div key={axis.key} className="ccp-axis-item">
@@ -81,10 +74,8 @@ export default function CoreCompetencyPanel({ student, idPrefix }: Props) {
                     {axis.targetScore != null && <small> / {formatCompetencyScore(axis.targetScore)}</small>}
                   </strong>
                 </div>
-                <div className="ccp-track">
-                  <i style={{ width: `${axis.plot}%` }} />
-                  {axis.target != null && <u style={{ left: `${axis.target}%` }} aria-hidden="true" />}
-                </div>
+                {/* 막대에는 목표 마커를 두지 않는다(2026-12-01 사용자 지시) — 목표는 「점수 / 목표」 숫자와 레이더가 보인다. */}
+                <div className="ccp-track"><i style={{ width: `${axis.plot}%` }} /></div>
               </div>
             ))}
           </div>
