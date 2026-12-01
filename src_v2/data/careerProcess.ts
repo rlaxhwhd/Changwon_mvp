@@ -604,8 +604,10 @@ export interface CareerJourney {
   stage: string
   /** 그 단계 한 줄 설명 */
   summary: string
-  /** 전체 진행률 % */
+  /** 전체 진행률 % — 완료한 칸만 센다(숫자로 보여 주는 값) */
   percent: number
+  /** 막대가 채워지는 폭 % — 진행 중인 칸의 마커 가운데까지. 숫자(percent)와 다르다. */
+  barPercent: number
   steps: JourneyStep[]
 }
 
@@ -614,8 +616,7 @@ export interface CareerJourney {
  * (2026-12-01 사용자 지적: C1 진단 전 학생이 「C1 진행 중 · 14%」로 보였다 → 0%.
  *  진단을 마쳐야 1/7 = 14%.)
  *
- * 칸 마커는 전체 폭의 (i+0.5)/n 지점에 서므로, 막대는 마지막 완료 칸과
- * 진행 중 칸의 사이 = 완료 수/n 에서 멈춘다.
+ * 막대 폭은 이 숫자가 아니라 journeyBarPercent 가 정한다.
  *
  * ⚠ 로드맵 이행률(3축 15칸)과 다른 수다. 그건 목표 달성 계획 카드가 보여준다.
  */
@@ -623,6 +624,19 @@ export function journeyProgress(steps: JourneyStep[]): number {
   const n = steps.length
   if (n === 0) return 0
   return Math.round((steps.filter(s => s.status === 'done').length / n) * 100)
+}
+
+/**
+ * 막대 폭 % — **진행 중인 칸의 마커 가운데까지** 채운다(2026-12-01 사용자 요청:
+ * C4 역량강화 진행 중이면 막대 끝이 C4 마커에 선다).
+ * 칸 마커는 제 열의 한가운데 = 전체 폭의 (i+0.5)/n 지점에 선다. 진행 중 칸이 없으면(전부 완료) 100%.
+ */
+export function journeyBarPercent(steps: JourneyStep[]): number {
+  const n = steps.length
+  if (n === 0) return 0
+  const current = steps.findIndex(s => s.status === 'current')
+  if (current < 0) return steps.every(s => s.status === 'done') ? 100 : 0
+  return Math.round(((current + 0.5) / n) * 10000) / 100
 }
 
 /** CARE+7 일곱 칸 — 이름·순서는 고정이고, 상태만 학생마다 달라진다. */
@@ -665,6 +679,7 @@ export function buildCareerJourney(state: PipelineState): CareerJourney {
     stage: `${CARE7_LABELS[at]} 단계`,
     summary: CARE7_SUMMARY[at],
     percent: journeyProgress(steps),
+    barPercent: journeyBarPercent(steps),
     steps,
   }
 }

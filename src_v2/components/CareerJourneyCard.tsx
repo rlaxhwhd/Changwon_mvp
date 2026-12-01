@@ -41,7 +41,7 @@ export interface CareerJourneyCardProps {
 export default function CareerJourneyCard({
   journey, title, desc, action, pendingMarker, className, id,
 }: CareerJourneyCardProps) {
-  const { steps, percent } = journey
+  const { steps, percent, barPercent } = journey
 
   return (
     <section data-slot="card" className={`cj-card${className ? ` ${className}` : ''}`} id={id}>
@@ -64,7 +64,7 @@ export default function CareerJourneyCard({
 
         <div
           className="cj-track"
-          style={{ '--cj-pct': `${percent}%` } as CSSProperties}
+          style={{ '--cj-pct': `${barPercent}%` } as CSSProperties}
           role="img"
           aria-label={`전체 진행률 ${percent}%`}
         >

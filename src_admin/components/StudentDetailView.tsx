@@ -1073,6 +1073,7 @@ function StudentDetailContent({ studentId, role, headerAction, initialTab, couns
                 stage: '상세 데이터 수집 전',
                 summary: roster.roadmapSummary ?? '진단을 완료하면 유형별 로드맵이 생성됩니다.',
                 percent: roster.progress,
+                barPercent: roster.progress,
                 steps: [],
               }}
               title="로드맵 진행 현황"
