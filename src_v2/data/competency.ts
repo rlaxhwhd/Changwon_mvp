@@ -18,10 +18,22 @@ export interface CompetencyAxisView {
   score: number
   /** 그리기용 0~100 — 학사면 본인 최고 축 기준 비율, 아니면 score */
   plot: number
-  /** 계층이 정하는 목표 도달선 0~100. 학사 원점수에는 없다(null). */
+  /** 목표 도달선 — 그리기용 0~100(plot 과 같은 눈금). 목표가 없으면 null. */
   target: number | null
-  /** 갭 = score - target (음수면 미달). 목표선이 없으면 null. */
+  /** 목표 점수 — score 와 같은 단위(원점수면 영역별 목표 점수). 목표가 없으면 null. */
+  targetScore: number | null
+  /** 갭 = score - targetScore (음수면 미달). 목표가 없으면 null. */
   gap: number | null
+}
+
+/**
+ * 원점수 목표 수준 — 2026-12-01 사용자 지시.
+ * 교과: 총합 480 · 영역별 120. 비교과: 총합 120 · 영역별은 지시가 없어 총합을 5개 영역에 똑같이 나눈 24.
+ * ⚠ 교과는 영역별 120 × 5 = 600 으로 총합 480 과 맞지 않는다 — 사용자 지시 값 그대로 쓴다(확인 필요).
+ */
+export const COMPETENCY_GOALS: Record<CompetencyKind, { axis: number; total: number }> = {
+  course: { axis: 120, total: 480 },
+  program: { axis: 24, total: 120 },
 }
 
 /** 계층별 목표 도달선 — 상위/중간/하위 학생에게 같은 잣대를 대지 않는다. */
@@ -58,14 +70,17 @@ function readScores(stored: Record<string, number> | null | undefined): Record<C
 export function getCompetencyAxes(student: StudentData, kind: CompetencyKind): CompetencyAxisView[] {
   const raw = readScores(student[KIND_SCORES[kind]])
   if (raw) {
-    const peak = Math.max(...COMPETENCY_ORDER.map(key => raw[key]))
+    // 그래프 바깥 테두리 = 영역별 목표와 본인 최고 축 중 큰 값. 목표를 넘긴 축도 그래프 안에 들어온다.
+    const goal = COMPETENCY_GOALS[kind].axis
+    const scale = Math.max(goal, ...COMPETENCY_ORDER.map(key => raw[key]))
     return COMPETENCY_ORDER.map(key => ({
       key,
       label: COMPETENCY_LABELS[key],
       score: raw[key],
-      plot: peak > 0 ? (raw[key] / peak) * 100 : 0,
-      target: null,
-      gap: null,
+      plot: (raw[key] / scale) * 100,
+      target: (goal / scale) * 100,
+      targetScore: goal,
+      gap: Math.round((raw[key] - goal) * 100) / 100,
     }))
   }
   if (student.coreCompetencySource !== 'DEVELOPMENT_CARE7_TEST') return []
@@ -82,8 +97,19 @@ export function getCompetencyAxes(student: StudentData, kind: CompetencyKind): C
     score: scores[key],
     plot: scores[key],
     target,
+    targetScore: target,
     gap: scores[key] - target,
   }))
+}
+
+/** 목표 달성 — 지금 탭의 총점 / 총합 목표. 100% 를 넘을 수 있다(넘긴 만큼 보인다). 축이 없으면 null.
+ *  개발 테스트 점수(0~100, 계층 목표선)는 총합 목표가 없다 → null. */
+export function getCompetencyGoal(axes: CompetencyAxisView[], kind: CompetencyKind):
+  { total: number; targetTotal: number; rate: number } | null {
+  if (!axes.length || axes[0].targetScore !== COMPETENCY_GOALS[kind].axis) return null
+  const total = Math.round(axes.reduce((sum, a) => sum + a.score, 0) * 100) / 100
+  const targetTotal = COMPETENCY_GOALS[kind].total
+  return { total, targetTotal, rate: Math.round((total / targetTotal) * 100) }
 }
 
 /** 학사 원점수 표시 — 소수 둘째 자리까지, 뒤 0 은 뗀다. */
@@ -100,12 +126,4 @@ export function formatCompetencyTotal(axes: CompetencyAxisView[]): string | null
   if (!axes.length) return null
   const total = Math.round(axes.reduce((sum, a) => sum + a.score, 0) * 100) / 100
   return total.toLocaleString('ko-KR', { maximumFractionDigits: 2 })
-}
-
-/** 종합 점수 — 5개 축의 평균. 배점표가 나오면 가중평균으로 바뀔 수 있다.
- *  화면에 표시하지 않는다(0029) — 반올림이 비교과 소수 점수를 지운다. */
-export function getCompetencyOverall(student: StudentData, kind: CompetencyKind): number {
-  const axes = getCompetencyAxes(student, kind)
-  if (!axes.length) return 0
-  return Math.round(axes.reduce((sum, a) => sum + a.score, 0) / axes.length)
 }

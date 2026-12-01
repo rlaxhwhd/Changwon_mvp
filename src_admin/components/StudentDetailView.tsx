@@ -24,9 +24,9 @@ import { CATEGORY_LABEL, loadJournalEntries } from '../../src_v2/data/growthJour
 import { loadRosterStudent, rosterStudentOf, enrollStatusClass, studentTypeClass } from '../data/studentRoster'
 import type { RosterStudent } from '../data/studentRoster'
 import {
-  getCareerJourney, getCompetencyRadar, getCounselOverview, getStudentStatCards, getDiagnosisCards,
+  getCareerJourney, getCounselOverview, getStudentStatCards, getDiagnosisCards,
   getGoalPlan, getRoadmapProgress, getStudentPrograms,
-  type CompetencyRadar, type DiagnosisCard,
+  type DiagnosisCard,
 } from '../data/studentDetail'
 import { getStarTrack, STAR_TRACK_LABEL, STAR_TRACK_META } from '../../src_v2/data/starTrack'
 import DiagnosisResultReport from '../../src_v2/components/DiagnosisResultReport'
@@ -35,11 +35,8 @@ import DiagnosisHistory from '../../shared/DiagnosisHistory'
 import { useDiagnosisHistory } from '../../shared/useDiagnosisHistory'
 import RoadmapAxisBoard from '../../src_v2/components/RoadmapAxisBoard'
 import CareerJourneyCard from '../../src_v2/components/CareerJourneyCard'
-// 레이더 좌표 계산은 학생 화면과 같은 한 벌만 둔다 — 기본 클래스 이름(radar/grid/axis/
-// need/mine)이 이 화면의 시안 CSS 와 그대로 맞아서 넘길 것이 없다.
-import CompetencyRadarChart from '../../src_v2/components/CompetencyRadarChart'
-import { COMPETENCY_KIND_LABELS, formatCompetencyScore, formatCompetencyTotal, type CompetencyKind } from '../../src_v2/data/competency'
-import CompetencyKindTabs from '../../src_v2/components/CompetencyKindTabs'
+// 5대 핵심역량은 학생 홈과 같은 공용 패널을 쓴다(2026-12-01) — 점수·목표·레이더가 한 벌이다.
+import CoreCompetencyPanel from '../../src_v2/components/CoreCompetencyPanel'
 // 포트폴리오 탭은 학생 이력서 화면을 그대로 쓴다 — 값도 같은 단일소스에서 읽는다.
 import PortfolioSheet from '../../shared/PortfolioSheet'
 import ProtectedImage from '../../shared/ProtectedImage'
@@ -587,49 +584,14 @@ function ProgramTab({ studentId, academicRecords }: { studentId: string; academi
 // ── 탭 ⑤: 역량 GAP ─────────────────────────────────────────────────────────
 
 function GapTab({ student }: { student: StudentData }) {
-  // 0029: 교과·비교과를 카드 하단 탭으로 나눈다(합산 없음). 기본 「교과」. 상태는 이 카드의 로컬 상태다.
-  const [kind, setKind] = useState<CompetencyKind>('course')
-  const radar: CompetencyRadar = getCompetencyRadar(student, kind)
-  // 원점수(교과·비교과)는 목표선이 없다 — 목표 마커·범례·갭을 숨기고 원점수를 보인다. 막대는 본인 최고 축 기준(plot).
-  const raw = radar.axes.length > 0 && radar.axes.some(a => a.target == null)
   return (
     <>
       <div className="dashboard-grid">
         <section data-slot="card" className="competency-card col-7">
-          <CardHead title="5대 핵심역량" desc={raw
-            ? '교과는 학사 수강 이수, 비교과는 이뤄드림 이수 기록의 원점수입니다. 그래프는 학생의 가장 높은 역량을 기준으로 그립니다.'
-            : '현재 수준과 목표 도달선을 비교합니다. 점수는 이수한 교과·비교과에 내포된 역량 배점에서 산출됩니다.'} />
+          <CardHead title="5대 핵심역량" desc="교과는 학사 수강 이수, 비교과는 이뤄드림 이수 기록의 원점수입니다. 목표 수준과 비교합니다." />
           <div data-slot="card-content">
-            <div className="chart-layout" id="gap-competency-panel" role="tabpanel" data-kind={kind}>
-              <div>
-                <CompetencyRadarChart axes={radar.axes} kind={kind} />
-                {/* 범례는 목표선이 있을 때만 — 학사 원점수에는 「나의 현재」를 두지 않는다(2026-11-27 사용자 지시). */}
-                {!raw && <div className="legend">
-                  <span><i style={{ background: 'var(--violet)' }} />나의 현재</span>
-                  <span><i style={{ background: 'var(--coral)' }} />목표 수준</span>
-                </div>}
-              </div>
-              <div className="axis-list">
-                {radar.axes.length > 0 && <div className="competency-total">
-                  <span>{COMPETENCY_KIND_LABELS[kind]} 총점</span><strong>{formatCompetencyTotal(radar.axes)}</strong>
-                </div>}
-                {radar.axes.map(a => (
-                  <div key={a.key} className="axis-row">
-                    {a.label}
-                    <span className="axis-track">
-                      <i style={{ width: `${a.plot}%` }} />
-                      {a.target != null && <u style={{ left: `${a.target}%` }} />}
-                    </span>
-                    {a.gap == null
-                      ? <span className="gap-value">{formatCompetencyScore(a.score)}</span>
-                      : <span className="gap-value" style={a.gap >= 0 ? { color: 'var(--mint)' } : undefined}>
-                          {a.gap >= 0 ? `+${a.gap}` : a.gap}
-                        </span>}
-                  </div>
-                ))}
-              </div>
-            </div>
-            <CompetencyKindTabs value={kind} onChange={setKind} controls="gap-competency-panel" />
+            {/* 학생 홈(/v2/main) 카드와 같은 공용 패널(2026-12-01 사용자 지시). 교과·비교과 탭 상태는 패널이 가진다. */}
+            <CoreCompetencyPanel student={student} idPrefix="gap" />
           </div>
         </section>
 

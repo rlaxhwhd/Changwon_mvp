@@ -247,77 +247,6 @@
 .sdv .recommend-card {
       grid-column: span 6
     }
-.sdv .chart-layout {
-      display: grid;
-      grid-template-columns: 300px 1fr;
-      gap: 24px;
-      align-items: center
-    }
-.sdv .radar {
-      width: 300px;
-      height: 280px;
-      overflow: visible
-    }
-.sdv .radar .grid {
-      fill: none;
-      stroke: var(--border);
-      stroke-width: 1
-    }
-.sdv .radar .axis {
-      stroke: var(--border);
-      stroke-width: 1
-    }
-.sdv .radar .avg {
-      fill: none;
-      stroke: #aeb7c5;
-      stroke-width: 1.5;
-      stroke-dasharray: 5 5
-    }
-.sdv .radar .need {
-      fill: rgba(255, 107, 107, .08);
-      stroke: var(--coral);
-      stroke-width: 2
-    }
-.sdv .radar .mine {
-      fill: rgba(124, 92, 252, .18);
-      stroke: var(--violet);
-      stroke-width: 2.5
-    }
-/* 0029 비교과 탭 — 교과(보라)와 색만 다르게. admin 에는 --competency-program 이 없어 --teal 로 떨어진다. */
-.sdv .radar[data-kind="program"] .mine {
-      fill: color-mix(in srgb, var(--competency-program, var(--teal)) 18%, transparent);
-      stroke: var(--competency-program, var(--teal))
-    }
-.sdv .chart-layout[data-kind="program"] .axis-track i {
-      background: var(--competency-program, var(--teal))
-    }
-/* 막대 위 「교과/비교과 총점」(2026-11-30 사용자 지시) — 지금 탭 5개 역량 합. */
-.sdv .competency-total {
-      display: flex;
-      align-items: baseline;
-      justify-content: space-between;
-      gap: 8px;
-      padding-bottom: 8px;
-      border-bottom: 1px solid var(--border);
-      font-size: 13px
-    }
-.sdv .competency-total span {
-      color: var(--muted-foreground);
-      font-weight: 600
-    }
-.sdv .competency-total strong {
-      font-size: 17px;
-      font-weight: 900;
-      color: var(--violet)
-    }
-.sdv .chart-layout[data-kind="program"] .competency-total strong {
-      color: var(--competency-program, var(--teal))
-    }
-.sdv .radar text {
-      font-family: inherit;
-      font-size: 12px;
-      fill: var(--muted-foreground)
-    }
 .sdv .axis-list {
       display: grid;
       gap: 12px
@@ -357,24 +286,6 @@
       text-align: right;
       font-weight: 900;
       color: var(--coral)
-    }
-.sdv .legend {
-      display: flex;
-      gap: 16px;
-      flex-wrap: wrap;
-      margin: 16px 0 0;
-      color: var(--muted-foreground);
-      font-size: 12px
-    }
-.sdv .legend span {
-      display: flex;
-      align-items: center;
-      gap: 6px
-    }
-.sdv .legend i {
-      width: 10px;
-      height: 10px;
-      border-radius: 3px
     }
 .sdv .goal-overview {
       display: grid;
@@ -544,9 +455,6 @@
 .sdv .diagnosis-card {
         grid-column: span 12
       }
-.sdv .chart-layout {
-        grid-template-columns: 320px 1fr
-      }
 .sdv .goal-overview {
         grid-template-columns: 1fr
       }
@@ -568,14 +476,6 @@
 .sdv .todo-card,
 .sdv .recommend-card {
         grid-column: auto
-      }
-.sdv .chart-layout {
-        grid-template-columns: 1fr
-      }
-.sdv .radar {
-        width: 100%;
-        max-width: 300px;
-        margin: 0 auto
       }
 .sdv .goal-core {
         min-height: 190px
@@ -1069,7 +969,7 @@
       display: flex;
       align-items: center
     }
-.sdv .competency-card .chart-layout {
+.sdv .competency-card .ccp {
       width: 100%
     }
 .sdv .diagnosis-card {
@@ -1078,19 +978,6 @@
 .sdv .counseling-card {
       grid-column: span 12;
       order: 7
-    }
-.sdv .chart-layout {
-      grid-template-columns: 260px minmax(0, 1fr);
-      gap: 32px
-    }
-.sdv .chart-layout>div:first-child {
-      min-width: 0
-    }
-.sdv .radar {
-      width: 248px;
-      height: 232px;
-      display: block;
-      margin: 0 auto
     }
 .sdv .diagnosis-result-grid {
       flex: 1;
@@ -1386,28 +1273,14 @@
       background: var(--counsel-soft)
     }
 @media(max-width:1120px) {
-.sdv .chart-layout {
-        grid-template-columns: 240px minmax(0, 1fr);
-        gap: 24px
-      }
-.sdv .radar {
-        width: 232px;
-        height: 216px
-      }
 .sdv .counseling-detail-grid {
         grid-template-columns: 1fr
       }
 }
 @media(max-width:760px) {
-.sdv .chart-layout,
 .sdv .diagnosis-result-grid,
 .sdv .counseling-detail-grid {
         grid-template-columns: 1fr
-      }
-.sdv .radar {
-        width: 100%;
-        max-width: 232px;
-        height: auto
       }
 .sdv .diagnosis-result-item {
         min-height: 144px

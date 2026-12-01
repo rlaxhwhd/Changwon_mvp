@@ -1,0 +1,238 @@
+/* 5대 핵심역량 패널(components/CoreCompetencyPanel) — 학생 홈 · 교직원 학생 상세 공용.
+   기준은 학생 홈 카드(2026-12-01). 두 SPA 가 같이 쓰므로 색은 모두 폴백을 준다 —
+   admin :root 에는 --competency-*·--teal-ink 가 없다(project_cross_spa_token_gap). */
+
+.ccp {
+  --ccp-current: var(--competency-current, #3b82f6);
+  --ccp-growth: var(--competency-growth, #17a9e6);
+  --ccp-target: var(--competency-target, #ff6b6b);
+  --ccp-program: var(--competency-program, var(--teal, #14b8a6));
+  --ccp-program-ink: var(--teal-ink, #0e7573);
+  --ccp-border: var(--border, #e2e6ec);
+  --ccp-muted: var(--muted, #f1f3f6);
+  --ccp-muted-fg: var(--muted-foreground, #565e6d);
+  --ccp-fg: var(--foreground, #181c25);
+  min-width: 0;
+}
+
+.ccp-layout {
+  --ccp-accent-ink: var(--ccp-current);
+  display: grid;
+  /* 레이더 칸은 그림(240px)보다 넓다 — 좌우 축 이름이 viewBox 밖으로 나가므로 그 여백이다. */
+  grid-template-columns: 300px minmax(0, 1fr);
+  align-items: center;
+  gap: 24px;
+}
+
+/* 0029 비교과 탭 — 교과(파랑→하늘 그라데이션)와 색만 다르게. */
+.ccp-layout[data-kind="program"] { --ccp-accent-ink: var(--ccp-program-ink); }
+
+.ccp-layout--empty { grid-template-columns: minmax(0, 1fr); }
+
+/* ── 레이더 ─────────────────────────────────────────────────────────── */
+.ccp-radar {
+  min-width: 0;
+  display: grid;
+  justify-items: center;
+}
+
+.ccp-chart {
+  width: 240px;
+  height: auto;
+  overflow: visible;
+}
+
+.ccp-grid {
+  fill: none;
+  stroke: var(--ccp-border);
+  stroke-width: 1;
+}
+
+.ccp-axis {
+  stroke: var(--ccp-border);
+  stroke-width: 1;
+}
+
+.ccp-target {
+  fill: color-mix(in srgb, var(--ccp-target) 8%, transparent);
+  stroke: var(--ccp-target);
+  stroke-width: 2;
+}
+
+.ccp-current {
+  /* 면·선 모두 SVG 그라데이션 — 옆 역량 막대와 같은 파랑→하늘 축. 면 투명도는 fill-opacity 로 준다. */
+  fill: var(--ccp-mine);
+  fill-opacity: .2;
+  stroke: var(--ccp-mine);
+  stroke-width: 2.5;
+}
+
+.ccp-chart[data-kind="program"] .ccp-current {
+  fill: var(--ccp-program);
+  stroke: var(--ccp-program);
+}
+
+.ccp-label {
+  /* viewBox 300 → 240px 로 줄어 그려지므로 17 은 화면에서 약 13.6px 이다. */
+  fill: var(--ccp-muted-fg);
+  font-family: inherit;
+  font-size: 17px;
+  font-weight: 600;
+}
+
+.ccp-legend {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px 12px;
+  /* 레이더 viewBox 아래쪽(아래 축 이름 밑)이 비어 있다 — 그 자리로 올려 카드 높이를 늘리지 않는다.
+     학생 홈 카드는 옆 「나의 진로 여정」과 높이(332px)를 맞춘 고정 높이다. */
+  margin-top: -22px;
+  position: relative;
+  color: var(--ccp-muted-fg);
+  font-size: 12px;
+  line-height: 16px;
+}
+
+.ccp-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.ccp-legend i {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+}
+
+.ccp-legend-mine { background: linear-gradient(90deg, var(--ccp-current), var(--ccp-growth)); }
+.ccp-layout[data-kind="program"] .ccp-legend-mine { background: var(--ccp-program); }
+.ccp-legend-target { background: var(--ccp-target); }
+
+/* ── 오른쪽: 총점 · 목표 달성 · 영역 막대 ───────────────────────────── */
+.ccp-side { min-width: 0; }
+
+.ccp-total {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  padding-bottom: 4px;
+  font-size: 13px;
+}
+
+.ccp-total span {
+  color: var(--ccp-muted-fg);
+  font-weight: 600;
+}
+
+.ccp-total strong {
+  font-size: 17px;
+  font-weight: 800;
+  color: var(--ccp-accent-ink);
+}
+
+.ccp-total small,
+.ccp-axis-head small {
+  color: var(--ccp-muted-fg);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+/* 목표 달성 — 총점 / 총합 목표. 100% 를 넘으면 막대는 가득, 숫자는 그대로(예: 112%). */
+.ccp-goal {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--ccp-border);
+  font-size: 12px;
+  color: var(--ccp-muted-fg);
+  font-weight: 600;
+}
+
+.ccp-goal-track {
+  height: 6px;
+  border-radius: 6px;
+  background: var(--ccp-muted);
+  overflow: hidden;
+}
+
+.ccp-goal-track i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--ccp-target);
+}
+
+.ccp-goal b {
+  color: var(--ccp-fg);
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.ccp-axes {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+}
+
+.ccp-axis-item { min-width: 0; }
+
+.ccp-axis-head {
+  margin-bottom: 2px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 13px;
+}
+
+.ccp-axis-head b {
+  color: var(--ccp-fg);
+  font-weight: 700;
+}
+
+.ccp-axis-head strong {
+  color: var(--ccp-accent-ink);
+  font-weight: 700;
+}
+
+.ccp-track {
+  position: relative;
+  height: 6px;
+  border-radius: 6px;
+  background: var(--ccp-muted);
+}
+
+.ccp-track i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--ccp-current), var(--ccp-growth));
+}
+
+.ccp-layout[data-kind="program"] .ccp-track i { background: var(--ccp-program); }
+
+/* 목표 수준 마커 — 영역별 목표 점수 자리. */
+.ccp-track u {
+  position: absolute;
+  top: -3px;
+  width: 2px;
+  height: 12px;
+  margin-left: -1px;
+  background: var(--ccp-target);
+  text-decoration: none;
+}
+
+.ccp .competency-kind-tabs { margin-top: 2px; }
+
+@media (max-width: 760px) {
+  .ccp-layout {
+    grid-template-columns: 1fr;
+    gap: 16px;
+  }
+}

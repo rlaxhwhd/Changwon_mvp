@@ -4,11 +4,8 @@ import { Link } from 'react-router-dom'
 import CareerPopup from '../components/CareerPopup'
 import CareerJourneyCard from '../components/CareerJourneyCard'
 import NextStepBanner from '../components/NextStepBanner'
-import { useState } from 'react'
-import CompetencyRadarChart from '../components/CompetencyRadarChart'
-import CompetencyKindTabs from '../components/CompetencyKindTabs'
+import CoreCompetencyPanel from '../components/CoreCompetencyPanel'
 import { buildCareerJourney } from '../data/careerProcess'
-import { COMPETENCY_KIND_LABELS, formatCompetencyScore, formatCompetencyTotal, getCompetencyAxes, type CompetencyKind } from '../data/competency'
 import { getTodayTasks } from '../data/todayTasks'
 import { getActiveStudent } from '../data/students'
 import { getPipelineState } from '../data/pipeline'
@@ -22,10 +19,6 @@ import './Main.css'
 export default function Main() {
   const { data: quests, attended, loading, saving, error, message, checkIn, reload } = useQuestDashboard()
   const student = getActiveStudent()
-  // 5대 핵심역량 — 점수·목표선은 데이터층에서 온다(하드코딩된 6축을 대체).
-  // 0029: 교과·비교과를 카드 하단 탭으로 나눈다(합산 없음). 기본 「교과」.
-  const [competencyKind, setCompetencyKind] = useState<CompetencyKind>('course')
-  const competencyAxes = getCompetencyAxes(student, competencyKind)
   // 오늘 할 일 — 진단·상담 상태에서 파생한다. 신입생이면 「핵심진단 응시하기」 한 줄이다.
   const todayTasks = getTodayTasks(student)
   // 진로 여정 — 학생 상태에서 파생한다(전 학생 공용 상수가 아니다).
@@ -136,44 +129,8 @@ export default function Main() {
               <div><h2 data-slot="card-title" id="competencyTitle">나의 5대 핵심역량</h2></div>
             </header>
             <div data-slot="card-content">
-              <div id="main-competency-panel" role="tabpanel" data-kind={competencyKind}
-                className={`competency-layout${competencyAxes.length ? '' : ' competency-layout--empty'}`}>
-                <div className="radar-wrap">
-                  {/* 축·점수는 데이터층이 준다(data/competency). 좌표를 화면에 적지 않는다. */}
-                  <CompetencyRadarChart
-                    axes={competencyAxes}
-                    kind={competencyKind}
-                    currentFill="main-competency-mine"
-                    classes={{
-                      svg: 'radar-chart', grid: 'radar-grid', axis: 'radar-axis',
-                      target: 'radar-target', current: 'radar-current', label: 'radar-label',
-                    }}
-                  >
-                    {/* '나의 현재' 면색 — 옆 역량 막대(.axis-track i)와 같은 보라→하늘 축.
-                        SVG 는 CSS 그라데이션을 못 받으므로 여기 정의하고 fill 이 url(#…)로 참조한다. */}
-                    <defs>
-                      <linearGradient id="main-competency-mine" x1="0" y1="0" x2="1" y2="0">
-                        <stop offset="0%" stopColor="var(--competency-current)" />
-                        <stop offset="100%" stopColor="var(--competency-growth)" />
-                      </linearGradient>
-                    </defs>
-                  </CompetencyRadarChart>
-                </div>
-                {competencyAxes.length > 0 && <div className="competency-side">
-                  {/* 범례는 목표선이 있을 때(개발 테스트 점수)만 — 교과·비교과 원점수에는 「나의 현재」·출처 문구를 두지 않는다(2026-11-27 사용자 지시). 종류 색은 하단 탭의 점이 알려 준다(0029). */}
-                  {competencyAxes.every(axis => axis.target != null) && <div className="competency-legend" aria-label="차트 범례"><span><i style={{ background: 'linear-gradient(90deg, var(--competency-current), var(--competency-growth))' } as React.CSSProperties}></i>나의 현재</span><span><i style={{ background: 'var(--competency-target)' } as React.CSSProperties}></i>목표 수준</span></div>}
-                  <div className="competency-total"><span>{COMPETENCY_KIND_LABELS[competencyKind]} 총점</span><strong>{formatCompetencyTotal(competencyAxes)}</strong></div>
-                  <div className="axis-list">
-                    {competencyAxes.map(axis => (
-                      <div key={axis.key} className="axis-item">
-                        <div className="axis-head"><b>{axis.label}</b><strong>{formatCompetencyScore(axis.score)}</strong></div>
-                        <div className="axis-track"><i style={{ '--value': `${axis.plot}%` } as React.CSSProperties}></i></div>
-                      </div>
-                    ))}
-                  </div>
-                </div>}
-              </div>
-              <CompetencyKindTabs value={competencyKind} onChange={setCompetencyKind} controls="main-competency-panel" />
+              {/* 공용 패널 — 교직원 학생 상세(역량 GAP)와 같은 컴포넌트. 점수·목표는 데이터층(data/competency). */}
+              <CoreCompetencyPanel student={student} idPrefix="main" />
             </div>
           </section>
 

@@ -11,8 +11,6 @@
 import type { StudentData } from '../../src_v2/data/students'
 import type { RoadmapAxis, RoadmapAxisPlan } from '../../src_v2/data/schema/roadmap'
 import type { StudentStat } from '../../src_v2/components/StudentStatCards'
-import { getCompetencyAxes, getCompetencyOverall } from '../../src_v2/data/competency'
-import type { CompetencyAxisView, CompetencyKind } from '../../src_v2/data/competency'
 import {
   getVisibleDiagnosisModules, buildCareerJourney,
   type CareerJourney, type DiagnosisModule, type StudentType,
@@ -32,32 +30,8 @@ import { counselRequests } from '../../shared/counselStore'
 import { counselBucketChannels } from '../../src_v2/data/counselTrack'
 
 // ── ① 역량 레이더 (5대 핵심역량 카드) ──────────────────────────────────────
-// 축·점수는 학생 포털과 같은 곳에서 온다(src_v2/data/competency).
-// 같은 학생에게 두 포털이 다른 점수를 보이면 안 되므로 여기서 다시 계산하지 않는다.
-
-export type CompetencyAxis = CompetencyAxisView
-
-export interface CompetencyRadar {
-  axes: CompetencyAxis[]
-  /** 종합 점수 — 5개 축 평균 */
-  overall: number
-  /** 종합 목표선 */
-  overallTarget: number
-  /** 갭이 가장 큰 축 (보강 1순위). 학사 원점수처럼 목표선이 없으면 그래프 값(plot)이 가장 낮은 축 */
-  weakest: CompetencyAxis
-}
-
-/** 0029: 교과·비교과 종류별(카드 하단 탭). overall·overallTarget·weakest 는 화면에 그리지 않는다. */
-export function getCompetencyRadar(student: StudentData, kind: CompetencyKind): CompetencyRadar {
-  const axes = getCompetencyAxes(student, kind)
-  const weakest = axes.reduce((lo, a) => ((a.gap ?? a.plot) < (lo.gap ?? lo.plot) ? a : lo), axes[0])
-  return {
-    axes,
-    overall: getCompetencyOverall(student, kind),
-    overallTarget: axes[0]?.target ?? 75,
-    weakest,
-  }
-}
+// 학생 홈과 같은 공용 패널(src_v2/components/CoreCompetencyPanel)이 src_v2/data/competency 를
+// 직접 읽는다(2026-12-01). 같은 학생에게 두 포털이 다른 점수를 보이면 안 되므로 여기서 다시 계산하지 않는다.
 
 // ── ② 진단 결과 카드 (시안 diagnosis-result-grid) ──────────────────────────
 

@@ -254,137 +254,6 @@
   pointer-events: none;
 }
 
-.mn-page .competency-layout {
-  display: grid;
-  grid-template-columns: minmax(280px, 420px) minmax(0, 1fr);
-  align-items: center;
-  gap: 48px;
-}
-
-.mn-page .radar-wrap {
-  min-width: 0;
-  display: grid;
-  place-items: center;
-}
-
-.mn-page .radar-chart {
-  width: min(100%, 340px);
-  aspect-ratio: 1;
-  overflow: visible;
-}
-
-.mn-page .radar-grid {
-  fill: none;
-  stroke: var(--border);
-  stroke-width: 1;
-}
-
-.mn-page .radar-axis {
-  stroke: var(--border);
-  stroke-width: 1;
-}
-
-.mn-page .radar-target {
-  fill: color-mix(in srgb, var(--competency-target) 8%, transparent);
-  stroke: var(--competency-target);
-  stroke-width: 1.5;
-  stroke-dasharray: 5 5;
-}
-
-.mn-page .radar-current {
-  /* 면·선 모두 SVG 그라데이션(#main-competency-mine) — 옆 역량 막대와 같은 보라→하늘 축.
-     그라데이션은 알파를 못 섞으므로 면 투명도는 fill-opacity 로 준다(예전 20% 와 같은 값). */
-  fill: url(#main-competency-mine);
-  fill-opacity: .2;
-  stroke: url(#main-competency-mine);
-  stroke-width: 2.5;
-}
-
-.mn-page .radar-dot {
-  fill: var(--card);
-  stroke: var(--competency-current);
-  stroke-width: 2.5;
-}
-
-.mn-page .radar-label {
-  fill: var(--muted-foreground);
-  font-family: inherit;
-  font-size: 12px;
-  font-weight: 700;
-}
-
-.mn-page .competency-side {
-  min-width: 0;
-}
-
-.mn-page .competency-summary {
-  margin-bottom: 20px;
-  padding: 14px 16px;
-  border: 1px solid var(--violet-border);
-  border-radius: 10px;
-  background: var(--violet-soft);
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-}
-
-.mn-page .competency-summary span {
-  color: var(--muted-foreground);
-  font-size: 14px;
-  line-height: 20px;
-}
-
-.mn-page .competency-summary strong {
-  color: var(--primary);
-  font-size: 20px;
-  white-space: nowrap;
-}
-
-.mn-page .axis-list {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 16px 24px;
-}
-
-.mn-page .axis-item {
-  min-width: 0;
-}
-
-.mn-page .axis-head {
-  margin-bottom: 6px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  font-size: 12px;
-}
-
-.mn-page .axis-head b {
-  font-size: 14px;
-}
-
-.mn-page .axis-head strong {
-  color: var(--competency-current);
-  font-size: 14px;
-}
-
-.mn-page .axis-track {
-  height: 6px;
-  border-radius: 6px;
-  background: var(--muted);
-  overflow: hidden;
-}
-
-.mn-page .axis-track i {
-  display: block;
-  width: var(--value);
-  height: 100%;
-  border-radius: inherit;
-  /* 라운지(.al-page .axis-track i)와 같은 보라→하늘 축 — 두 화면의 같은 지표가 갈리면 안 된다. */
-  background: linear-gradient(90deg, var(--competency-current), var(--competency-growth));
-}
-
 .mn-page .program-card-shell [data-slot="card-content"] {
   padding-top: 16px;
 }
@@ -1405,171 +1274,9 @@
   padding-top: 8px;
 }
 
-.mn-page .hero-competency .competency-layout {
-  /* 2026-11-27 사용자 지시 — 축 이름이 안 보인다: 레이더를 키우고 막대는 세로 1열로 세운다.
-     레이더 칸은 그림(240px)보다 넓다 — 좌우 축 이름이 viewBox 밖으로 나가므로 그 여백이다. */
-  grid-template-columns: 300px minmax(0, 1fr);
-  gap: 24px;
-}
-
-.mn-page .hero-competency .radar-chart {
-  width: 240px;
-  height: auto;
-  aspect-ratio: auto;
-}
-
-.mn-page .hero-competency .radar-label {
-  /* viewBox 300 → 240px 로 줄어 그려지므로 17 은 화면에서 약 13.6px 이다. */
-  font-size: 17px;
-  font-weight: 600;
-}
-
-.mn-page .hero-competency .axis-list {
-  grid-template-columns: minmax(0, 1fr);
-  gap: 10px;
-}
-
-.mn-page .hero-competency .competency-legend {
-  margin: 0 0 12px;
-}
-
-.mn-page .hero-competency .axis-item {
-  min-width: 0;
-}
-
-.mn-page .hero-competency .axis-head {
-  margin-bottom: 4px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-
-.mn-page .hero-competency .axis-head b,
-.mn-page .hero-competency .axis-head strong {
-  font-size: 13px;
-}
-
-.mn-page .hero-competency .axis-head strong {
-  color: var(--competency-current);
-  font-weight: 700;
-}
-
-.mn-page .hero-competency .axis-track {
-  position: relative;
-  height: 6px;
-  overflow: visible;
-}
-
-.mn-page .hero-competency .axis-track i {
-  width: var(--value);
-}
-
-.mn-page .hero-competency .axis-track u {
-  position: absolute;
-  top: -3px;
-  left: var(--target);
-  width: 2px;
-  height: 14px;
-  background: var(--competency-target);
-  text-decoration: none;
-}
-
-.mn-page .hero-competency .radar-average {
-  fill: none;
-  stroke: var(--chart-reference);
-  stroke-width: 1.5;
-  stroke-dasharray: 5 5;
-}
-
-.mn-page .hero-competency .radar-target {
-  fill: color-mix(in srgb, var(--competency-target) 8%, transparent);
-  stroke-width: 2;
-  stroke-dasharray: none;
-}
-
-.mn-page .hero-competency .radar-current {
-  stroke-width: 2.5;
-}
-
-.mn-page .competency-legend {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px 12px;
-  margin: 12px 0 0;
-  color: var(--muted-foreground);
-  font-size: 12px;
-  line-height: 18px;
-}
-
-.mn-page .competency-legend span {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.mn-page .competency-legend i {
-  width: 10px;
-  height: 10px;
-  border-radius: 3px;
-}
-
-/* 0029 비교과 탭 — 교과(보라→하늘 그라데이션)와 색만 다르게. 그라데이션 id 를 재사용하면 색이 안 바뀌므로 단색으로 덮는다. */
-.mn-page .radar-chart[data-kind="program"] .radar-current {
-  fill: var(--competency-program);
-  stroke: var(--competency-program);
-}
-
-.mn-page .competency-layout[data-kind="program"] .axis-track i {
-  background: var(--competency-program);
-}
-
-.mn-page .competency-layout[data-kind="program"] .axis-head strong {
-  color: var(--teal-ink);
-}
-
 /* 0029 하단 탭 — 이 카드는 옆 「나의 진로 여정」과 높이(332px)를 맞춘 고정 높이라 탭 줄 여백을 줄여 안에 넣는다. */
 .mn-page .hero-competency [data-slot="card-content"] {
   padding-bottom: 10px;
-}
-
-.mn-page .hero-competency .competency-kind-tabs {
-  margin-top: 2px;
-}
-
-/* 막대 위 「교과/비교과 총점」(2026-11-30 사용자 지시). 고정 높이 카드라 그만큼 막대 간격·머리 여백을 줄였다. */
-.mn-page .hero-competency .competency-total {
-  display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 8px;
-  margin-bottom: 8px;
-  padding-bottom: 6px;
-  border-bottom: 1px solid var(--border);
-  font-size: 13px;
-}
-
-.mn-page .hero-competency .competency-total span {
-  color: var(--muted-foreground);
-  font-weight: 600;
-}
-
-.mn-page .hero-competency .competency-total strong {
-  font-size: 17px;
-  font-weight: 800;
-  color: var(--competency-current);
-}
-
-.mn-page .competency-layout[data-kind="program"] .competency-total strong {
-  color: var(--teal-ink);
-}
-
-.mn-page .hero-competency .competency-side .axis-list {
-  gap: 6px;
-}
-
-.mn-page .hero-competency .competency-side .axis-head {
-  margin-bottom: 2px;
 }
 
 @media (max-width: 1360px) and (min-width: 761px) {
@@ -1680,17 +1387,6 @@
 /* design 반응형 이식: 960px 히어로 1단, 760px 카드·캐러셀 재배치,
    420px 작은 화면 정렬. 데이터·카드 구조는 dev 기준이며 상단 메뉴는 index.css가 담당한다. */
 
-@media (max-width: 880px) {
-  .mn-page .competency-layout {
-    grid-template-columns: 1fr;
-    gap: 24px;
-  }
-
-  .mn-page .radar-chart {
-    width: min(100%, 300px);
-  }
-}
-
 @media (max-width: 760px) {
   .mn-page .welcome {
     margin-bottom: 20px;
@@ -1798,16 +1494,6 @@
   .mn-page .attendance-center {
     flex-direction: column;
     text-align: center;
-  }
-
-  .mn-page .competency-summary {
-    align-items: flex-start;
-    flex-direction: column;
-  }
-
-  .mn-page .axis-list {
-    grid-template-columns: 1fr;
-    gap: 14px;
   }
 
   .mn-page .program-card {
@@ -2029,19 +1715,6 @@
   .mn-page .hero-attendance {
     min-height: 320px;
   }
-
-  .mn-page .hero-competency .competency-layout {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 20px;
-  }
-
-  .mn-page .hero-competency .radar-chart {
-    width: min(100%, 240px);
-  }
-
-  .mn-page .hero-competency .radar-label {
-    font-size: 17px;
-  }
 }
 
 @media (max-width: 420px) {
@@ -2070,4 +1743,3 @@
   }
 }
 
-.mn-page .hero-competency .competency-layout--empty { grid-template-columns: minmax(0, 1fr); }
