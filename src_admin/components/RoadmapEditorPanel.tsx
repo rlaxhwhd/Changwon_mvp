@@ -1,4 +1,4 @@
-import { LuCheck, LuFrown, LuHistory, LuInfo, LuLock, LuPencilRuler, LuPlus, LuRotateCcw, LuTrash2 } from 'react-icons/lu'
+import { LuCheck, LuChevronDown, LuFrown, LuHistory, LuInfo, LuLock, LuPencilRuler, LuPlus, LuRotateCcw, LuTrash2 } from 'react-icons/lu'
 import { useEffect, useMemo, useState } from 'react'
 import { getActiveCounselor } from '../data/counselors'
 import { STUDENTS } from '../../src_v2/data/students'
@@ -7,6 +7,9 @@ import type { RoadmapAxis, RoadmapAxisPlan, RoadmapCell } from '../../src_v2/dat
 import { getMergedRoadmap, saveRoadmapOverride, resetRoadmapOverride } from '../data/roadmapOverrides'
 import { getStudentRoadmap } from '../data/roadmap'
 import { useRoadmap } from '../../shared/useRoadmapStore'
+import { loadRoadmapEventPlan } from '../../shared/roadmapStore'
+import type { RoadmapEventPlan } from '../../shared/roadmapStore'
+import type { RoadmapHistoryEntry } from '../data/schema/roadmapEdit'
 import { useAsyncAction } from '../../shared/useAsyncAction'
 import RoadmapAxisBoard from '../../src_v2/components/RoadmapAxisBoard'
 import AdminModal from './AdminModal'
@@ -25,6 +28,66 @@ import EmptyState from './EmptyState'
 // 화면에 보이는 것이 곧 저장될 결과다(별도 미리보기 없음).
 // ★ 우선순위(P0/P1)·중요도는 다루지 않는다. 폐기된 단·중·장기 3분할도 여기 없다.
 // ─────────────────────────────────────────────────────────────────────────
+
+const HISTORY_ACTION_LABEL: Record<string, string> = {
+  EDIT: '수정', CONFIRM: '확정', REVIEW: '검토 요청', REOPEN: '다시 편집',
+  RESTORE_EDIT: '수정 되돌리기', UNDO_GENERATION: '생성 취소',
+}
+
+/** 당시 로드맵을 어디서 찾았는지 — 상태만 바꾼 사건은 칸 내용을 따로 저장하지 않는다. */
+const HISTORY_SOURCE_NOTE: Record<RoadmapEventPlan['source'], string> = {
+  EVENT: '이 변경 직후의 로드맵입니다.',
+  PREVIOUS_EDIT: '이 시점 직전 수정본입니다. 이 변경은 칸 내용을 바꾸지 않았습니다.',
+  NEXT_EDIT: '다음 수정 직전의 로드맵입니다. 이 변경은 칸 내용을 바꾸지 않았습니다.',
+  SNAPSHOT: '이 세대를 재생성할 때 보관한 로드맵입니다.',
+  CURRENT: '이후 칸 수정이 없어 지금 로드맵과 같습니다.',
+}
+
+/** 변경 이력 한 줄 — 누르면 그 순간의 로드맵(읽기 전용 보드)을 아래로 펼친다. 한 번 받은 결과는 다시 쓴다. */
+function HistoryItem({ studentId, entry }: { studentId: string; entry: RoadmapHistoryEntry }) {
+  const [open, setOpen] = useState(false)
+  const [plan, setPlan] = useState<RoadmapEventPlan | null>(null)
+  const [error, setError] = useState('')
+  const [loading, setLoading] = useState(false)
+  const toggle = () => {
+    const next = !open
+    setOpen(next)
+    if (!next || plan || loading) return
+    setLoading(true); setError('')
+    loadRoadmapEventPlan(studentId, entry.eventId)
+      .then(setPlan)
+      .catch(e => setError(e instanceof Error ? e.message : '당시 로드맵을 불러오지 못했습니다.'))
+      .finally(() => setLoading(false))
+  }
+  const axes = plan
+    ? ROADMAP_AXES.map(meta => plan.axes.find(a => a.axis === meta.code)).filter((a): a is RoadmapAxisPlan => !!a)
+    : []
+  const label = HISTORY_ACTION_LABEL[entry.action] ?? entry.action
+  return (
+    <li className={`admin-rm-history-item${open ? ' is-open' : ''}`}>
+      <button type="button" className="admin-rm-history-row" aria-expanded={open} onClick={toggle}>
+        <span className="admin-rm-history-ver">v{entry.version}</span>
+        <div className="admin-rm-history-body">
+          <strong>{entry.note || label}</strong>
+          <small>{label} · {new Date(entry.at).toLocaleString('ko-KR')} · {entry.by}</small>
+        </div>
+        <LuChevronDown className="admin-rm-history-chevron" aria-hidden="true" />
+      </button>
+      {open && (
+        <div className="admin-rm-history-plan">
+          {loading && <p role="status" className="admin-field-hint">당시 로드맵을 불러오는 중…</p>}
+          {error && <p role="alert" className="admin-form-hint-warn">{error}</p>}
+          {plan && <>
+            <p className="admin-field-hint">{HISTORY_SOURCE_NOTE[plan.source]}</p>
+            {axes.length > 0
+              ? <RoadmapAxisBoard axes={axes} />
+              : <p className="admin-detail-note">이 시점에는 로드맵 칸이 없습니다.</p>}
+          </>}
+        </div>
+      )}
+    </li>
+  )
+}
 
 let cellSeq = 0
 /** 새 칸 기본값 — 우선순위·중요도는 화면에서 다루지 않는다(스키마 기본값만 채운다) */
@@ -279,15 +342,10 @@ export default function RoadmapEditorPanel({ studentId, showGoalSummary = true, 
       {merged.meta && merged.meta.history.length > 0 && (
         <section className="admin-card">
           <div className="admin-card-head"><h2><LuHistory /> 변경 이력</h2></div>
+          {/* 이력을 누르면 그 순간의 로드맵을 아래로 펼친다(2026-12-01 사용자 지시). 세대 번호는 겹치므로 key 는 사건 id. */}
           <ul className="admin-rm-history-list">
             {[...merged.meta.history].reverse().map(h => (
-              <li key={h.version} className="admin-rm-history-item">
-                <span className="admin-rm-history-ver">v{h.version}</span>
-                <div className="admin-rm-history-body">
-                  <strong>{h.note}</strong>
-                  <small>{new Date(h.at).toLocaleString('ko-KR')} · {h.by}</small>
-                </div>
-              </li>
+              <HistoryItem key={h.eventId} studentId={studentId} entry={h} />
             ))}
           </ul>
         </section>

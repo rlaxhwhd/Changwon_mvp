@@ -381,6 +381,21 @@ export function loadRoadmapSnapshots(studentId: string): Promise<Page<RoadmapSna
   return api<Page<RoadmapSnapshotRow>>(`/students/${encodeURIComponent(studentId)}/roadmap/snapshots?pageSize=50`)
 }
 
+/** 변경 이력 한 건의 그 순간 로드맵 — 서버가 이미 쌓인 이벤트·스냅샷에서 찾아 준다(2026-12-01).
+ *  source: EVENT(그 편집 직후) · PREVIOUS_EDIT · NEXT_EDIT · SNAPSHOT(세대 동결본) · CURRENT */
+export interface RoadmapEventPlan {
+  eventId: string
+  action: string
+  roadmapVersion: number
+  occurredAt: string
+  source: 'EVENT' | 'PREVIOUS_EDIT' | 'NEXT_EDIT' | 'SNAPSHOT' | 'CURRENT'
+  axes: RoadmapAxisPlan[]
+}
+
+export function loadRoadmapEventPlan(studentId: string, eventId: string): Promise<RoadmapEventPlan> {
+  return api(`/students/${encodeURIComponent(studentId)}/roadmap/events/${encodeURIComponent(eventId)}/plan`)
+}
+
 export function loadRoadmapSnapshot(studentId: string, version: number): Promise<{
   version: number; createdAt: string; schemaVersion: number
   payload: Record<string, unknown>; limitations: string[]

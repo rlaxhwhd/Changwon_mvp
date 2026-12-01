@@ -1765,7 +1765,15 @@ input, textarea, select { font-family: var(--font); }
 .admin-editor-note { margin-top: 16px; }
 
 .admin-rm-history-list { display: flex; flex-direction: column; gap: 10px; }
-.admin-rm-history-item { display: flex; align-items: center; gap: 14px; padding: 12px 14px; border: 1px solid var(--color-border); border-radius: var(--radius-sm); background: var(--color-section-bg); }
+.admin-rm-history-item { border: 1px solid var(--color-border); border-radius: var(--radius-sm); background: var(--color-section-bg); }
+/* 이력 한 줄 = 버튼 — 누르면 그 순간의 로드맵이 아래로 펼쳐진다(2026-12-01). */
+.admin-rm-history-row { display: flex; align-items: center; gap: 14px; width: 100%; padding: 12px 14px; border: 0; background: none; font: inherit; text-align: left; cursor: pointer; border-radius: inherit; }
+.admin-rm-history-row:hover { background: var(--card, #fff); }
+.admin-rm-history-row:focus-visible { outline: 2px solid var(--color-primary); outline-offset: -2px; }
+.admin-rm-history-chevron { margin-left: auto; flex: none; color: var(--color-text-secondary); transition: transform 160ms ease; }
+.admin-rm-history-item.is-open .admin-rm-history-chevron { transform: rotate(180deg); }
+.admin-rm-history-plan { display: flex; flex-direction: column; gap: 10px; padding: 4px 14px 14px; border-top: 1px solid var(--color-border); background: var(--card, #fff); border-radius: 0 0 var(--radius-sm) var(--radius-sm); }
+.admin-rm-history-plan > p { margin: 10px 0 0; }
 .admin-rm-history-ver { flex: none; padding: 4px 12px; border-radius: var(--radius-pill); background: var(--color-primary); color: #fff; font-size: 13px; font-weight: 800; }
 .admin-rm-history-body { display: flex; flex-direction: column; gap: 2px; }
 .admin-rm-history-body strong { font-size: 14px; font-weight: 800; color: var(--color-text); }

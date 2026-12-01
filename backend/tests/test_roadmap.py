@@ -205,6 +205,32 @@ def test_regeneration_snapshots_and_carries_nothing_forward(client):
                 json={'expectedRoadmapVersion': fresh['roadmapVersion'], 'expectedVersion': fresh['version']})
 
 
+def test_history_entry_opens_the_plan_of_that_moment(client):
+    """변경 이력 한 건을 누르면 그 순간의 로드맵(2026-12-01). 새로 저장하지 않고 쌓인 기록에서 찾는다."""
+    events = client.get('/api/v1/students/jiwoo/roadmap/events?pageSize=100',
+                        headers=headers('career_kim')).json()['items']
+    plan_at = lambda e: client.get(f"/api/v1/students/jiwoo/roadmap/events/{e['id']}/plan",
+                                   headers=headers('career_kim'))
+    titles = lambda body: {c['title'] for axis in body['axes'] for c in axis['cells']}
+    edit = next(e for e in events if e['action'] == 'EDIT')
+    at_edit = plan_at(edit)
+    assert at_edit.status_code == 200, at_edit.text
+    assert at_edit.json()['source'] == 'EVENT' and '상담에서 합의한 제목' in titles(at_edit.json())
+    # 편집보다 먼저 한 확정은 칸 내용을 남기지 않았다 — 다음 편집의 「직전」 상태로 보인다.
+    early = [e for e in events if e['action'] == 'CONFIRM' and e['roadmapVersion'] == edit['roadmapVersion']]
+    body = plan_at(early[-1]).json()
+    assert body['source'] == 'NEXT_EDIT' and '상담에서 합의한 제목' not in titles(body)
+    # 새 세대에는 편집이 없다 — 그 세대의 확정은 지금 계획과 같다.
+    latest = next(e for e in events if e['action'] == 'CONFIRM' and e['roadmapVersion'] > edit['roadmapVersion'])
+    body = plan_at(latest).json()
+    assert body['source'] == 'CURRENT' and sum(len(a['cells']) for a in body['axes']) == 15
+    # 학생은 상담사 검수용 이력을 열 수 없고, 없는 이력은 404 다.
+    assert client.get(f"/api/v1/students/jiwoo/roadmap/events/{edit['id']}/plan",
+                      headers=headers('jiwoo')).status_code in (403, 404)
+    assert client.get(f'/api/v1/students/jiwoo/roadmap/events/{uuid4()}/plan',
+                      headers=headers('career_kim')).status_code == 404
+
+
 def test_target_company_reaches_rag_query_and_model_input(monkeypatch):
     """희망 기업은 RAG 검색어와 모델에 보내는 학생 근거에 함께 들어간다."""
     from fastapi import HTTPException

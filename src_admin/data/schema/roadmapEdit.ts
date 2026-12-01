@@ -18,6 +18,10 @@ export type AxisOrigin = 'base' | 'override'
 
 /** 확정·수정마다 쌓이는 변경 이력 한 건 (서버 roadmap_event 의 표시 projection) */
 export interface RoadmapHistoryEntry {
+  /** 서버 roadmap_event.id — 그 순간의 로드맵을 펼쳐 볼 때 쓴다. 세대 번호(version)는 겹친다. */
+  eventId: string
+  /** 사건 종류(EDIT·CONFIRM·REVIEW·REOPEN·RESTORE_EDIT·UNDO_GENERATION) */
+  action: string
   version: number
   at: string
   by: string

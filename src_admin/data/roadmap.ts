@@ -51,7 +51,7 @@ export interface StudentRoadmap {
     updatedAt: string | null
     updatedBy: string | null
     confirmed: boolean
-    history: { version: number; at: string; by: string; note: string }[]
+    history: { eventId: string; action: string; version: number; at: string; by: string; note: string }[]
   } | null
 }
 
@@ -102,6 +102,8 @@ export function getStudentRoadmap(studentId: string): StudentRoadmap | null {
   const history = envelope.events
     .filter(event => ['EDIT', 'CONFIRM', 'REVIEW', 'REOPEN', 'RESTORE_EDIT', 'UNDO_GENERATION'].includes(event.action))
     .map(event => ({
+      eventId: event.id,
+      action: event.action,
       version: event.roadmapVersion,
       at: event.occurredAt,
       by: event.actorName ?? '',
