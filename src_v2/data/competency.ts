@@ -1,6 +1,7 @@
 // 핵심역량 그래프는 프로필 API가 제공하는 DB 점수만 표시한다.
 // 0029(2026-11-30 사용자 확정) — 교과·비교과 두 종류를 따로 보인다(합산 점수·합산 그래프 없음).
-//   교과 = courseCompetencyScores(이수 강좌 강의계획서 배정 누적), 비교과 = programCompetencyScores(이뤄드림 지급 합).
+//   교과 = courseCompetencyScores(이수 강좌마다 학점 × 평점 × 강의계획서 반영비율 합 — 학교 산출식, 189),
+//   비교과 = programCompetencyScores(이뤄드림 지급 합 = 마일리지 × 반영비율).
 // 원점수는 100점 환산·목표선이 없다 —
 // 그래프는 본인 최고 축을 바깥 테두리로 그린 모양(plot)만 보이고, 숫자는 원점수 그대로다.
 // 개발 테스트 점수(0~100)는 기존처럼 점수 = 그래프, 계층 목표선과 갭을 쓴다(종류와 무관하게 같은 축).
@@ -94,7 +95,7 @@ export function formatCompetencyScore(score: number): string {
 export const COMPETENCY_KIND_LABELS: Record<CompetencyKind, string> = { course: '교과', program: '비교과' }
 
 /** 막대 위 「총점」 — 지금 탭 5개 역량 원점수의 합(2026-11-30 사용자 지시). 교과·비교과를 더하지 않는다.
- *  소수 둘째 자리까지 반올림하고 천 단위 쉼표를 찍는다(교과는 수천 점). 축이 없으면 null. */
+ *  소수 둘째 자리까지 반올림하고 천 단위 쉼표를 찍는다(교과는 수백 점). 축이 없으면 null. */
 export function formatCompetencyTotal(axes: CompetencyAxisView[]): string | null {
   if (!axes.length) return null
   const total = Math.round(axes.reduce((sum, a) => sum + a.score, 0) * 100) / 100

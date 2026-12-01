@@ -129,3 +129,34 @@ src_v2/data/competency.ts:70:  if (student.coreCompetencySource !== 'DEVELOPMENT
 **다르게 간 곳:** 없음(SQL 원문 그대로). 테스트에 amendment §4 최소 묶음 외 2건(같은 해 모르는 학기 코드 `'10'`, 같은 학기 분반 동률)을 더했다 — §3 설계에 명시된 동작(`DESC NULLS LAST`·`course_cls DESC`)을 고정한다.
 
 **남은 것(팀장):** `npm run docker:up` 후 교과 탭 한 화면 재검증(amendment §6-6), 커밋·dev 푸시. 서버 배포 없음. Oracle·업체 MySQL·CentOS 접속 없음.
+
+## 8. Amendment 189 — 교과 점수 = 학점 × 평점 × 반영비율 (Sol · 2026-12-01)
+
+- 기준 = `amendment-189.md` **rev2** · `architecture-review.md` 「Amendment 189」 ASTRA_APPROVED. **상태: IMPLEMENTED_FOR_LEAD_REVIEW.** 커밋하지 않았다(지시). 로컬 `dreamcatch` DB 에는 적용하지 않았다(팀장이 `docker:migrate`).
+- 읽는 곳 재확인(§6-2): graft CLI(`tools/graft/graft.ps1 ask` · `callers profile`) + grep(SQL 문자열은 graft 가 잇지 않음) — 앱은 `backend/app/students.py` `profile()` 한 곳(호출자 `profiles`·`student`), 테스트는 두 계약 파일. amendment 와 같다.
+
+| 구분 | 파일 | 내용 |
+|---|---|---|
+| migration | `backend/migrations/189_core_competency_course_formula.sql` (신규) | amendment §3-1 rev2 블록을 **글자 그대로** 추출(주석 포함, `diff` 동일 확인). 187·188·비교과 뷰·180/183·인덱스 무수정 |
+| 테스트 헬퍼 | `backend/tests/academic_test_support.py` | `add_enrollment(..., get_cdt=Decimal('3.0'), grade='4', gpa=Decimal('3.00'))` — 기본 3학점 B0(계수 0.09). `grade.strip()=='S'` 이면 `gpa=None`(실데이터 불변식) |
+| 테스트 | `backend/tests/contracts/test_core_competency_split_contract.py` | docstring 갱신. 기존 값 단언 × 0.09: `c1` → `C1`=[5.4,1.8,2.7,1.35,6.75], 합 = 100 × 2 × 0.09, `crep` → [1.8]×5, `cb` → `CB`=[0.9,1.8,2.7,1.35,2.25], `LAST_CASES` 기대 배정 × `FACTOR`, `czero` 0 그대로. API 기대값은 `floats()`(= `float(Decimal)`). 뷰 정의 테스트에 `get_cdt`·`gpa`(viewdef)·`credit`(COMMENT) 추가. **새 테스트 1개** `test_course_view_applies_credit_grade_point_and_ratio` — `FORMULA_CASES` 10명: ① 3학점 A+ × 30 + 2학점 B0 × 50 = 7.05(+ 다른 축 9.45·3.0) ② S = 4.5, 0학점 S 만 → 5행 0 ③ 재수강 C0 → A+ = A+, A+ → C0 = C0 ④ 학점 NULL·(S 아님 + gpa NULL) 이수 0 기여 + 같은 축 정상 과목 값 유지 ⑤ 합성 U + 이수 Y(gpa 3.00 이 있어도) → 5행 0, 미이수 F·U 만 → 행 없음 ⑥ 0.5학점 B+ × 15 = `Decimal('0.2625')`(API float 0.2625) ⑦ `'S '` 패딩 저장 확인 후 S 로 계산. 추가로 이 학생들의 `max(scale(score)) <= 5`(× 0.01 교정 고정), API `f1`·`fhalf`·`fs0`·`fnu` 값·float 타입 |
+| 테스트 | `backend/tests/contracts/test_core_competency_contract.py` | docstring 갱신, `sb` 교과 기대값 [0.9,1.8,2.7,1.35,2.25](float). 키 집합·타입·null 판정·비교과 값 단언 무수정 |
+| 문서 | `docs/CORE_COMPETENCY_DB.md` | 상단 결정 문단(학교 산출식 2026-12-01, 비교과 = 마일리지 × 비율 그대로), 0029 절 교과 뷰 설명(학점 × 평점 × `cap_point` × 0.01, NULL·0학점 0 기여, 반올림 없음, 총점 수백 점 규모), 비교과 뷰 한 마디 |
+| 문서 | `haksa.md` | 요약표 `DC_V_LECT_CAP_INF` 비고, §6-1(해소 표시), 컬럼표 `CAP_POINT` 비고 — `CAP_POINT` = 반영비율(%), 학생 점수 = 학점 × 평점 × 비율 |
+| 문서 | `DB_SCHEMA.md` | 189 항목(188 위) |
+| 주석 | `backend/app/students.py`(79행 주석), `src_v2/data/competency.ts`(상단 설명, `formatCompetencyTotal` 「수천 점」→「수백 점」), `src_v2/data/students.ts`(`courseCompetencyScores` 설명) | 주석만. 코드 변경 없음 |
+
+| 단계 | 명령 | 결과 |
+|---|---|---|
+| 회귀 기준선(변경 전) | 189 파일을 잠시 치운 HEAD 상태로 `scripts/run_regression.py` | **10 failed, 999 passed, 2 skipped** — 실패 집합이 188 때와 동일. 로그 `backend/var/dc_regression_20261201014159_bbf586_test.log` |
+| 격리 DB | 스크래치 `iso.py dc_sol0189_test --create` (001~189 적용 → 재실행 → seed) | 189 적용, **재실행 Applied 0건**, `schema_migration` 최신 = 189, 열 `student_uid character varying`·`competency_code text`·`score numeric`, `dc_app` SELECT 있음·PUBLIC 없음 |
+| 대상 테스트 | `tests/contracts/test_core_competency_split_contract.py tests/contracts/test_core_competency_contract.py` | **13 passed**(분리 9 = 기존 8 + 신규 1, 구 계약 4). 인덱스 경로 테스트 무수정 통과 |
+| 전체 회귀(변경 후) | `scripts/run_regression.py` | **10 failed, 1000 passed, 2 skipped** — 실패 집합이 변경 전과 **동일**(diff 0). 로그 `backend/var/dc_regression_20261201014808_9b5c71_test.log` |
+| 빌드 게이트 | `npx.cmd tsc -b` | exit 0 |
+
+**다르게 간 곳:**
+- `DB.md` §9 에 교과 산출식·`CAP_POINT` 의미를 다루는 미결 항목이 없어(#34 는 강의 데이터 부재, #54 는 뷰 DROP, #55 는 188 에서 이미 해소) 해소 표시를 하지 않았다. 산출식 미확정 서술은 `haksa.md` §6-1 에 있어 그곳에 해소 표시했다.
+- 합성 U 케이스는 `gpa` 를 기본값 3.00 그대로 두었다 — `gpa` NULL 이면 NULL 경로로도 0 이 되어 CASE 의 `U` 분기를 따로 검증하지 못하므로.
+- 회귀 「변경 전」 기준선은 189 파일을 스크래치로 잠시 옮긴 HEAD 상태에서 새로 돌렸다(이후 원위치, 승인 블록과 `diff` 동일 확인).
+
+**남은 것(팀장):** 로컬 `npm run docker:migrate`(백업) → 189, `docker:up`, ego-browser 로 교과 탭(총점 = 막대 합, 콘솔 오류 0), 커밋·dev 푸시. 서버 배포 없음. Oracle·업체 MySQL·CentOS 접속 없음, 학번·이름·개별 점수 출력 없음.

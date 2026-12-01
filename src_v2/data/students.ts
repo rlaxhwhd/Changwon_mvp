@@ -149,7 +149,7 @@ export type EnrollmentStatus = '재학' | '휴학' | '졸업' | '수료' | '제�
 export interface StudentData {
   coreCompetencyScores?: Record<string, number> | null
   coreCompetencySource?: string | null
-  /** 0029 교과 핵심역량 원점수(이수 강좌 강의계획서 배정 누적). 5코드 또는 null. */
+  /** 0029 교과 핵심역량 원점수(이수 강좌마다 학점 × 평점 × 강의계획서 반영비율 합, 189). 5코드 또는 null. */
   courseCompetencyScores?: Record<string, number> | null
   /** 0029 비교과 핵심역량 원점수(이뤄드림 지급 합). 5코드 또는 null. */
   programCompetencyScores?: Record<string, number> | null

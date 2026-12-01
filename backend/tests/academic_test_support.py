@@ -5,6 +5,8 @@
 코드는 전산원 원값이다: USER_TY_CD 0001 학생·0002 교원·0004 조교, HOFC_STA_CD 0001 재학 … 0006 재직,
 SEX '0' 남·'1' 여, UNIV_CD 00 학부·01 석사….
 """
+from decimal import Decimal
+
 from psycopg import sql
 
 
@@ -42,7 +44,11 @@ def add_lecture_allocation(db, course, points, cap_div='CORE', dept_cd='ALL'):
           VALUES(%s,%s,%s,%s,%s,%s,%s,%s,%s)''', (*course, cap_div, dept_cd, cap_cd, point))
 
 
-def add_enrollment(db, intg_uid, course, finish_yn='Y'):
-    """One enrollment row (DC_V_STU_SUGANG_INF stand-in, 0029). course as in add_lecture_allocation."""
-    db.execute('''INSERT INTO academic.dc_v_stu_sugang_inf(intg_uid,year,smt,grad_div,curi_num,course_cls,finish_yn)
-      VALUES(%s,%s,%s,%s,%s,%s,%s)''', (intg_uid, *course, finish_yn))
+def add_enrollment(db, intg_uid, course, finish_yn='Y', get_cdt=Decimal('3.0'), grade='4', gpa=Decimal('3.00')):
+    """One enrollment row (DC_V_STU_SUGANG_INF stand-in, 0029). course as in add_lecture_allocation.
+    Default = 3 credits, grade B0 (code '4', gpa 3.00) → course score factor 3 × 3.0 × 0.01 = 0.09 per allocation point (189).
+    Mirrors the source invariant: grade 'S' carries no gpa."""
+    if grade is not None and grade.strip() == 'S':
+        gpa = None
+    db.execute('''INSERT INTO academic.dc_v_stu_sugang_inf(intg_uid,year,smt,grad_div,curi_num,course_cls,finish_yn,get_cdt,grade,gpa)
+      VALUES(%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)''', (intg_uid, *course, finish_yn, get_cdt, grade, gpa))

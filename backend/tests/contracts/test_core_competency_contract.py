@@ -1,8 +1,8 @@
 """0026 — 핵심역량 교과(학사 CORE) + 비교과(이뤄드림 지급) 합산 뷰(183) 계약.
-0029 — 화면 API 는 합산 뷰를 더 읽지 않는다. 교과(강의계획서 배정 누적)·비교과(이뤄드림 지급)를
-courseCompetencyScores·programCompetencyScores 로 따로 내린다. 183 뷰는 DEPRECATED 로 남아 있으므로
-뷰 단위 테스트는 유지하고 API 단언만 새 계약으로 바꿨다(0029 architecture-review §6, C2~C4).
-187 뷰 자체의 단위 테스트는 test_core_competency_split_contract.py.
+0029 — 화면 API 는 합산 뷰를 더 읽지 않는다. 교과(이수 강좌 학점 × 평점 × 강의계획서 반영비율, 189)·
+비교과(이뤄드림 지급)를 courseCompetencyScores·programCompetencyScores 로 따로 내린다. 183 뷰는 DEPRECATED 로
+남아 있으므로 뷰 단위 테스트는 유지하고 API 단언만 새 계약으로 바꿨다(0029 architecture-review §6, C2~C4).
+187~189 뷰 자체의 단위 테스트는 test_core_competency_split_contract.py.
 
 모든 행은 롤백 전용 트랜잭션(db) 안의 합성값이다(실학생·업체 접속 없음).
 API 호출은 픽스처를 만든 뒤 `SET LOCAL ROLE dc_app` 으로 앱 계정 권한에서 돈다.
@@ -119,7 +119,8 @@ def test_academic_program_merge_values_and_partial_rules(client, db, w):
     expected = {
         'sa': (None, None),                                         # 학사 CORE 만 → 세 키 null
         'sp': (None, scores(['0.3', 0, 16, 0, 0])),                 # 비교과만 → 없는 축 0
-        'sb': (scores([10, 20, 30, 15, 25]), scores([0, '1.5', 0, 0, 10])),   # 둘 다 → 각자 원천 값
+        # 둘 다 → 각자 원천 값. 교과 = 배정 [10, 20, 30, 15, 25] × 기본 이수 3학점 B0(0.09, 189)
+        'sb': (scores(['0.9', '1.8', '2.7', '1.35', '2.25']), scores([0, '1.5', 0, 0, 10])),
         'sn': (None, None),
         # 학사 CORE 가 부분·중복·NULL 이어도 비교과에는 영향이 없다(합산하지 않는다).
         's4': (None, scores([2, 0, 0, '0.25', 0])),

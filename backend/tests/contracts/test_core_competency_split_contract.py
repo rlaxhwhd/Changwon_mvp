@@ -1,8 +1,10 @@
 """0029 — 핵심역량 교과·비교과 분리(187) 계약.
 
-교과 = 이수 완료(finish_yn='Y') 수강 × 강의계획서 CORE 배정 원값 합, 비교과 = 이뤄드림 지급 합.
-환산·정규화·두 원천 합산 없음. API 는 courseCompetencyScores·programCompetencyScores 로 따로 내린다.
+교과 = 이수 완료(finish_yn='Y') 수강마다 학점 × 평점(S=4.5, U=0) × 강의계획서 CORE 반영비율(cap_point × 0.01) 합
+(학교 산출식, 189 · amendment-189 rev2 §4), 비교과 = 이뤄드림 지급 합.
+환산·정규화·반올림·두 원천 합산 없음. API 는 courseCompetencyScores·programCompetencyScores 로 따로 내린다.
 같은 과목(학생, grad_div, curi_num) 반복 이수는 마지막 이수만(188, amendment-188 rev2 §4).
+add_enrollment 기본 이수 = 3학점 B0(3.0) → 배정 1점당 0.09. 188 까지의 배정 원값 단언은 × 0.09 로 바꿨다.
 work-order rev2 §4 · architecture-review §6 · 조건 C1~C4.
 모든 행은 롤백 전용 트랜잭션(db) 안의 합성값이다(실학생·업체 접속 없음).
 """
@@ -108,6 +110,16 @@ def scores(values):
     return dict(zip(CODES, map(Decimal, map(str, values))))
 
 
+def floats(values):
+    """API 기대값 — API 는 float(score) 를 낸다. Decimal('0.9') == 0.9 는 False 이므로 float(Decimal) 로 만든다."""
+    return {k: float(v) for k, v in values.items()}
+
+
+FACTOR = Decimal('0.09')                               # 기본 이수 3학점 × B0 3.0 × 0.01 (189)
+C1 = scores(['5.4', '1.8', '2.7', '1.35', '6.75'])     # 188 의 [60, 20, 30, 15, 75] × 0.09
+CB = scores(['0.9', '1.8', '2.7', '1.35', '2.25'])     # 188 의 [10, 20, 30, 15, 25] × 0.09
+
+
 def get(client, path, who):
     response = client.get('/api/v1' + path, headers=headers(who))
     assert response.status_code == 200, response.text
@@ -137,17 +149,17 @@ def test_columns_privileges_and_deprecated_views_kept(db, w):
 
 # §4 교과 뷰 · C3
 def test_course_view_sums_completed_allocations_only(db, w):
-    # A + B. N·NULL 수강 제외, 배정 없는 강좌 0 기여, MAJOR·ACE 밖·NULL 배정 행 무시.
-    assert rows(db, VIEWS[0], w['c1']) == scores([60, 20, 30, 15, 75])
-    assert sum(rows(db, VIEWS[0], w['c1']).values()) == 100 * 2         # 강좌 합 100 × 배정 연결 이수 강좌 수
-    assert rows(db, VIEWS[0], w['crep']) == scores([20] * 5)               # 같은 강좌번호 두 학기 → 마지막만(188)
+    # A + B. N·NULL 수강 제외, 배정 없는 강좌 0 기여, MAJOR·ACE 밖·NULL 배정 행 무시. 기본 이수 3학점 B0 → × 0.09(189).
+    assert rows(db, VIEWS[0], w['c1']) == C1
+    assert sum(rows(db, VIEWS[0], w['c1']).values()) == 100 * 2 * FACTOR   # 강좌 합 100 × 이수 강좌 2 × 0.09 = 18
+    assert rows(db, VIEWS[0], w['crep']) == scores(['1.8'] * 5)            # 같은 강좌번호 두 학기 → 마지막만(188)
     assert rows(db, VIEWS[0], w['czero']) == scores([0, 0, 0, 0, 0])       # 배정 0 강좌만 → 5행 0(빈 상태 아님)
     for name in ('cnon', 'cun', 'p1', 'pnone'):
         assert rows(db, VIEWS[0], w[name]) == {}, name
     # 학사 원본에 없는 학번·대상 제외 계정의 수강 행은 아무 영향이 없다.
     for name in ('local', 'over', 'fix', 'staff', 'ghost'):
         assert rows(db, VIEWS[0], w[name]) == {}, name
-    assert rows(db, VIEWS[0], w['cb']) == scores([10, 20, 30, 15, 25])
+    assert rows(db, VIEWS[0], w['cb']) == CB
 
 
 # §4 비교과 뷰 · C3
@@ -198,23 +210,82 @@ def last(db, w):
 # amendment-188 §4: 같은 과목 반복 이수는 마지막 이수 1행의 배정만.
 def test_course_view_counts_only_the_last_completion_of_each_course(db, w, last):
     for name, (_, expected) in LAST_CASES.items():
-        want = {} if expected is None else scores([p for _, p in expected])
+        want = {} if expected is None else scores([p * FACTOR for _, p in expected])   # 기본 이수 계수 0.09(189)
         assert rows(db, VIEWS[0], last[name]) == want, name
-    # 반복 없는 학생은 187 과 같다(c1·cb 는 위 테스트가 187 값 그대로 단언한다).
-    assert rows(db, VIEWS[0], w['c1']) == scores([60, 20, 30, 15, 75])
+    # 반복 없는 학생은 마지막 이수 규칙의 영향이 없다(c1·cb 는 위 테스트가 단언한다).
+    assert rows(db, VIEWS[0], w['c1']) == C1
 
 
-# amendment-188 §4: 뷰 정의 — DISTINCT ON 모양, 열·권한·COMMENT 유지.
+# amendment-188 §4 · amendment-189 §4: 뷰 정의 — DISTINCT ON 모양 + 학점·평점, 열·권한·COMMENT 유지.
 def test_course_view_definition_is_last_completion(db):
     r = db.execute('''SELECT pg_get_viewdef('dc.student_core_competency_course'::regclass) AS d,
         obj_description('dc.student_core_competency_course'::regclass) AS c,
         has_table_privilege('dc_app', 'dc.student_core_competency_course', 'SELECT') AS g''').fetchone()
-    assert 'DISTINCT ON' in r['d']
-    assert 'LAST completion' in r['c']
+    assert 'DISTINCT ON' in r['d'] and 'get_cdt' in r['d'] and 'gpa' in r['d']
+    assert 'LAST completion' in r['c'] and 'credit' in r['c']
     assert r['g']
     columns = [x['column_name'] for x in db.execute('''SELECT column_name FROM information_schema.columns
       WHERE table_schema='dc' AND table_name='student_core_competency_course' ORDER BY ordinal_position''').fetchall()]
     assert columns == VIEW_COLUMNS
+
+
+# 189 산출식 케이스. (태그, 연도, 학기, 배정, 수강 인자) — 한 학생 = 한 케이스, 같은 태그 = 같은 과목.
+# 평점 코드: '1' A+ 4.5 · '3' B+ 3.5 · '4' B0 3.0(기본) · '6' C0 2.0 · '9' F 0 · S(gpa 없음 → 4.5) · U(→ 0).
+D = Decimal
+A_PLUS, C_ZERO = dict(grade='1', gpa=D('4.50')), dict(grade='6', gpa=D('2.00'))
+FORMULA_CASES = {
+    # 3학점 A+ × 30 = 4.05, 2학점 B0 × 50 = 3.0 → 같은 축 합 7.05
+    'f1': ([('A', '2024', '1', [('ACE1', 30), ('ACE2', 70)], A_PLUS),
+            ('B', '2024', '1', [('ACE1', 50), ('ACE5', 50)], dict(get_cdt=D('2.0')))], ['7.05', '9.45', 0, 0, '3.0']),
+    'fs': ([('A', '2024', '1', EVEN, dict(grade='S'))], ['2.7'] * 5),                        # S = 4.5
+    'fs0': ([('A', '2024', '1', EVEN, dict(get_cdt=D('0.0'), grade='S'))], [0] * 5),         # 0학점 S → 5행 0
+    'fre': ([('S', '2023', '1', ALLOC_A, C_ZERO), ('S', '2024', '1', EVEN, A_PLUS)], ['2.7'] * 5),   # 재수강 C0 → A+
+    'frev': ([('S', '2023', '1', ALLOC_A, A_PLUS), ('S', '2024', '1', EVEN, C_ZERO)], ['1.2'] * 5),  # A+ → C0: 마지막 = C0
+    # 학점 NULL · (S 아님 + gpa NULL) 이수는 0 기여, 같은 축의 정상 과목 값은 그대로
+    'fnull': ([('A', '2024', '1', [('ACE1', 100)], dict(get_cdt=None)),
+               ('B', '2024', '1', [('ACE1', 100)], dict(gpa=None)),
+               ('C', '2024', '1', [('ACE1', 40), ('ACE2', 60)], {})], ['3.6', '5.4', 0, 0, 0]),
+    'fu': ([('A', '2024', '1', EVEN, dict(grade='U'))], [0] * 5),           # 합성 U + 이수 Y(gpa 있어도) → U 분기 0
+    'fnu': ([('A', '2024', '1', EVEN, dict(finish_yn='N', grade='9', gpa=D('0.00'))),
+             ('B', '2024', '1', EVEN, dict(finish_yn='N', grade='U', gpa=None))], None),   # 미이수 F·U → 행 없음
+    'fhalf': ([('A', '2024', '1', [('ACE1', 15)], dict(get_cdt=D('0.5'), grade='3', gpa=D('3.50')))],
+              ['0.2625', 0, 0, 0, 0]),                                     # 반올림 없음
+    'fpad': ([('A', '2024', '1', EVEN, dict(grade='S '))], ['2.7'] * 5),    # Oracle CHAR 패딩 'S ' → btrim → S
+}
+
+
+@pytest.fixture
+def formula(db, w):
+    base = dict(usr_nm='Split Test', hofc_sta_cd='0001', univ_cd='00', stu_schgr='3',
+                daehak_cd=w['college'], hakbu_cd=w['dept'])
+    uids = {}
+    for name, (takes, _) in FORMULA_CASES.items():
+        uids[name] = uid = f'sf{name}-{w["x"]}'
+        add_academic_user(db, uid, **base)
+        service_student(db, uid, w['college'], w['dept'])
+        for tag, year, smt, alloc, kwargs in takes:
+            course = (year, smt, 'UG', ('F' + w['x'] + name + tag)[:14], '01')
+            add_lecture_allocation(db, course, alloc)
+            add_enrollment(db, uid, course, **kwargs)
+    return uids
+
+
+# amendment-189 §4: 학점 × 평점(S 4.5 · U 0) × 반영비율, 마지막 이수의 성적, NULL 0 기여, 반올림 없음.
+def test_course_view_applies_credit_grade_point_and_ratio(client, db, w, formula):
+    assert db.execute("SELECT grade FROM academic.dc_v_stu_sugang_inf WHERE intg_uid=%s",
+                      (formula['fpad'],)).fetchone()['grade'] == 'S '          # 패딩이 실제로 저장됐다
+    for name, (_, expected) in FORMULA_CASES.items():
+        want = {} if expected is None else scores(expected)
+        assert rows(db, VIEWS[0], formula[name]) == want, name
+    scale = db.execute('SELECT max(scale(score)) AS s FROM dc.student_core_competency_course WHERE student_uid = ANY(%s)',
+                       (list(formula.values()),)).fetchone()['s']
+    assert scale <= 5                                                      # × 0.01 — 나눗셈 꼬리 없음
+    db.execute('SET LOCAL ROLE dc_app')
+    for name, want in (('f1', floats(scores(FORMULA_CASES['f1'][1]))), ('fhalf', {**dict.fromkeys(CODES, 0.0), 'LOCAL_LEADER': 0.2625}),
+                       ('fs0', dict.fromkeys(CODES, 0.0)), ('fnu', None)):
+        data = get(client, f'/students/{formula[name]}', formula[name])
+        assert data['courseCompetencyScores'] == want, name
+        assert want is None or all(type(v) is float for v in data['courseCompetencyScores'].values()), name
 
 
 def plan_nodes(plan):
@@ -252,10 +323,10 @@ def test_point_lookups_can_use_the_indexes_custom_and_generic(db, w):
 def test_api_returns_both_kinds_separately(client, db, w):
     db.execute('SET LOCAL ROLE dc_app')
     expected = {
-        'c1': ({'LOCAL_LEADER': 60.0, 'CREATIVE': 20.0, 'CONVERGENCE': 30.0, 'COMMUNICATION': 15.0, 'GLOBAL': 75.0}, None),
+        'c1': (floats(C1), None),
         'czero': (dict.fromkeys(CODES, 0.0), None),
         'p1': (None, {'LOCAL_LEADER': 0.3, 'CREATIVE': 0.0, 'CONVERGENCE': 16.0, 'COMMUNICATION': 0.0, 'GLOBAL': 0.0}),
-        'cb': ({'LOCAL_LEADER': 10.0, 'CREATIVE': 20.0, 'CONVERGENCE': 30.0, 'COMMUNICATION': 15.0, 'GLOBAL': 25.0},
+        'cb': (floats(CB),
                {'LOCAL_LEADER': 0.0, 'CREATIVE': 1.5, 'CONVERGENCE': 0.0, 'COMMUNICATION': 0.0, 'GLOBAL': 10.0}),
         'cnon': (None, None), 'cun': (None, None), 'pnone': (None, None),
     }

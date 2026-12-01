@@ -37,7 +37,7 @@
 | REQUEST | DC_V_SUBJ_INF | 교과목 마스터 | GRAD_DIV + CURI_NUM | 교과목 코드·명칭·학점·기본 이수구분 | 생성 SQL | 폐지 과목 포함. 사용 여부 코드 확인 필요 |
 | REQUEST | DC_V_CURRI_INF | 학과별 연도별 교육과정 | CURRI_YEAR + DEPT_CD + GRAD_DIV + CURI_NUM | 적용연도별 전공·학과 교육과정 및 교양 과목 | 생성 SQL | 연도 원천이 있는 자료 제공. 필수 여부·중복 우선순위 잠정 |
 | REQUEST | DC_V_CAP_INF | 역량 코드표 | CAP_DIV + DEPT_CD + CAP_CD | 핵심 및 학과별 전공역량 코드 | 생성 SQL | 공식 만점 미확정. **전공역량(MAJOR) 행은 복제만 하고 쓰지 않는다**(2026-11-30 사용자 확정) |
-| REQUEST | DC_V_LECT_CAP_INF | 강의별 역량 배정 점수 | YEAR + SMT + GRAD_DIV + CURI_NUM + COURSE_CLS + CAP_DIV + DEPT_CD + CAP_CD | 강의계획서 기반 핵심역량 수치 | 생성 SQL | 이수 1건당 공식 배점인지 확인 필요. 원천은 `REQUEST.LECTURE_PLAN.ACE_ABILITY1~5`(강좌마다 합 100) |
+| REQUEST | DC_V_LECT_CAP_INF | 강의별 역량 배정 점수 | YEAR + SMT + GRAD_DIV + CURI_NUM + COURSE_CLS + CAP_DIV + DEPT_CD + CAP_CD | 강의계획서 기반 핵심역량 수치 | 생성 SQL | `CAP_POINT` = 5대 핵심역량 **반영비율(%)**. 학생 교과 점수 = 학점 × 평점 × 비율(학교 산출식 2026-12-01, `docs/CORE_COMPETENCY_DB.md`). 원천은 `REQUEST.LECTURE_PLAN.ACE_ABILITY1~5`(강좌마다 합 100) |
 | REQUEST | DC_V_STU_CAP_INF | 학생별 역량 인정 점수 | INTG_UID + CAP_DIV + DEPT_CD + CAP_CD | 학생별 최신 비교과 분석 차수의 핵심역량 수치 | 생성 SQL | 연구용 자료. 공식 누적 인정 점수·기준일·변경일시 확인 필요 |
 | REQUEST | DC_V_USR_MAJOR_INF | 학생별 다전공 | INTG_UID + MAJOR_TYPE + MAJOR_SEQ | 전공 유형·전공별 승인·이수·취소·포기 상태 | 생성 SQL | 순번 재산정 가능. 적용 교육과정 연도 미확정 |
 | REQUEST | DC_V_CODE_INF | 공통 코드표 | CODE_GRP + CODE | 공통 코드 그룹 12개와 표시명 | 생성 SQL | 휴직·퇴직 코드 충돌 확인 필요 |
@@ -101,7 +101,7 @@
 
 ## 6. 기능 구현 전에 결정할 업무 기준
 
-1. **강좌 역량 점수:** `DC_V_LECT_CAP_INF.CAP_POINT`는 강의계획서 수치 원값이다. “이수 1건당 공식 배점”인지 확인되지 않았다.
+1. **강좌 역량 점수:** `DC_V_LECT_CAP_INF.CAP_POINT`는 강의계획서의 5대 핵심역량 **반영비율(%)**이다(이수 1건당 배점이 아니다). → **해소(2026-12-01, 학교 산출식):** 학생 교과 점수 = 교과목 학점(`GET_CDT`) × 취득 평점(`GPA`, S 4.5·U 0) × `CAP_POINT` / 100. migration 189(`docs/CORE_COMPETENCY_DB.md`).
 2. **학생 역량 점수:** `DC_V_STU_CAP_INF.CAP_SCORE`는 연구용 비교과 합산자료의 학생별 최신 차수 원값이다. 공식 누적 인정 점수 여부가 미확정이며 `BASE_DT`와 `UPD_DT`는 현재 NULL이라고 명세돼 있다. 5각형 그래프의 만점·정규화 기준도 확정되지 않았다.
 3. **수강 인정:** `FINISH_YN`은 미판정 시 NULL이고 `CHK_RECURI`는 현재 NULL이다. `GET_CDT`는 수강 당시 인정학점이 아니라 통과 시 교과목 마스터 학점을 잠정 사용한다. 이 상태로 이수 역량 합산이나 학점 인정 결과를 확정하면 안 된다.
 4. **개설강좌 상태:** `OPEN_STAT`의 예정·확정·폐강 코드가 제시됐으나 공식 확정 시점, 다음 학기 노출과 팀티칭 대표 교수 선정은 확인 대상이다.
@@ -404,7 +404,7 @@
 | 6 | CAP_DIV | VARCHAR2(10 BYTE) | 키 | 역량 구분 | V_CAP_INF |
 | 7 | DEPT_CD | VARCHAR2(8 BYTE) | 키 | 학과 코드 | V_CAP_INF |
 | 8 | CAP_CD | VARCHAR2(10 BYTE) | 키 | 역량 코드 | V_CAP_INF |
-| 9 | CAP_POINT | NUMBER |  | 이수 1건당 배정 점수 (공식) | 핵심역량 수치 원값. 공식 배점 여부는 미확정. 0 유지, NULL은 행 미생성. |
+| 9 | CAP_POINT | NUMBER |  | 이수 1건당 배정 점수 (공식) | 핵심역량 **반영비율(%)** 원값(강좌마다 5개 합 100). 학생 점수는 학점 × 평점 × 비율(학교 산출식 2026-12-01). 0 유지, NULL은 행 미생성. |
 | 10 | UPD_DT | DATE |  | 최종 변경일시 | 계획서 변경일과 연결된 강좌 변경일 중 최신 값. |
 
 ### REQUEST.DC_V_STU_CAP_INF (7개 컬럼)

@@ -76,7 +76,8 @@ def profile(conn,row):
         data['coreCompetencySource']='DEVELOPMENT_CARE7_TEST'
         return data
     # 0029 핵심역량 원점수 두 종류(사용자 확정 2026-11-30, 187). 환산·목표선·합산 없음 — 화면이 탭마다
-    # 본인 최고 축 기준으로 그린다. 교과 = 이수 강좌 강의계획서 배정 합, 비교과 = 이뤄드림 지급 합.
+    # 본인 최고 축 기준으로 그린다. 교과 = 이수 강좌마다 학점 × 평점 × 강의계획서 반영비율 합(189, 학교 산출식),
+    # 비교과 = 이뤄드림 지급 합.
     # 대상 제외는 뷰가 판정하고, 여기선 5행·5코드만 방어 확인한다.
     course=conn.execute('SELECT competency_code,score FROM dc.student_core_competency_course WHERE student_uid=%s',(row['intg_uid'],)).fetchall()
     program=conn.execute('SELECT competency_code,score FROM dc.student_core_competency_program WHERE student_uid=%s',(row['intg_uid'],)).fetchall()
