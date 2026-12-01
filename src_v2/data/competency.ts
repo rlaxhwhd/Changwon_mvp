@@ -36,6 +36,9 @@ export const COMPETENCY_GOALS: Record<CompetencyKind, { axis: number; total: num
   program: { axis: 24, total: 120 },
 }
 
+/** 목표선이 그려지는 반지름 비율 — 바깥 테두리와 목표 수준 사이에 여백을 남긴다. 막대의 목표 마커도 같은 자리. */
+const TARGET_RING = 0.8
+
 /** 계층별 목표 도달선 — 상위/중간/하위 학생에게 같은 잣대를 대지 않는다. */
 const TIER_TARGET: Record<string, number> = { 상위: 90, 중간: 75, 하위: 60 }
 
@@ -70,9 +73,10 @@ function readScores(stored: Record<string, number> | null | undefined): Record<C
 export function getCompetencyAxes(student: StudentData, kind: CompetencyKind): CompetencyAxisView[] {
   const raw = readScores(student[KIND_SCORES[kind]])
   if (raw) {
-    // 그래프 바깥 테두리 = 영역별 목표와 본인 최고 축 중 큰 값. 목표를 넘긴 축도 그래프 안에 들어온다.
+    // 그래프 바깥 테두리 — 목표선이 테두리에 붙지 않게 목표를 반지름의 TARGET_RING(80%) 자리에 둔다
+    // (2026-12-01 사용자 지시: 목표 수준 오각형 바깥에 여백). 목표를 크게 넘긴 축이 있으면 그 점수가 테두리다.
     const goal = COMPETENCY_GOALS[kind].axis
-    const scale = Math.max(goal, ...COMPETENCY_ORDER.map(key => raw[key]))
+    const scale = Math.max(goal / TARGET_RING, ...COMPETENCY_ORDER.map(key => raw[key]))
     return COMPETENCY_ORDER.map(key => ({
       key,
       label: COMPETENCY_LABELS[key],
