@@ -37,3 +37,7 @@
 - 실제 제한 컨테이너로 리허설/운영 모두 daily·weekly 두 원천 SUCCESS. 운영 수강 4,326,227행 중 추가 1행만 반영, 강의 160,072/251,399행 복제. 업체 프로그램348/신청서20,406 및 지급40,665행 검증·고아0, 기존 업무·점수·로컬 로그인 매핑 보존. 관리자 alerts 실패0/정체0, 학생403. 웹 화면 테스트는 명시적 사용자 지시로 생략했다.
 - 사용자 확정 **03:30 KST 월~토 daily/일요일 weekly**를 `/etc/cron.d/dreamcatch-sync`에 등록했다. CRON_TZ/host KST, crond active/enabled, 실행 파일·설정 권한 및 공유 flock 중복 방지를 확인했다. 상세 근거·로그·복구 경계는 [배포 기록](../../../docs/LOCAL_AI_WORKFLOW.md)의 2026-11-30 야간 복제 항목과 서버 `/opt/dreamcatch/ai/nightly-20261130/`에 있다.
 - **대기: 2026-12-01 03:30 KST 첫 예약 실행의 실제 SUCCESS 확인.** 수동 성공과 미래 예약 성공을 구분한다. 로그 `/opt/dreamcatch/logs/sync/2026-12-01-daily.log`, 원장 `dc.source_sync_run`의 두 원천 daily를 확인한다. FK VALIDATE·전용 dc_sync 역할은 별도 후속이며, 원천 중계 갱신 시각은 여전히 확인되지 않았다(사용자가 실행 시각을 확정한 것과 구분).
+
+## 첫 예약 실행 관찰 완료 (2026-12-01)
+
+오늘03:30:02 KST cron의 ACADEMIC daily 실행,03:38:44 ECO daily 완료, 두 원천 source_sync_run SUCCESS와 `/opt/dreamcatch/logs/sync/2026-12-01-daily.log` 확인. 이전 T10의 첫 예약 실행 대기는 해소됐다. 수강 제외·지급40665행 유지·관리자 실패/정체0. 같은 날 새 복제 이미지 `competency-20261201`로 중복 배정 보고1줄을 반영했으며 기존03:30/일요일weekly 일정은 유지했다. 새 이미지의 이후 예약 실행은 미관찰이며 원천 상위 갱신 시각 확인과는 별개다.
