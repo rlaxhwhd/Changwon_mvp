@@ -5,10 +5,10 @@ import { getActiveUser } from '../data/staff'
 import {
   defaultStatsFilters, STATS_AREAS, useStatsOverview,
   type CounselStats, type DiagnosisStats, type JobStats, type ProgramStats, type RoadmapStats,
-  type StatsArea, type StatsFilters, type StatsOverview, type StatsScope,
+  type StatsArea, type StatsFilters, type StatsOverview, type StatsScope, programFlow,
 } from '../data/statsOverview'
 import {
-  BranchFunnel, bucketTable, ChartCard, ChartTheme, ColumnChart, Heatmap, LineChart, MeterList, monthTable,
+  bucketTable, ChartCard, ChartTheme, ColumnChart, FlowChart, Heatmap, LineChart, MeterList, monthTable,
   RankedBars, SegmentedBar, StackedBars, StatTile,
 } from '../components/charts/StatsCharts'
 
@@ -227,8 +227,9 @@ function ProgramArea({ d }: { d: ProgramStats }) {
             { key: 'applied', label: '신청', values: d.byMonth.series[0].values },
             { key: 'completed', label: '수료', values: d.byMonth.series[1].values }]} />
         </ChartCard>
-        <ChartCard title="신청 → 수료 퍼널" caption="전 단계 대비 전환율" table={bucketTable(d.funnel, ['단계', '건수'])}>
-          <BranchFunnel steps={d.funnel.slice(0, 2)} branches={[d.funnel[2], d.funnel[3]]} />
+        <ChartCard title="신청 → 수료 흐름" caption="신청이 선발·결과로 갈라지는 흐름 · 막대 높이 = 건수"
+          table={{ head: ['흐름', '건수'], rows: programFlow(d.funnel).map(l => [`${l.source} → ${l.target}`, l.value]) }}>
+          <FlowChart links={programFlow(d.funnel)} highlight="수료" />
         </ChartCard>
         <ChartCard title="분류별 신청" caption="대분류 비중 · 중분류 순위"
           table={{ head: ['분류', '건수'], rows: [...d.byCategory, ...d.byMiddle].map(b => [b.label, b.count]) }}>

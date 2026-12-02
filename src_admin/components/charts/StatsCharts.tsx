@@ -6,9 +6,9 @@
 import { useState, type CSSProperties, type ReactNode } from 'react'
 import {
   BarChart, BulletChart, FunnelChart, Heatmap as ZtdHeatmap, LineChart as ZtdLineChart,
-  SegmentedBar as ZtdSegmentedBar, ThemeProvider, type ChartTheme,
+  SankeyChart, SegmentedBar as ZtdSegmentedBar, ThemeProvider, type ChartTheme,
 } from 'ztd-charts'
-import type { Bucket, MonthSeries } from '../../data/statsOverview'
+import type { Bucket, FlowLink, MonthSeries } from '../../data/statsOverview'
 
 const fmt = (n: number) => n.toLocaleString('ko-KR')
 export const monthLabel = (key: string) => `${Number(key.slice(5))}월`
@@ -136,61 +136,11 @@ export function FunnelBars({ steps, unit = '건', flow }: { steps: Bucket[]; uni
   </div>
 }
 
-// ── 갈래 퍼널(비교과) — 두 단계를 지난 뒤 결과가 두 갈래로 나뉜다 ─────────────
-/**
- * ztd 퍼널은 한 줄로만 이어지므로 직접 그린다. 막대는 파랑 한 색, 흐름 띠는 연한 파랑.
- * 갈래 두 막대는 같은 줄에 놓고 이름은 막대 바로 아래에 쓴다.
- * 갈래 합이 앞 단계보다 작으면 그 차이(결과 대기)는 띠가 이어지지 않는 가운데 빈 곳으로 남는다.
- */
-export function BranchFunnel({ steps, branches, unit = '건', pendingLabel = '결과 대기' }: {
-  steps: Bucket[]; branches: [Bucket, Bucket]; unit?: string; pendingLabel?: string
-}) {
-  const W = 640, X0 = 96, X1 = 584, PW = X1 - X0, CX = (X0 + X1) / 2, BAR = 30, GAP = 46
-  const max = Math.max(1, ...steps.map(s => s.count), ...branches.map(b => b.count))
-  const width = (v: number, cap = PW) => Math.min(cap, Math.max(4, (v / max) * PW))
-  const rate = (a: number, b: number) => b > 0 ? `${Math.round((a / b) * 100)}%` : '—'
-  const rows = steps.map((s, i) => ({ ...s, y: i * (BAR + GAP), w: width(s.count) }))
-  const last = rows[rows.length - 1]
-  const by = rows.length * (BAR + GAP)
-  const half = PW / 2 - 12
-  const br = branches.map((b, i) => ({ ...b, cx: CX + (i === 0 ? -1 : 1) * (PW / 4), w: width(b.count, half) }))
-  // 마지막 단계 아래 가장자리를 갈래 몫만큼 왼쪽·오른쪽 끝에서 잘라 띠를 잇는다.
-  const lx = CX - last.w / 2, rx = CX + last.w / 2
-  const share = (v: number) => last.count > 0 ? (v / last.count) * last.w : 0
-  const pending = Math.max(0, last.count - branches[0].count - branches[1].count)
-  const H = by + BAR + 44
-  const band = (x1: number, x2: number, y1: number, x3: number, x4: number, y2: number) =>
-    `M${x1},${y1} L${x2},${y1} L${x4},${y2} L${x3},${y2} Z`
-  const summary = [...steps, ...branches].map(s => `${s.label} ${fmt(s.count)}${unit}`).join(', ')
-  return (
-    <svg className="sd-branch-funnel" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={summary}>
-      {rows.slice(1).map((r, i) => {
-        const p = rows[i]
-        return <g key={`band-${r.key}`}>
-          <path className="sd-bf-band" d={band(CX - p.w / 2, CX + p.w / 2, p.y + BAR, CX - r.w / 2, CX + r.w / 2, r.y)} />
-          <text className="sd-bf-rate" x={W - 4} y={p.y + BAR + GAP / 2 + 4} textAnchor="end">{rate(r.count, p.count)}</text>
-        </g>
-      })}
-      {br.map((b, i) => {
-        const [x1, x2] = i === 0 ? [lx, lx + share(b.count)] : [rx - share(b.count), rx]
-        return b.count > 0 && <path key={`bb-${b.key}`} className="sd-bf-band"
-          d={band(x1, x2, last.y + BAR, b.cx - b.w / 2, b.cx + b.w / 2, by)} />
-      })}
-      {rows.map(r => <g key={r.key}>
-        <text className="sd-bf-label" x={X0 - 12} y={r.y + 13} textAnchor="end">{r.label}</text>
-        <text className="sd-bf-count" x={X0 - 12} y={r.y + 28} textAnchor="end">{fmt(r.count)}{unit}</text>
-        <rect className="sd-bf-bar" x={CX - r.w / 2} y={r.y} width={r.w} height={BAR} rx={6} />
-      </g>)}
-      {br.map(b => <g key={b.key}>
-        <rect className="sd-bf-bar" x={b.cx - b.w / 2} y={by} width={b.w} height={BAR} rx={6} />
-        <text className="sd-bf-label" x={b.cx} y={by + BAR + 18} textAnchor="middle">{b.label}</text>
-        <text className="sd-bf-count" x={b.cx} y={by + BAR + 35} textAnchor="middle">
-          {fmt(b.count)}{unit} · {last.label} 대비 {rate(b.count, last.count)}</text>
-      </g>)}
-      {pending > 0 && <text className="sd-bf-count" x={CX} y={last.y + BAR + GAP / 2 + 4} textAnchor="middle">
-        {pendingLabel} {fmt(pending)}{unit}</text>}
-    </svg>
-  )
+// ── 흐름(비교과 신청 → 선발 → 결과) — ztd 생키: 한 단계에서 여러 갈래로 나뉘는 흐름 ──
+/** 강조는 수료 노드(들어오고 나가는 흐름까지) — 무엇이 끝까지 갔는지 한눈에. */
+export function FlowChart({ links, unit = '건', highlight }: { links: FlowLink[]; unit?: string; highlight?: string }) {
+  return <SankeyChart data={links} source="source" target="target" value="value" unit={unit} height={PLOT_H}
+    highlight={highlight} />
 }
 
 // ── KPI 타일 ────────────────────────────────────────────────────────────────

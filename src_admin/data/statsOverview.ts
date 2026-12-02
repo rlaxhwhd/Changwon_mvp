@@ -58,6 +58,24 @@ export interface ProgramStats {
   byMonth: MonthSeries; funnel: Bucket[]; byCategory: Bucket[]; byMiddle: Bucket[]; byGrade: Bucket[]
   topPrograms: { id: string; title: string; capacity: number; selectionCapacity: number | null; applied: number; selected: number; completed: number }[]
 }
+export interface FlowLink { source: string; target: string; value: number }
+
+/**
+ * 비교과 흐름 — 신청은 선발/미선발로, 선발은 결과(수료·미수료(불참)·결과 대기)로 갈라진다.
+ * 서버 퍼널(신청·선발·수료·미수료) 네 수에서 나머지 두 갈래만 뺄셈으로 채운다. 0건 흐름은 그리지 않는다.
+ */
+export function programFlow(funnel: Bucket[]): FlowLink[] {
+  const n = (key: string) => funnel.find(b => b.key === key)?.count ?? 0
+  const applied = n('applied'), selected = n('selected'), completed = n('completed'), notCompleted = n('notCompleted')
+  return [
+    { source: '신청', target: '선발', value: selected },
+    { source: '신청', target: '미선발', value: Math.max(0, applied - selected) },
+    { source: '선발', target: '수료', value: completed },
+    { source: '선발', target: '미수료(불참)', value: notCompleted },
+    { source: '선발', target: '결과 대기', value: Math.max(0, selected - completed - notCompleted) },
+  ].filter(l => l.value > 0)
+}
+
 export interface JobStats {
   kpis: { postings: number; recommended: number; applications: number; applicants: number; passed: number; open: number
     passRate: number; views: number; viewers: number }
