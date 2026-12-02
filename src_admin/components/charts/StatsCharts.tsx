@@ -3,7 +3,7 @@
 // ztd 방식: 한 항목만 강조색(admin primary), 나머지는 회색 — 무엇을 봐야 하는지 한눈에.
 // 카드 틀(제목·「표」 전환·빈 상태)과 KPI 타일은 admin 디자인 그대로 둔다.
 // ─────────────────────────────────────────────────────────────────────────────
-import { useState, type ReactNode } from 'react'
+import { useState, type CSSProperties, type ReactNode } from 'react'
 import {
   BarChart, BulletChart, FunnelChart, Heatmap as ZtdHeatmap, LineChart as ZtdLineChart,
   SegmentedBar as ZtdSegmentedBar, ThemeProvider, type ChartTheme,
@@ -121,9 +121,19 @@ export function MeterList({ rows, unit = '명' }: { rows: { label: string; value
     unit={unit} height={rowsHeight(rows.length) + 20} />
 }
 
-// ── 퍼널(순서가 있는 단계) — 전 단계 대비 전환율, 가장 낮은 전환 단계를 강조 ──
+// ── 퍼널(순서가 있는 단계) — 전 단계 대비 전환율 ────────────────────────────
+/** 단계 색 고정 순서 — KPI 표의 단계 점과 같은 색(엔티티=색). */
+export const STAGE_COLORS = ['var(--blue)', 'var(--teal)', 'var(--green)', 'var(--orange)', 'var(--purple)', 'var(--yellow)', 'var(--red)']
+
+/**
+ * ztd 퍼널은 강조 1단계만 색을 준다. 막대가 var(--ztd-neutral)/var(--ztd-accent) 로 칠해지므로
+ * 단계 묶음(g.ztd-mark)마다 그 변수를 다시 정의해 단계별 색을 입힌다(index.css .sd-funnel-colored).
+ */
 export function FunnelBars({ steps, unit = '건', flow }: { steps: Bucket[]; unit?: string; flow?: 'down' | 'right' }) {
-  return <FunnelChart data={steps.map(s => ({ label: s.label, value: s.count }))} unit={unit} flow={flow} />
+  const vars = Object.fromEntries(STAGE_COLORS.map((c, i) => [`--stage-${i + 1}`, c])) as CSSProperties
+  return <div className="sd-funnel-colored" style={vars}>
+    <FunnelChart data={steps.map(s => ({ label: s.label, value: s.count }))} unit={unit} flow={flow} />
+  </div>
 }
 
 // ── KPI 타일 ────────────────────────────────────────────────────────────────

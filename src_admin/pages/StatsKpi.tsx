@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { LuFileDown } from 'react-icons/lu'
 import { downloadXlsx } from '../../shared/xlsx'
-import { ChartTheme, FunnelBars } from '../components/charts/StatsCharts'
+import { ChartTheme, FunnelBars, STAGE_COLORS } from '../components/charts/StatsCharts'
 import StatsFilterBar from '../components/StatsFilterBar'
 import { getActiveUser } from '../data/staff'
 import { defaultStatsFilters, type StatsFilters } from '../data/statsOverview'
@@ -13,7 +13,6 @@ import { formatKpiTarget, formatKpiValue, KPI_STATUS_LABEL, kpiReportRows, useKp
 // 퍼널은 ztd-charts FunnelChart(가장 낮은 전환 단계를 강조). 표의 7단계 색은 고정 순서(엔티티=색).
 // ─────────────────────────────────────────────────────────────────────────
 
-const STAGE_COLORS = ['var(--blue)', 'var(--teal)', 'var(--green)', 'var(--orange)', 'var(--purple)', 'var(--yellow)', 'var(--red)']
 
 export default function StatsKpi() {
   const me = getActiveUser()
