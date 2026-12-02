@@ -40,3 +40,8 @@ export const openResumeConsultResult = (id: string) =>
 export function openConsultByResume(rows: ResumeConsult[]): Map<string, ResumeConsult> {
   return new Map(rows.filter(row => row.status === 'REQUESTED').map(row => [row.resumeId, row]))
 }
+
+/** 컨설턴트 컨설팅을 받은(DONE) 자소서 id — 카드 버튼을 「컨설턴트 컨설팅 보기」로 바꾼다. */
+export function doneConsultResumeIds(rows: ResumeConsult[]): Set<string> {
+  return new Set(rows.filter(row => row.status === 'DONE').map(row => row.resumeId))
+}

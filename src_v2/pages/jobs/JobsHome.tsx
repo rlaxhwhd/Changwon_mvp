@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import Modal from '../../components/Modal'
 import { deleteUserResume, getAllResumes, loadEvaluatedResumeIds, type SavedResume } from './resumeMock'
-import { loadMyResumeConsults, openConsultByResume, type ResumeConsult } from './resumeConsults'
+import { doneConsultResumeIds, loadMyResumeConsults, openConsultByResume, type ResumeConsult } from './resumeConsults'
 import { useJobStore } from '../../../shared/useJobStore'
 import './JobsHome.css'
 import './JobsWorkspace.css'
@@ -36,11 +36,13 @@ export default function JobsHome() {
 
   // 컨설턴트 컨설팅 진행 중 신청(자소서별). 못 읽으면 버튼은 「컨설턴트 컨설팅」으로 두고 신청 화면이 다시 판정한다.
   const [openConsults, setOpenConsults] = useState<Map<string, ResumeConsult>>(() => new Map())
+  // 컨설턴트 컨설팅을 받은 자소서 — 진행 중 신청이 없으면 「컨설턴트 컨설팅 보기」로 결과를 바로 연다.
+  const [doneConsults, setDoneConsults] = useState<Set<string>>(() => new Set())
   useEffect(() => {
     if (resumes.length === 0) return
     let alive = true
     loadMyResumeConsults()
-      .then(rows => { if (alive) setOpenConsults(openConsultByResume(rows)) })
+      .then(rows => { if (alive) { setOpenConsults(openConsultByResume(rows)); setDoneConsults(doneConsultResumeIds(rows)) } })
       .catch(() => { /* 버튼 문구만 기본값으로 남는다 */ })
     return () => { alive = false }
   }, [resumes.length])
@@ -107,15 +109,21 @@ export default function JobsHome() {
                   <i className={`fa-solid ${evaluated?.has(resume.id) ? 'fa-clipboard-check' : 'fa-magnifying-glass-chart'}`} />
                   {evaluated?.has(resume.id) ? 'AI 컨설팅 보기' : 'AI 컨설팅'}
                 </button>
-                {/* 컨설턴트 컨설팅(0031) — 진행 중 신청이 있으면 「신청됨」으로 보여 주고 같은 화면에서 확인·취소한다. */}
-                <button
-                  type="button"
-                  className={`jh-resume-consult is-consultant${openConsults.has(resume.id) ? ' is-view' : ''}`}
-                  onClick={e => { e.stopPropagation(); navigate(`/jobs/home/cover/consultant?resumeId=${encodeURIComponent(resume.id)}`) }}
-                >
-                  <i className={`fa-solid ${openConsults.has(resume.id) ? 'fa-user-check' : 'fa-user-tie'}`} />
-                  {openConsults.has(resume.id) ? '컨설턴트 신청됨' : '컨설턴트 컨설팅'}
-                </button>
+                {/* 컨설턴트 컨설팅(0031) — 진행 중이면 「신청됨」, 받은 적 있으면 「보기」(신청 화면이 최근 결과를 바로 연다). */}
+                {(() => {
+                  const requested = openConsults.has(resume.id)
+                  const done = !requested && doneConsults.has(resume.id)
+                  return (
+                    <button
+                      type="button"
+                      className={`jh-resume-consult is-consultant${requested || done ? ' is-view' : ''}`}
+                      onClick={e => { e.stopPropagation(); navigate(`/jobs/home/cover/consultant?resumeId=${encodeURIComponent(resume.id)}${done ? '&view=last' : ''}`) }}
+                    >
+                      <i className={`fa-solid ${requested ? 'fa-user-check' : done ? 'fa-clipboard-check' : 'fa-user-tie'}`} />
+                      {requested ? '컨설턴트 신청됨' : done ? '컨설턴트 컨설팅 보기' : '컨설턴트 컨설팅'}
+                    </button>
+                  )
+                })()}
               </div>
             </article>
           ))}

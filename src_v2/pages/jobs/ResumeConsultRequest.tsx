@@ -67,6 +67,17 @@ export default function ResumeConsultRequest() {
     }
   }
 
+  // 자소서 카드 「컨설턴트 컨설팅 보기」(view=last) — 가장 최근에 완료된 컨설팅 결과를 바로 연다(한 번만).
+  const wantLast = params.get('view') === 'last'
+  const [autoOpened, setAutoOpened] = useState(false)
+  useEffect(() => {
+    if (!wantLast || autoOpened || rows === null) return
+    setAutoOpened(true)
+    const latest = mine.filter(row => row.status === 'DONE')
+      .sort((a, b) => (b.closedAt ?? b.requestedAt).localeCompare(a.closedAt ?? a.requestedAt))[0]
+    if (latest) void openResult(latest)
+  })
+
   return (
     <div className="rcq-wrap jobs-workspace">
       <button type="button" className="rcq-back" onClick={() => navigate('/jobs/home/cover')}>
@@ -104,16 +115,12 @@ export default function ResumeConsultRequest() {
               {counselors.length === 0 ? (
                 <p className="rcq-empty">지금 신청할 수 있는 진로취업상담사가 없습니다.</p>
               ) : (
-                <div className="rcq-counselors" role="radiogroup" aria-labelledby="rcq-pick">
+                <select className="rcq-select" aria-labelledby="rcq-pick" value={counselorId} onChange={e => setCounselorId(e.target.value)}>
+                  <option value="">상담사를 선택해 주세요</option>
                   {counselors.map(c => (
-                    <button key={c.id} type="button" role="radio" aria-checked={counselorId === c.id}
-                      className={`rcq-counselor${counselorId === c.id ? ' is-on' : ''}`} onClick={() => setCounselorId(c.id)}>
-                      <i className="fa-solid fa-user-tie" />
-                      <span><strong>{c.name} 상담사</strong><small>{c.specialty}</small></span>
-                      {counselorId === c.id && <i className="fa-solid fa-circle-check rcq-check" />}
-                    </button>
+                    <option key={c.id} value={c.id}>{c.name} 상담사{c.specialty ? ` · ${c.specialty}` : ''}</option>
                   ))}
-                </div>
+                </select>
               )}
               <label className="rcq-message">
                 <span>요청 내용 <small>(선택 · {message.length}/{MESSAGE_LIMIT}자)</small></span>

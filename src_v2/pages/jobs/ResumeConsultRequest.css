@@ -15,18 +15,9 @@
 
 .rcq-form, .rcq-history { padding: 20px 22px; border: 1px solid var(--color-border); border-radius: var(--radius-lg, 14px); background: #fff; }
 .rcq-form h3, .rcq-history h3 { margin: 0 0 12px; font-size: 17px; font-weight: 800; color: var(--color-navy); }
-.rcq-counselors { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
-.rcq-counselor { position: relative; display: flex; align-items: center; gap: 12px; padding: 14px 16px; text-align: left;
-  border: 1.5px solid var(--color-border); border-radius: var(--radius-md, 10px); background: var(--color-bg); cursor: pointer; }
-.rcq-counselor > i:first-child { font-size: 20px; color: var(--color-text-muted); }
-.rcq-counselor span { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
-.rcq-counselor strong { font-size: 16px; color: var(--color-text); }
-.rcq-counselor small { font-size: 13px; color: var(--color-text-muted); }
-.rcq-counselor:hover { border-color: var(--color-primary); }
-.rcq-counselor.is-on { border-color: var(--color-primary); background: var(--color-primary-bg); }
-.rcq-counselor.is-on > i:first-child { color: var(--color-primary); }
-.rcq-counselor:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; }
-.rcq-check { margin-left: auto; color: var(--color-primary); font-size: 18px; }
+.rcq-select { width: 100%; padding: 12px 14px; border: 1px solid var(--color-border); border-radius: var(--radius-md, 10px);
+  background: #fff; font: inherit; font-size: 15px; color: var(--color-text); cursor: pointer; }
+.rcq-select:focus { outline: none; border-color: var(--color-primary); }
 
 .rcq-message { display: flex; flex-direction: column; gap: 6px; margin-top: 16px; font-size: 15px; font-weight: 700; color: var(--color-text); }
 .rcq-message small { font-weight: 500; color: var(--color-text-muted); }
@@ -65,6 +56,5 @@
 .rcq-error { margin: 0; font-size: 15px; color: var(--color-danger); }
 
 @media (max-width: 600px) {
-  .rcq-counselors { grid-template-columns: 1fr; }
   .rcq-open { flex-direction: column; align-items: stretch; }
 }
