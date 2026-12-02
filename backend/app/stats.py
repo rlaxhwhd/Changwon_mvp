@@ -271,6 +271,7 @@ def program(ctx):
       count(*) FILTER(WHERE attendance_code='PRESENT') AS attended,
       count(*) FILTER(WHERE attendance_code='NO_SHOW') AS no_show,
       count(*) FILTER(WHERE outcome_code='COMPLETED') AS completed,
+      count(*) FILTER(WHERE outcome_code IN ('NOT_COMPLETED','ABSENT')) AS not_completed,
       COALESCE(sum(absence_points),0) AS penalty FROM ap''', params).fetchone()
     by_month = conn.execute(base + f'''SELECT {MONTH.format(col='applied_at')} AS month,count(*) AS applied,
       count(*) FILTER(WHERE outcome_code='COMPLETED') AS completed FROM ap GROUP BY 1''', params).fetchall()
@@ -287,8 +288,10 @@ def program(ctx):
                  'completed': int(k['completed']), 'completionRate': pct(k['completed'], k['selected']),
                  'penalty': int(k['penalty'])},
         'byMonth': series(months, by_month, ['applied', 'completed']),
-        'funnel': [{'key': key, 'label': label, 'count': int(k[key])} for key, label in
-                   [('applied', '신청'), ('selected', '선발'), ('attended', '출석'), ('completed', '수료')]],
+        # 선발 뒤는 결과로 갈라진다(수료 / 미수료·불참). 결과가 아직 없는 선발은 어느 쪽에도 넣지 않는다(사용자 확정 2026-12-02).
+        'funnel': [{'key': key, 'label': label, 'count': int(k[col])} for key, label, col in
+                   [('applied', '신청', 'applied'), ('selected', '선발', 'selected'),
+                    ('completed', '수료', 'completed'), ('notCompleted', '미수료(불참)', 'not_completed')]],
         'byCategory': buckets(by_category, labels(conn, 'PROGRAM_CATEGORY')),
         'byMiddle': buckets(by_middle, labels(conn, 'PROGRAM_MIDDLE_CATEGORY')),
         'byGrade': buckets(by_grade, GRADE_LABELS, order=GRADES),

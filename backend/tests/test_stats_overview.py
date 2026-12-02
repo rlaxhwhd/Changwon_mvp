@@ -29,6 +29,13 @@ def test_every_area_returns_kpis_and_month_series(client, area):
     assert all(len(s['values']) == 12 for s in monthly['series'])
 
 
+def test_program_funnel_branches_after_selection(client):
+    funnel = overview(client, 'career_kim', area='program', scope='all').json()['data']['funnel']
+    assert [s['key'] for s in funnel] == ['applied', 'selected', 'completed', 'notCompleted']
+    by = {s['key']: s['count'] for s in funnel}
+    assert by['completed'] + by['notCompleted'] <= by['applied']
+
+
 def test_mine_is_a_subset_of_all(client):
     mine = overview(client, 'career_kim', area='counsel', scope='mine').json()
     everyone = overview(client, 'career_kim', area='counsel', scope='all').json()

@@ -8,7 +8,7 @@ import {
   type StatsArea, type StatsFilters, type StatsOverview, type StatsScope,
 } from '../data/statsOverview'
 import {
-  bucketTable, ChartCard, ChartTheme, ColumnChart, FunnelBars, Heatmap, LineChart, MeterList, monthTable,
+  BranchFunnel, bucketTable, ChartCard, ChartTheme, ColumnChart, Heatmap, LineChart, MeterList, monthTable,
   RankedBars, SegmentedBar, StackedBars, StatTile,
 } from '../components/charts/StatsCharts'
 
@@ -228,7 +228,7 @@ function ProgramArea({ d }: { d: ProgramStats }) {
             { key: 'completed', label: '수료', values: d.byMonth.series[1].values }]} />
         </ChartCard>
         <ChartCard title="신청 → 수료 퍼널" caption="전 단계 대비 전환율" table={bucketTable(d.funnel, ['단계', '건수'])}>
-          <FunnelBars single steps={d.funnel} />
+          <BranchFunnel steps={d.funnel.slice(0, 2)} branches={[d.funnel[2], d.funnel[3]]} />
         </ChartCard>
         <ChartCard title="분류별 신청" caption="대분류 비중 · 중분류 순위"
           table={{ head: ['분류', '건수'], rows: [...d.byCategory, ...d.byMiddle].map(b => [b.label, b.count]) }}>
