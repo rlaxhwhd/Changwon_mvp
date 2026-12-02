@@ -66,7 +66,10 @@ export interface DiagnosisStatusRow {
   /** 행 키. 응시 건은 응시 id, 미응시 건은 `${studentId}::${testId}` */
   key: string
   attemptId?: string
+  /** 로그인 학생 = alias, 첫 로그인 전 재학생 = 학번 uid */
   studentId: string
+  /** 우리 서비스 계정 유무 — 없으면 검사 권유를 보낼 수 없다(첫 로그인 전) */
+  hasAccount: boolean
   studentNo: string
   studentName: string
   studentMajor: string

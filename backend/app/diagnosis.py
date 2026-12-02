@@ -5,6 +5,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from .auth import principal, require_staff, student_access, is_counselor
 from .db import connection
 from .hrtest import LAUNCH_URLS
+from .student_contact import ENROLLED
 
 router=APIRouter()
 STATUS={'DONE':'완료','STARTED':'진행중','NOT_STARTED':'미응시','INCOMPLETE':'응답 누락','REVIEW':'유형 확인 필요'}
@@ -60,13 +61,14 @@ def student_diagnoses(identity: str,user=Depends(principal,scope='function'),con
 
 def conditions(request,user):
     require_staff(user)
+    # 대상 = 학사 재학생(로그인 여부 무관, 0032). 뷰는 학적 무관이라 권유 확인은 휴학 로그인 학생도 그대로 받는다.
+    where,values=['v.hofc_sta_cd=%s'],[ENROLLED]
     # Match student_access: counselors can also read their own applicants before
     # a separate roster assignment exists. Keep other counselors' records private.
-    where=['''(EXISTS(SELECT 1 FROM dc.staff_student_scope s WHERE s.staff_uid=%s AND s.student_uid=v.intg_uid)
-      OR EXISTS(SELECT 1 FROM dc.counsel_request c WHERE c.counselor_uid=%s AND c.student_uid=v.intg_uid))''']
-    values=[user['intg_uid'],user['intg_uid']]
-    if is_counselor(user):
-        where, values = ['true'], []
+    if not is_counselor(user):
+        where.append('''(EXISTS(SELECT 1 FROM dc.staff_student_scope s WHERE s.staff_uid=%s AND s.student_uid=v.intg_uid)
+      OR EXISTS(SELECT 1 FROM dc.counsel_request c WHERE c.counselor_uid=%s AND c.student_uid=v.intg_uid))''')
+        values+=[user['intg_uid'],user['intg_uid']]
     departments=request.query_params.getlist('departments')
     if departments:
         where.append('v.major_label=ANY(%s)'); values.append(departments)
@@ -108,11 +110,13 @@ def diagnosis_status(request: Request,page: int=Query(1,ge=1),pageSize: int=Quer
           GROUP BY student_uid,test_id''',([r['intg_uid'] for r in rows],[r['test_id'] for r in rows])).fetchall()}
     result=[]
     for row in rows:
+        # 첫 로그인 전 재학생은 dc.person 이 없다 — 학생관리 전체처럼 학번 uid 로 가리킨다.
+        student_id=row['alias'] or row['intg_uid']
         found=comments.get(row['attempt_id'])
-        comment=dict(id=found['id'],attemptId=found['attemptId'],studentId=row['alias'],body=found['body'],
+        comment=dict(id=found['id'],attemptId=found['attemptId'],studentId=student_id,body=found['body'],
           by=found['by'],byName=found['byName'],createdAt=found['createdAt']) if found else None
-        result.append(dict(key=row['attempt_id'] or row['alias']+'::'+row['test_id'],attemptId=row['attempt_id'],
-          studentId=row['alias'],studentNo=row['student_no'],studentName=row['name'],studentMajor=row['major_label'],
+        result.append(dict(key=row['attempt_id'] or student_id+'::'+row['test_id'],attemptId=row['attempt_id'],
+          studentId=student_id,hasAccount=row['has_account'],studentNo=row['student_no'],studentName=row['name'],studentMajor=row['major_label'],
           studentGrade=row['grade'],enrollStatus=row['enrollment_status'],testId=row['test_id'],testName=row['test_name'],
           status=STATUS[row['status_code']],attemptNo=row['attempt_no'],date=row['completed_at'] or row['started_at'],
           resultSummary=row['result_summary'],isRetake=row['attempt_no']>=2,comment=comment,

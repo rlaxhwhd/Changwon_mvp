@@ -1,7 +1,11 @@
 """통계 현황 대시보드(/stats/overview) — 상담사만, 영역·범위별 응답 형식, 범위·역할 격리. *_test DB 에서만 돈다."""
+from uuid import uuid4
+
 import pytest
 
+from academic_test_support import add_academic_user
 from test_api import headers
+from test_counsel_dashboard import db  # noqa: F401
 
 AREAS = ('diagnosis', 'counsel', 'roadmap', 'program', 'job')
 RANGE = {'from': '2026-01-01', 'to': '2026-12-31'}
@@ -36,11 +40,27 @@ def test_program_funnel_branches_after_selection(client):
     assert by['completed'] + by['notCompleted'] <= by['applied']
 
 
-def test_mine_is_a_subset_of_all(client):
-    mine = overview(client, 'career_kim', area='counsel', scope='mine').json()
+def test_all_is_the_academic_enrolled_population(client, db):
+    # 0032: 전체(all) 모집단 = 학사 재학생(KPI 와 같은 기준, 로그인 여부 무관). 개인(mine)은 그대로 로그인 학생 범위.
+    # 휴학·졸업 상태의 로그인 학생은 mine 에만 있을 수 있으므로 「mine ⊆ all」은 불변식이 아니다.
+    keys = {'refDate', 'role', 'scope', 'area', 'filters', 'population', 'pipeline', 'data'}
+    mine_before = overview(client, 'career_kim', area='counsel', scope='mine').json()
+    suffix = uuid4().hex[:12]
+    add_academic_user(db, 'pop-in-' + suffix, usr_nm='Population test', hofc_sta_cd='0001', stu_schgr='2')
+    on_leave = 'pop-lv-' + suffix
+    add_academic_user(db, on_leave, usr_nm='Population test', hofc_sta_cd='0002', stu_schgr='2')
+    db.execute("INSERT INTO dc.person(intg_uid,alias,name,kind,source) VALUES(%s,%s,'Population test','STUDENT','local')",
+               (on_leave, on_leave))
+    db.execute("INSERT INTO dc.student(intg_uid,student_no,major_label,grade) VALUES(%s,%s,'Population',2)",
+               (on_leave, on_leave))
+    enrolled = db.execute("SELECT count(*) AS n FROM dc.student_login_source WHERE hofc_sta_cd='0001'").fetchone()['n']
     everyone = overview(client, 'career_kim', area='counsel', scope='all').json()
-    assert mine['population'] <= everyone['population']
-    assert mine['data']['kpis']['requested'] <= everyone['data']['kpis']['requested']
+    assert set(everyone) == keys and isinstance(everyone['population'], int)
+    assert everyone['population'] == everyone['pipeline']['students'] == enrolled >= 1
+    assert overview(client, 'career_kim', area='counsel', scope='all', grade=2).json()['population'] == db.execute(
+        "SELECT count(*) AS n FROM dc.student_login_source WHERE hofc_sta_cd='0001' AND stu_schgr='2'").fetchone()['n']
+    mine = overview(client, 'career_kim', area='counsel', scope='mine').json()
+    assert set(mine) == keys and mine['population'] == mine_before['population']
 
 
 def test_roles_see_only_their_counsel_kind(client):

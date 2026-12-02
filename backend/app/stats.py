@@ -2,7 +2,7 @@
 
 읽기 전용 집계다. 새 테이블·파생 저장 없음(CLAUDE.md 규칙 3·10): 모든 수치는 요청마다 정본에서 센다.
 · 범위(scope)  mine = 내가 상담했거나 담당 학과(staff_student_scope)인 학생 · 상담은 내 배정 건
-               all  = 접근 가능한 전체(상담은 역할 visibility 그대로: 심리상담사=심리, 진로=심리 외)
+               all  = 학사 재학생 전체(KPI 와 같은 모집단, 0032 · 상담은 역할 visibility 그대로: 심리상담사=심리, 진로=심리 외)
 · 필터         기간(이벤트 발생일, KST) · 단과대 · 학과 · 학년 · 진단유형(T1~T6, NONE=미정)
 · 영역(area)   diagnosis · counsel · roadmap · program · job — 한 번에 한 영역만 집계해 돌려준다.
 요약 파이프라인(진단→상담→로드맵→비교과→채용)은 기간과 무관한 누적 현황이다 — 화면이 그렇게 표시한다.
@@ -15,6 +15,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Response
 from .auth import principal
 from .counsel_dashboard import counselor
 from .db import connection
+from .student_contact import ACADEMIC_GRADE, ENROLLED
 
 router = APIRouter()
 SEOUL = ZoneInfo('Asia/Seoul')
@@ -67,27 +68,34 @@ def pct(part, whole):
 
 
 def population(user, scope, college, dept, grade, student_type):
-    """pop CTE — 필터와 범위를 통과한 학생. 모든 영역이 이 집합과 조인한다."""
-    where, params = ['true'], []
+    """pop CTE — 필터와 범위를 통과한 학생. 모든 영역이 이 집합과 조인한다.
+    all  = 학사 재학생(KPI 와 같은 모집단, 로그인 여부 무관 — 0032) · mine = 내 범위의 로그인 학생(dc.student)."""
     if scope == 'mine':
-        where.append('''(EXISTS(SELECT 1 FROM dc.staff_student_scope g WHERE g.staff_uid=%s AND g.student_uid=s.intg_uid)
-          OR EXISTS(SELECT 1 FROM dc.counsel_request q WHERE q.counselor_uid=%s AND q.student_uid=s.intg_uid))''')
-        params += [user['intg_uid'], user['intg_uid']]
+        source = '''SELECT s.intg_uid,s.grade,s.college_code,s.dept_code FROM dc.student s
+          WHERE (EXISTS(SELECT 1 FROM dc.staff_student_scope g WHERE g.staff_uid=%s AND g.student_uid=s.intg_uid)
+          OR EXISTS(SELECT 1 FROM dc.counsel_request q WHERE q.counselor_uid=%s AND q.student_uid=s.intg_uid))'''
+        params = [user['intg_uid'], user['intg_uid']]
+    else:
+        # intg_uid::text — dc.* 의 student_uid(text) 인덱스를 타게 한다.
+        source = f'''SELECT a.intg_uid::text AS intg_uid,{ACADEMIC_GRADE} AS grade,a.college_code,a.dept_code
+          FROM dc.student_login_source a WHERE a.hofc_sta_cd=%s'''
+        params = [ENROLLED]
+    where = ['true']
     if college:
-        where.append('s.college_code=%s'); params.append(college)
+        where.append('x.college_code=%s'); params.append(college)
     if dept:
-        where.append('s.dept_code=%s'); params.append(dept)
+        where.append('x.dept_code=%s'); params.append(dept)
     if grade:
-        where.append('s.grade=%s'); params.append(grade)
+        where.append('x.grade=%s'); params.append(grade)
     if student_type == 'NONE':
         where.append('t.student_type IS NULL')
     elif student_type:
         where.append('t.student_type=%s'); params.append(student_type)
     sql = f'''pop AS (
-      SELECT s.intg_uid AS student_uid,s.grade,s.college_code,s.dept_code,d.dept_name,d.college_name,t.student_type
-      FROM dc.student s
-      LEFT JOIN dc.current_student_type t ON t.student_uid=s.intg_uid
-      LEFT JOIN dc.department d ON d.college_code=s.college_code AND d.dept_code=s.dept_code
+      SELECT x.intg_uid AS student_uid,x.grade,x.college_code,x.dept_code,d.dept_name,d.college_name,t.student_type
+      FROM ({source}) x
+      LEFT JOIN dc.current_student_type t ON t.student_uid=x.intg_uid
+      LEFT JOIN dc.department d ON d.college_code=x.college_code AND d.dept_code=x.dept_code
       WHERE {' AND '.join(where)})'''
     return sql, params
 

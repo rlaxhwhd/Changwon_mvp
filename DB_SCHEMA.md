@@ -209,6 +209,13 @@ ERD의 세부 보조·코드·권한·AI·파일 테이블은 아래 migration �
 | 088 | `auth_role.portal`(admin/student/NULL)·`version`(역할별 `menu_auth` 집합 낙관적 잠금), `menu_auth` INSERT/DELETE 권한 — 메뉴관리 역할별 노출(0006) |
 | 089 | 역할 `student`·`company`·`external` 등록, 기존 역할 포털, 학생 포털 메뉴 `stu-*` 42건 시드(+`menu_auth` student) |
 
+### 2026-12-02 추가분 (0032)
+
+| 번호 | 소유 영역 |
+|---|---|
+| 193 | 학사 사본 학생 범위 = 2014학번(입학일) 이후 + 재학·휴학. 규칙 함수 `academic.outside_student_cohort`(IMMUTABLE), 사람·수강·역량·전공 4표의 기존 행 정리(`dc.student` 보유 학생 보호, 재실행 0행, 동기화 advisory 잠금 480093 try-lock). 동기화가 같은 함수로 스테이징을 거른다 |
+| 194 | `dc.diagnosis_status` 재정의 — 원천을 `dc.student_list` 에서 `dc.student_login_source`(학사 학생 전체)로. 앞 15열 이름·순서·타입 불변 + `hofc_sta_cd`·`has_account` 추가. 재학 한정은 API 가 건다 |
+
 전체 구조·정규화 판단 및 적용 범위는 [2026-09-16 DB 리뷰](docs/DB_REVIEW_2026-09-16.md),
 테이블별 모든 컬럼·제약·인덱스·트리거·앱 권한과 뷰 정의는
 [전체 명세](docs/dbmeta/SCHEMA_INVENTORY_2026-09-16.md)를 본다.
@@ -233,6 +240,8 @@ ERD의 세부 보조·코드·권한·AI·파일 테이블은 아래 migration �
 - [ ] `DB.md` §8-3 이관 상태 갱신
 
 2026-09-16 경험일지 보완(092): 기존 `growth_entry(kind_code=JOURNAL)`·`growth_event`를 학생/상담사/자소서가 공유한다. 학생별/종류별 정렬 인덱스를 추가했다. 권한·API·검증·복구는 [경험일지 연결 명세](docs/GROWTH_JOURNAL.md)를 따른다.
+
+2026-12-02 학사 사본 2014학번 이후 + admin 모집단 재학생(193·194, 0032 — Astra 승인 rev2 조건부, **구현 완료 · 격리 테스트 DB 적용·193 재실행 0행 확인 · 로컬 DB 적용 2026-12-02(백업 `local-before-migrate-20261202052747861.dump`) + A-3 VACUUM · 서버 미배포 · 팀장 검증 대기**): 193 = 규칙 함수 `academic.outside_student_cohort` + 사람·수강·역량·전공 4표 정리(`dc.student` 보호, advisory try-lock 480093). 동기화 `sync_academic.py` dc-views 가 스테이징 값 검증 뒤·`ROW_DROP` 전에 같은 함수로 거르고(`sourceRows`·`cohortExcluded` 보고, 거르는 4뷰는 `unchanged` 지름길 미사용, 사람 표 없이 학생 뷰만 스테이징되면 `SCHEMA_DRIFT/COHORT_SOURCE_MISSING`). 194 = `dc.diagnosis_status` 원천을 `dc.student_login_source` 로(앞 15열 불변 + `hofc_sta_cd`·`has_account`). API: `/stats/overview scope=all` 모집단·`/diagnosis/status`·`/summary` 대상 = 학사 재학생(`student_contact.ENROLLED`), 진단현황 행에 `hasAccount` 1개 추가 — 그 밖 키·타입 불변. 인덱스 추가 없음. **서버 반영 시 동기화 이미지와 193 을 같은 배포에.** 복구: 데이터는 백업 dump 에서 4표 `TRUNCATE` 후 `pg_restore --data-only -t …`(원장 193 유지), 194 는 새 마이그레이션으로 115 정의 재생성(`DROP VIEW` 후 재생성·`GRANT SELECT … TO dc_app`).
 
 2026-12-01 교과 핵심역량 = 학점 × 평점 × 반영비율(189, 0029 보완 — Astra 승인 amendment-189 rev2, **구현 완료 · 격리 테스트 DB 001~189 적용·재실행 no-op 확인 · 로컬 DB 미적용(팀장이 `docker:migrate`) · 서버 미배포 · 팀장 검증 대기**): `dc.student_core_competency_course` 만 같은 열(`student_uid varchar(40)`·`competency_code text`·`score numeric`)로 `CREATE OR REPLACE`. 학교 산출식(사용자 제공 2026-12-01) — 188 의 마지막 이수 1행마다 `get_cdt × (등급 S → 4.5 · U → 0 · 그 밖 gpa)` 를 한 열로 고르고 축마다 `sum(w × cap_point × 0.01)`(나눗셈 대신 곱 — scale 최대 5). 학점·평점 NULL 이수는 0 기여, 반올림·환산 없음. 마지막 이수·대상 조건·인덱스·권한 불변(COMMENT 만 새 의미), API 키·타입 불변(값이 약 1/10 규모로 바뀜), 비교과 뷰 불변.
 

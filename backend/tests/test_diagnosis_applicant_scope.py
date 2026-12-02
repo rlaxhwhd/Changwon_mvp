@@ -1,12 +1,15 @@
 """Diagnosis lists and summaries must agree with applicant detail access."""
 from uuid import uuid4
 
+from academic_test_support import add_academic_user
 from test_api import headers
 from test_counsel_dashboard import db, request_row  # noqa: F401
 
 
 def test_all_counselors_can_read_students_without_assignments(client, db):
-    student = 'diagnosis-scope-' + uuid4().hex
+    student = 'diag-scope-' + uuid4().hex[:24]          # academic intg_uid is varchar(40)
+    # 0032: 진단현황 대상 = 학사 재학생 — 학사 행을 함께 둔다.
+    add_academic_user(db, student, usr_nm='Scope test', hofc_sta_cd='0001', stu_schgr='1')
     db.execute("INSERT INTO dc.person(intg_uid,alias,name,kind,source) VALUES(%s,%s,'Scope test','STUDENT','local')",
                (student, student))
     db.execute("INSERT INTO dc.student(intg_uid,student_no,major_label,grade) VALUES(%s,%s,'Regression',1)",

@@ -243,6 +243,15 @@ def test_classification_uses_codes_not_messages(exc, source, connected, expected
     assert nightly.classify(exc, source, connected) == expected
 
 
+def test_cohort_counts_pass_the_summary_allowlist_as_integers_only():
+    # 0032: 뷰 보고의 sourceRows·cohortExcluded 는 정수만 남는다(값·문자열은 버린다).
+    view = dict(status='published', rows=6, sourceRows=7, cohortExcluded=1, sha256='x')
+    assert nightly.clean_summary({'INTRANET.DC_V_USR_INF': view}) == {
+        'INTRANET.DC_V_USR_INF': dict(status='published', rows=6, sourceRows=7, cohortExcluded=1)}
+    assert nightly.clean_summary({'INTRANET.DC_V_USR_INF': dict(sourceRows='7', cohortExcluded=True)}) == {
+        'INTRANET.DC_V_USR_INF': {}}
+
+
 def test_script_aborts_map_to_their_failure_codes():
     assert nightly.classify(nightly.academic.SyncAbort('ROW_DROP', 'ROW_DECREASE', 'x'), 'ACADEMIC', True) == \
         ('ROW_DROP', 'ROW_DECREASE')

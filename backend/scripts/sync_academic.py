@@ -4,6 +4,8 @@
 --source dc-views: the INTRANET/REQUEST DC_V_* views via @V_BRDB (176, handoff 0021).
   Publication writes only the changed rows (row-text sha256 multiset diff, handoff 0028 rev2 §3-2).
   --plan daily leaves REQUEST.DC_V_STU_SUGANG_INF out (metadata compare, extraction and publication).
+  Students outside the cohort (academic.outside_student_cohort, 193; handoff 0032) are dropped from the
+  verified stage of DC_V_USR_INF and the three student-unit views before any check or diff.
 
 Oracle SQL is generated here: SELECT metadata or SELECT explicit columns only.
 No source commit, DDL, DML, procedure, session command or SELECT FOR UPDATE.
@@ -196,6 +198,13 @@ DC_DATA_SQL = {
     + f' FROM "{o}"."{v}"@V_BRDB' for o, v in DC_VIEWS
 }
 LONG_VIEWS = {('REQUEST', 'DC_V_STU_SUGANG_INF')}
+# 0032 (2026-12-02): 학사 사본은 2014학번 이후 + 재학·휴학 학생만. 규칙은 DB 함수 academic.outside_student_cohort(193) 한 곳.
+# 사람 표(COHORT_SOURCE)에서 제외 학생을 정하고, 학생 단위 표(COHORT_VIEWS)는 그 학생의 행을 스테이징에서 지운다.
+COHORT_SOURCE = ('INTRANET', 'DC_V_USR_INF')
+COHORT_VIEWS = {('REQUEST', 'DC_V_STU_SUGANG_INF'), ('REQUEST', 'DC_V_STU_CAP_INF'), ('REQUEST', 'DC_V_USR_MAJOR_INF')}
+assert all(DC_VIEWS.index(COHORT_SOURCE) < DC_VIEWS.index(v) for v in COHORT_VIEWS), 'cohort source must stage first'
+COHORT_RULE = ('academic.outside_student_cohort(s.user_ty_cd, s.enter_dt, s.hofc_sta_cd) '
+               'AND NOT EXISTS (SELECT 1 FROM dc.student d WHERE d.intg_uid = s.intg_uid)')
 # 공개 전 검사 — 위반이면 전체 미공개. 값은 출력하지 않는다(건수만).
 BLOCKING_CHECKS = {
     'studentIntgUidDuplicates': ('DC_V_USR_INF', "SELECT count(*) FROM (SELECT intg_uid FROM {} WHERE user_ty_cd='0001' GROUP BY intg_uid HAVING count(*)>1) d"),
@@ -220,6 +229,9 @@ REPORT_CHECKS = {
 }
 EMP_NO_SHARED_NAMES = ('DC_V_USR_INF', 'SELECT count(*) FROM (SELECT emp_no FROM {} WHERE emp_no IS NOT NULL '
                        'GROUP BY emp_no HAVING count(DISTINCT usr_nm)>1) d')
+# 보고만 — 학생인데 입학일이 8자리 숫자가 아니라 코호트 판정을 못 해 남겨진 행(0032).
+COHORT_ENTER_DT_MALFORMED = ('DC_V_USR_INF', "SELECT count(*) FROM {} WHERE user_ty_cd='0001' "
+                             "AND (enter_dt IS NULL OR enter_dt !~ '^[0-9]{{8}}$')")
 
 
 def configure_dc_views():
@@ -345,6 +357,23 @@ def _drop_temp(target, staged):
     for item in staged:
         for table in (item['stage'], *item['hash'].values()):
             target.execute(sql.SQL('DROP TABLE IF EXISTS {}').format(table))
+    target.execute('DROP TABLE IF EXISTS cohort_excluded')
+
+
+def _cohort_filter(target, view, stage, key, cohort_staged):
+    """0032: drop out-of-cohort students from the verified stage (after STAGE_HASH, before ROW_DROP). Returns rows removed."""
+    if view == COHORT_SOURCE:
+        target.execute('DROP TABLE IF EXISTS cohort_excluded')
+        target.execute(sql.SQL('CREATE TEMP TABLE cohort_excluded AS SELECT DISTINCT s.intg_uid FROM {} s WHERE '
+                               + COHORT_RULE).format(stage))
+        target.execute('ANALYZE cohort_excluded')
+        # Only the student rows matching the rule; a staff row with the same intg_uid stays.
+        return target.execute(sql.SQL('DELETE FROM {} s WHERE ' + COHORT_RULE).format(stage)).rowcount
+    if not cohort_staged:
+        raise SyncAbort('SCHEMA_DRIFT', 'COHORT_SOURCE_MISSING',
+                        f'{key}: student view staged without the cohort source; no data published')
+    return target.execute(sql.SQL('DELETE FROM {} s USING cohort_excluded e WHERE s.intg_uid = e.intg_uid')
+                          .format(stage)).rowcount
 
 
 def _sync_dc_views(source, target, args, log, on_publish):
@@ -352,7 +381,7 @@ def _sync_dc_views(source, target, args, log, on_publish):
     started = datetime.now(timezone.utc)
     previous = previous_dc_report(target)
     meta = dc_metadata(source)
-    views, staged = {}, []
+    views, staged, cohort_staged = {}, [], False
     for view in DC_VIEWS:
         key = f'{view[0]}.{view[1]}'
         spec = [r for r in DC_COLUMNS if (r[0], r[1]) == view]
@@ -402,14 +431,25 @@ def _sync_dc_views(source, target, args, log, on_publish):
                     copied_rows += 1
         if (copied, copied_rows) != (total, count):
             raise SyncAbort('VERIFY_MISMATCH', 'STAGE_HASH', f'{key}: value verification failed; no data published')
+        cohort = view == COHORT_SOURCE or view in COHORT_VIEWS
+        cohort_extra = {}
+        if cohort:
+            # Filter after the source hash check (whole source verified), before ROW_DROP, checks and diff.
+            excluded = _cohort_filter(target, view, stage, key, cohort_staged)
+            cohort_staged = cohort_staged or view == COHORT_SOURCE
+            cohort_extra = dict(sourceRows=count, cohortExcluded=excluded)
+            count -= excluded
         current = target.execute(sql.SQL('SELECT count(*) FROM {}').format(dest)).fetchone()[0]
         if current and count < current * 0.8:
             raise SyncAbort('ROW_DROP', 'ROW_DECREASE', f'{key}: unexpected >20% row decrease; no data published')
         digest_hex = format(total, '064x')
-        unchanged = before.get('rows') == count and before.get('sha256') == digest_hex and current == count
+        # Cohort views always diff: an unchanged source can still publish a different set when an
+        # enrolment status changes (graduation drops a pre-2014 student, re-admission brings one back).
+        unchanged = (not cohort and before.get('rows') == count and before.get('sha256') == digest_hex
+                     and current == count)
         views[key] = dict(status='unchanged' if unchanged else 'published', rows=count, previous_rows=current,
                           sha256=digest_hex, verified=True, extract_seconds=round(extracted, 1),
-                          total_seconds=round(time.monotonic() - began, 1), inserted=0, deleted=0)
+                          total_seconds=round(time.monotonic() - began, 1), inserted=0, deleted=0, **cohort_extra)
         staged.append(dict(view=view, key=key, stage=stage, dest=dest, rows=count, unchanged=unchanged,
                            hash=_hash_tables(view), inserted=0, deleted=0))
         log(f'{key}: {count} rows verified ({views[key]["status"]}, {extracted:.1f}s extract)')
@@ -432,6 +472,9 @@ def _sync_dc_views(source, target, args, log, on_publish):
     if EMP_NO_SHARED_NAMES[0] in stages:
         checks['empNoSharedByDifferentNames'] = target.execute(
             sql.SQL(EMP_NO_SHARED_NAMES[1]).format(stages[EMP_NO_SHARED_NAMES[0]])).fetchone()[0]
+    if COHORT_ENTER_DT_MALFORMED[0] in stages:
+        checks['cohortEnterDtMalformed'] = target.execute(
+            sql.SQL(COHORT_ENTER_DT_MALFORMED[1]).format(stages[COHORT_ENTER_DT_MALFORMED[0]])).fetchone()[0]
     if blocking:
         raise SyncAbort('KEY_DUPLICATE', blocking[0], 'Pre-publish check failed ('
                         + ', '.join(f'{n}={checks[n]}' for n in blocking) + '); no data published')

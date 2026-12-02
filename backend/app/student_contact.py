@@ -1,5 +1,7 @@
 """Academic enrolled-student funnel; account creation is not participation."""
 
+# 학적 코드(HOFC_STA_CD) — 재학생·졸업자 모집단. KPI·전체통계·진단현황이 같은 상수를 쓴다(0032; stats↔stats_kpi 순환 import 방지로 여기 둔다).
+ENROLLED, GRADUATED = '0001', '0005'
 # 학사 학년·학적의 판정 — a 는 dc.student_login_source 다. dc.student 는 첫 로그인 값에서 멈춘다.
 ACADEMIC_GRADE = "CASE WHEN a.stu_schgr ~ '^[0-9]{1,2}$' THEN a.stu_schgr::int END"
 ACADEMIC_STATUS = """CASE a.hofc_sta_cd WHEN '0001' THEN '재학' WHEN '0002' THEN '휴학'

@@ -149,7 +149,7 @@ export default function DiagnosisStatus() {
         <div>
           <h1 className="admin-page-title">검사 현황</h1>
           <p className="admin-page-desc">
-            전체 학생의 진단검사 응시 현황과 결과를 상담 준비용으로 확인합니다.
+            재학생의 진단검사 응시 현황과 결과를 상담 준비용으로 확인합니다.
           </p>
           <p className="admin-field-hint">
             대상 검사는 필수진단 C-CORE(전원)와 진단 결과 유형별 후속진단 C1~C6 1종으로 산정됩니다.
@@ -263,6 +263,8 @@ export default function DiagnosisStatus() {
                     {row.status === '미응시' ? (
                       row.nudgedAt ? (
                         <small className="admin-field-hint">권유 {formatStamp(row.nudgedAt)}</small>
+                      ) : !row.hasAccount ? (
+                        <small className="admin-field-hint">첫 로그인 전</small>
                       ) : (
                         <button
                           type="button"

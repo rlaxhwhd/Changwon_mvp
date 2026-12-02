@@ -39,7 +39,7 @@ MYSQL_UNREACHABLE = {2003, 2005}
 VIEW_KEY = re.compile(r'[A-Z][A-Z0-9_]*(\.[A-Z][A-Z0-9_]*)?')
 DETAIL = re.compile(r'[A-Za-z0-9_]{1,64}')
 VIEW_STATUSES = frozenset(('published', 'unchanged', 'missing', 'drift_new', 'not_in_plan'))
-VIEW_COUNTS = ('rows', 'inserted', 'updated', 'deleted')
+VIEW_COUNTS = ('rows', 'inserted', 'updated', 'deleted', 'sourceRows', 'cohortExcluded')
 
 
 class LockBusy(Exception):

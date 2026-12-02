@@ -15,10 +15,10 @@ from .auth import principal
 from .counsel_dashboard import counselor
 from .db import connection
 from .stats import KST_DAY, pct
+from .student_contact import ENROLLED, GRADUATED
 
 router = APIRouter()
 SEOUL = ZoneInfo('Asia/Seoul')
-ENROLLED, GRADUATED = '0001', '0005'
 COMPANY_TARGET = 50
 
 FUNNEL = [('diagnosis', '진단'), ('counsel', '상담'), ('roadmap', '로드맵'), ('program', '역량강화'),

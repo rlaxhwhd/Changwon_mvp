@@ -39,8 +39,8 @@ export default function StatsDashboard({ scope }: { scope: StatsScope }) {
         <div>
           <h1 className="admin-page-title">통계 현황</h1>
           <p className="admin-page-desc">
-            {scope === 'mine' ? '내가 상담했거나 담당 학과인 학생' : '접근 가능한 전체 학생'} 기준
-            {data && <> · 모집단 <strong>{data.population.toLocaleString()}</strong>명 · {data.refDate} 조회</>}
+            {scope === 'mine' ? '내가 상담했거나 담당 학과인 학생' : '재학생'} 기준
+            {data && <> · {scope === 'mine' ? '모집단' : '재학생'} <strong>{data.population.toLocaleString()}</strong>명 · {data.refDate} 조회</>}
           </p>
         </div>
         <div className="admin-range-toggle" role="tablist" aria-label="통계 범위">

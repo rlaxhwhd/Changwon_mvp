@@ -446,5 +446,158 @@ def test_t3_g_h_daily_leaves_sugang_out_and_weekly_judges_it(migrated):
     assert caught.value.failure == 'SCHEMA_DRIFT'
 
 
+# ── 0032 학사 코호트(2014학번 이후 + 재학·휴학). 규칙 = academic.outside_student_cohort(193). 이 파일의 끝에 둔다:
+#    첫 코호트 시험부터는 매 실행이 같은 사람·수강 집합(±1)을 보내야 20% 감소 규칙에 걸리지 않는다.
+C_NEW, C_OLD_ENROLLED, C_OUT, C_PROTECTED = '29991601', '29991301', '29991302', '29991201'
+COHORT_193 = (ROOT / 'backend/migrations/193_academic_student_cohort.sql').read_text(encoding='utf-8')
+
+
+def cohort_person(uid, enter, status, **values):
+    return make_row('DC_V_USR_INF', intg_uid=uid, user_ty_cd='0001', hofc_sta_cd=status, enter_dt=enter,
+                    usr_nm='코호트', hakbu_cd='414', stu_schgr='3', **values)
+
+
+def cohort_rows(old_status='0001'):
+    """t3 상태 + 2016 재학(남김) · 2013 입학(old_status) · 2013 졸업(제외, 같은 uid 교원 행은 남김) · 2012 졸업 + dc.student(보호)."""
+    rows = t3_rows()
+    rows['DC_V_USR_INF'] = rows['DC_V_USR_INF'] + [
+        cohort_person(C_NEW, '20160301', '0001'), cohort_person(C_OLD_ENROLLED, '20130301', old_status),
+        cohort_person(C_OUT, '20130301', '0005'), cohort_person(C_PROTECTED, '20120301', '0005'),
+        make_row('DC_V_USR_INF', intg_uid=C_OUT, emp_no='P932', user_ty_cd='0002', hofc_sta_cd='0006', usr_nm='교원')]
+    sugang = lambda uid, i: make_row('DC_V_STU_SUGANG_INF', intg_uid=uid, year='2026', smt='10', grad_div='1',
+                                     curi_num=f'T3{i:05d}', finish_yn='Y')
+    rows['DC_V_STU_SUGANG_INF'] = rows['DC_V_STU_SUGANG_INF'] + [sugang(C_NEW, i) for i in range(3)] + [
+        sugang(C_OLD_ENROLLED, 0), sugang(C_OUT, 0), sugang(C_OUT, 1), sugang(C_PROTECTED, 0)]
+    rows['DC_V_STU_CAP_INF'] = [make_row('DC_V_STU_CAP_INF', intg_uid=uid, cap_div='CORE', dept_cd='ALL', cap_cd='C1',
+                                         cap_score=Decimal('1')) for uid in (C_NEW, C_OUT)]
+    rows['DC_V_USR_MAJOR_INF'] = [make_row('DC_V_USR_MAJOR_INF', intg_uid=uid, major_type='1', major_seq=Decimal('1'),
+                                           major_cd='414') for uid in (C_NEW, C_OUT)]
+    return rows
+
+
+def copy_uids(migrated, view, student_only=False):
+    with psycopg.connect(**migrated) as conn:
+        where = " WHERE user_ty_cd='0001'" if student_only else ''
+        return Counter(r[0] for r in conn.execute(sql.SQL('SELECT intg_uid FROM {}' + where).format(
+            sql.Identifier('academic', view.lower()))))
+
+
+def test_cohort_rule_boundaries(migrated):
+    with psycopg.connect(**migrated) as conn:
+        def outside(user_ty, enter, status):
+            return conn.execute('SELECT academic.outside_student_cohort(%s,%s,%s)', (user_ty, enter, status)).fetchone()[0]
+        assert outside('0001', '20131231', '0005') is True
+        assert outside('0001', '20140101', '0005') is False
+        assert outside('0001', '20130301', '0001') is False and outside('0001', '20130301', '0002') is False
+        assert outside('0001', '20130301', None) is True
+        assert outside('0002', '20000301', None) is False
+        for enter in (None, '', '2013', '2013030a'):
+            assert outside('0001', enter, '0005') is False
+        assert outside(None, None, None) is False                       # never NULL
+
+
+def test_cohort_migration_body_deletes_only_out_of_cohort_and_reruns_to_zero(migrated):
+    # 마이그레이션 적용 후 행을 넣고 193 본문을 다시 실행한다(롤백 — 이 모듈의 사본 상태는 바꾸지 않는다).
+    with psycopg.connect(**migrated) as conn:
+        def insert(table, **values):
+            conn.execute(sql.SQL('INSERT INTO {} ({}) VALUES ({})').format(
+                sql.Identifier('academic', table), sql.SQL(',').join(map(sql.Identifier, values)),
+                sql.SQL(',').join(sql.Placeholder() * len(values))), list(values.values()))
+        people = {C_NEW: ('20160301', '0001'), C_OLD_ENROLLED: ('20130301', '0002'),
+                  C_OUT: ('20130301', '0005'), C_PROTECTED: ('20120301', '0005'), '29991303': ('20130301', None)}
+        for uid, (enter, status) in people.items():
+            insert('dc_v_usr_inf', intg_uid=uid, user_ty_cd='0001', enter_dt=enter, hofc_sta_cd=status, usr_nm='코호트')
+            insert('dc_v_stu_sugang_inf', intg_uid=uid, year='2026', smt='10', grad_div='1', curi_num='C0')
+            insert('dc_v_stu_cap_inf', intg_uid=uid, cap_div='CORE', dept_cd='ALL', cap_cd='C1')
+            insert('dc_v_usr_major_inf', intg_uid=uid, major_type='1', major_cd='414')
+        insert('dc_v_usr_inf', intg_uid=C_OUT, user_ty_cd='0002', emp_no='P932', hofc_sta_cd='0006', usr_nm='교원')
+        conn.execute("INSERT INTO dc.person(intg_uid,alias,name,kind,source) VALUES(%s,%s,'보호','STUDENT','academic')",
+                     (C_PROTECTED, C_PROTECTED))
+        conn.execute("INSERT INTO dc.student(intg_uid,student_no,major_label) VALUES(%s,%s,'보호')", (C_PROTECTED, C_PROTECTED))
+        conn.execute(COHORT_193)
+        gone = {C_OUT, '29991303'}
+        for table in ('dc_v_stu_sugang_inf', 'dc_v_stu_cap_inf', 'dc_v_usr_major_inf'):
+            left = {r[0] for r in conn.execute(sql.SQL('SELECT intg_uid FROM {} WHERE intg_uid = ANY(%s)').format(
+                sql.Identifier('academic', table)), (list(people),))}
+            assert left == set(people) - gone, table
+        usr = Counter((r[0], r[1]) for r in conn.execute(
+            'SELECT intg_uid,user_ty_cd FROM academic.dc_v_usr_inf WHERE intg_uid = ANY(%s)', (list(people),)))
+        assert usr == Counter({(C_NEW, '0001'): 1, (C_OLD_ENROLLED, '0001'): 1, (C_PROTECTED, '0001'): 1,
+                               (C_OUT, '0002'): 1})
+        # 두 번째 재실행은 0행 삭제
+        before = conn.execute('''SELECT (SELECT count(*) FROM academic.dc_v_usr_inf)+(SELECT count(*) FROM academic.dc_v_stu_sugang_inf)
+          +(SELECT count(*) FROM academic.dc_v_stu_cap_inf)+(SELECT count(*) FROM academic.dc_v_usr_major_inf)''').fetchone()[0]
+        conn.execute(COHORT_193)
+        after = conn.execute('''SELECT (SELECT count(*) FROM academic.dc_v_usr_inf)+(SELECT count(*) FROM academic.dc_v_stu_sugang_inf)
+          +(SELECT count(*) FROM academic.dc_v_stu_cap_inf)+(SELECT count(*) FROM academic.dc_v_usr_major_inf)''').fetchone()[0]
+        assert before == after
+        conn.rollback()
+
+
+def test_cohort_migration_refuses_while_sync_lock_is_held(migrated):
+    with psycopg.connect(autocommit=True, **migrated) as holder, psycopg.connect(**migrated) as conn:
+        holder.execute('SELECT pg_advisory_lock(480093)')
+        try:
+            with pytest.raises(psycopg.errors.RaiseException, match='sync is running'):
+                conn.execute(COHORT_193)
+        finally:
+            holder.execute('SELECT pg_advisory_unlock(480093)')
+
+
+def test_cohort_a_b_e_sync_publishes_only_the_cohort_and_reruns_unchanged(migrated):
+    with psycopg.connect(**migrated) as conn:
+        conn.execute("INSERT INTO dc.person(intg_uid,alias,name,kind,source) VALUES(%s,%s,'보호','STUDENT','academic')",
+                     (C_PROTECTED, C_PROTECTED))
+        conn.execute("INSERT INTO dc.student(intg_uid,student_no,major_label) VALUES(%s,%s,'보호')", (C_PROTECTED, C_PROTECTED))
+    # --dry-run 도 같은 거르기·보고를 하고 아무것도 쓰지 않는다.
+    before = physical(migrated)
+    args = SimpleNamespace(plan='weekly', dry_run=True, **vars(ARGS))
+    with psycopg.connect(autocommit=True, **migrated) as target:
+        dry = dc.sync_dc_views(FakeDcSource(cohort_rows(), present=ALL_BUT_LECT), target, args, log=lambda *_: None)
+    assert dry['dry_run'] and dry['views']['INTRANET.DC_V_USR_INF']['cohortExcluded'] == 1
+    assert physical(migrated) == before
+    first = run_plan(migrated, FakeDcSource(cohort_rows(), present=ALL_BUT_LECT))
+    views = first['views']
+    usr, sugang = views['INTRANET.DC_V_USR_INF'], views['REQUEST.DC_V_STU_SUGANG_INF']
+    assert (usr['sourceRows'], usr['cohortExcluded'], usr['rows']) == (7, 1, 6)
+    assert (sugang['sourceRows'], sugang['cohortExcluded'], sugang['rows']) == (10, 2, 8)
+    for key in ('REQUEST.DC_V_STU_CAP_INF', 'REQUEST.DC_V_USR_MAJOR_INF'):
+        assert (views[key]['sourceRows'], views[key]['cohortExcluded'], views[key]['rows']) == (2, 1, 1)
+    assert 'cohortExcluded' not in views['REQUEST.DC_V_SUBJ_INF']
+    assert first['checks']['cohortEnterDtMalformed'] == 1               # 기존 가짜 학생(enter_dt NULL)은 남는다
+    students = copy_uids(migrated, 'DC_V_USR_INF', student_only=True)
+    assert C_OUT not in students and {C_NEW, C_OLD_ENROLLED, C_PROTECTED} <= set(students)   # (e) dc.student 보호
+    assert copy_uids(migrated, 'DC_V_USR_INF')[C_OUT] == 1              # 같은 uid 의 교원 행은 남는다
+    assert C_OUT not in copy_uids(migrated, 'DC_V_STU_SUGANG_INF') and C_OUT not in copy_uids(migrated, 'DC_V_STU_CAP_INF')
+    assert C_OUT not in copy_uids(migrated, 'DC_V_USR_MAJOR_INF')
+    # (b) 같은 원천으로 다시 → 쓰기 0, 상태 unchanged
+    before = physical(migrated)
+    again = run_plan(migrated, FakeDcSource(cohort_rows(), present=ALL_BUT_LECT))
+    assert {v['status'] for v in again['views'].values()} == {'unchanged', 'missing'}
+    assert again['refresh'] is None and physical(migrated) == before
+
+
+def test_cohort_c_d_status_change_reaches_sugang_with_the_source_unchanged(migrated):
+    # (c) 2013 입학 재학생이 졸업 — 수강 원천은 그대로인데 그 학생의 수강 행이 빠진다(지름길 미사용).
+    graduated = run_plan(migrated, FakeDcSource(cohort_rows(old_status='0005'), present=ALL_BUT_LECT))
+    assert graduated['views']['REQUEST.DC_V_STU_SUGANG_INF']['deleted'] == 1
+    assert C_OLD_ENROLLED not in copy_uids(migrated, 'DC_V_STU_SUGANG_INF')
+    assert C_OLD_ENROLLED not in copy_uids(migrated, 'DC_V_USR_INF')
+    # (d) 반대 — 재입학하면 다시 들어온다.
+    back = run_plan(migrated, FakeDcSource(cohort_rows(), present=ALL_BUT_LECT))
+    assert back['views']['REQUEST.DC_V_STU_SUGANG_INF']['inserted'] == 1
+    assert copy_uids(migrated, 'DC_V_STU_SUGANG_INF')[C_OLD_ENROLLED] == 1
+
+
+def test_cohort_f_student_view_without_the_cohort_source_aborts(migrated, monkeypatch):
+    # 사람 표가 한 번도 없던 것처럼(직전 보고 없음) 빠지면 학생 단위 표를 거를 수 없다 → 전체 미공개.
+    monkeypatch.setattr(dc, 'previous_dc_report', lambda target: {})
+    before, runs = physical(migrated), scalar(migrated, 'SELECT count(*) FROM academic.sync_run')
+    with pytest.raises(dc.SyncAbort) as caught:
+        run_plan(migrated, FakeDcSource(cohort_rows(), present=ALL_BUT_LECT - {'DC_V_USR_INF'}))
+    assert (caught.value.failure, caught.value.code) == ('SCHEMA_DRIFT', 'COHORT_SOURCE_MISSING')
+    assert physical(migrated) == before and scalar(migrated, 'SELECT count(*) FROM academic.sync_run') == runs
+
+
 if __name__ == '__main__':
     unittest.main()
