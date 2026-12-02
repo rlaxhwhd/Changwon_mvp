@@ -228,7 +228,7 @@ function ProgramArea({ d }: { d: ProgramStats }) {
             { key: 'completed', label: '수료', values: d.byMonth.series[1].values }]} />
         </ChartCard>
         <ChartCard title="신청 → 수료 퍼널" caption="전 단계 대비 전환율" table={bucketTable(d.funnel, ['단계', '건수'])}>
-          <FunnelBars steps={d.funnel} />
+          <FunnelBars single steps={d.funnel} />
         </ChartCard>
         <ChartCard title="분류별 신청" caption="대분류 비중 · 중분류 순위"
           table={{ head: ['분류', '건수'], rows: [...d.byCategory, ...d.byMiddle].map(b => [b.label, b.count]) }}>

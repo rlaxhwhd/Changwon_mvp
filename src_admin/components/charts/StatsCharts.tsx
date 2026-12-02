@@ -129,7 +129,14 @@ export const STAGE_COLORS = ['var(--blue)', 'var(--teal)', 'var(--green)', 'var(
  * ztd 퍼널은 강조 1단계만 색을 준다. 막대가 var(--ztd-neutral)/var(--ztd-accent) 로 칠해지므로
  * 단계 묶음(g.ztd-mark)마다 그 변수를 다시 정의해 단계별 색을 입힌다(index.css .sd-funnel-colored).
  */
-export function FunnelBars({ steps, unit = '건', flow }: { steps: Bucket[]; unit?: string; flow?: 'down' | 'right' }) {
+export function FunnelBars({ steps, unit = '건', flow, single }: {
+  steps: Bucket[]; unit?: string; flow?: 'down' | 'right'
+  /** 모든 단계를 파랑 한 색으로, 단계 사이 흐름은 연한 하늘색(--sky-tint)으로 — 비교과 퍼널 */
+  single?: boolean
+}) {
+  if (single) return <div className="sd-funnel-single">
+    <FunnelChart data={steps.map(s => ({ label: s.label, value: s.count }))} unit={unit} flow={flow} />
+  </div>
   const vars = Object.fromEntries(STAGE_COLORS.map((c, i) => [`--stage-${i + 1}`, c])) as CSSProperties
   return <div className="sd-funnel-colored" style={vars}>
     <FunnelChart data={steps.map(s => ({ label: s.label, value: s.count }))} unit={unit} flow={flow} />
