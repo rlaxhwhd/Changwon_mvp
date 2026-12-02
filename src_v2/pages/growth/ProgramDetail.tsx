@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import ProgramApplyModal from '../../components/ProgramApplyModal'
 import {
-  applyToProgram, getProgramById, isProgramClosed, isProgramUpcoming, isRoundClosed, isRoundUpcoming, programRounds,
+  applyToProgram, getProgramById, isProgramClosed, isProgramUpcoming, isRoundClosed, isRoundFull, isRoundUpcoming, programRounds,
 } from '../../../src_admin/data/programs'
 import type { ProgramRound } from '../../../src_admin/data/schema/program'
 import ProgramNotice from './ProgramNotice'
@@ -58,7 +58,7 @@ export default function ProgramDetail() {
   const roundAction = (round: ProgramRound) => {
     if (!program) return null
     if (participation) return <span className="pn-round-state">{myRound === round.round ? '신청완료' : '—'}</span>
-    if (isRoundClosed(program, round)) return <span className="pn-round-state">마감</span>
+    if (isRoundClosed(program, round)) return <span className="pn-round-state">{isRoundFull(round) ? '모집완료' : '마감'}</span>
     if (isRoundUpcoming(round)) return <span className="pn-round-state">접수예정</span>
     return <button type="button" className="jd-apply-btn" disabled={loading || saving} onClick={() => setApplyRound(round.round)}>신청하기</button>
   }

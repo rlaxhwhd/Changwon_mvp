@@ -36,6 +36,7 @@
   cursor: pointer;
   transition: all 0.15s;
 }
+.pb-tabs-divider { align-self: stretch; width: 1px; margin: 4px 4px; background: var(--color-border); }
 .pb-tab:hover { border-color: var(--color-navy); color: var(--color-navy); }
 .pb-tab.active { background: var(--color-navy); border-color: var(--color-navy); color: var(--color-bg); font-weight: 700; }
 

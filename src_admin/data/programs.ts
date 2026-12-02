@@ -19,6 +19,7 @@ import type {
   OutcomeStatus,
   SelectedAction,
 } from './schema/program'
+import { programStatusLabel } from './schema/program'
 import { api, downloadApiFile, queryString } from '../../shared/api'
 import { dropProgram, loadPrograms, programList, refreshProgram } from '../../shared/programStore'
 import type { ListParams, Paginated } from './query'
@@ -85,11 +86,20 @@ export function programAudiences(program: Program) {
   return PROGRAM_AUDIENCES.filter(a => a.statuses.some(s => program.targetStatuses?.includes(s)))
 }
 
-/** 이 차수가 신청을 받을 수 있는가 — 상태와 마감일 둘 다 본다(상태만 믿으면 지난 공고가 열려 있다). */
-export function isRoundClosed(program: Program, round: ProgramRound): boolean {
+/** 차수 정원이 찼는가 — 신청 API 가 같은 기준(취소 제외 유효 신청 ≥ 모집인원)으로 선발 방식과 무관하게 409 를 낸다. */
+export function isRoundFull(round: ProgramRound): boolean {
+  return (round.applyCount ?? 0) >= round.capacity
+}
+
+/** 상태나 마감일로 접수가 끝난 차수 — 정원은 보지 않는다. */
+function isRoundExpired(program: Program, round: ProgramRound): boolean {
   if (program.status !== 'RECRUITING') return true
-  if (round.selectionMethod === 'FIRST_COME' && (round.applyCount ?? 0) >= round.capacity) return true
   return programDdayLabel({ status: program.status, endDate: round.endDate, endTime: round.endTime }) === '마감'
+}
+
+/** 이 차수가 신청을 받을 수 있는가 — 상태·마감일·정원을 모두 본다(상태만 믿으면 지난 공고가 열려 있다). */
+export function isRoundClosed(program: Program, round: ProgramRound): boolean {
+  return isRoundExpired(program, round) || isRoundFull(round)
 }
 
 export function isRoundUpcoming(round: Pick<ProgramRound, 'startDate' | 'startTime'>): boolean {
@@ -113,15 +123,33 @@ export function isProgramUpcoming(program: Program): boolean {
   return programRounds(program).every(isRoundUpcoming)
 }
 
+/** 학생에게 보이는 공고 상태 — 저장 상태에 「모집완료」(정원 참)를 더한 파생값이다. */
+export type ProgramNoticeState = ProgramStatus | 'FULL'
+
 /**
  * 학생에게 보이는 공고 상태 — 저장된 status 와 마감일이 어긋나면 마감일이 이긴다.
  * 담당자가 모집중인 채로 둔 지난 공고를 학생에게 열린 것처럼 보이면 안 된다.
+ * 아직 접수 중인 차수가 모두 정원이 찼으면 「모집완료」다 — 취소가 생기면 다시 모집중이 되므로 저장하지 않고 신청 수에서 읽는다.
  * 관리 화면(ProgramManage)은 저장값을 그대로 쓴다 — 거기서는 담당자가 설정한 값이 사실이다.
  */
-export function noticeStatusLabel(program: Program): ProgramStatus {
-  if (program.status === 'RECRUITING' && isProgramClosed(program)) return 'CLOSED'
-  return program.status
+export function programNoticeState(program: Program): ProgramNoticeState {
+  if (program.status !== 'RECRUITING') return program.status
+  const open = programRounds(program).filter(round => !isRoundExpired(program, round))
+  if (!open.length) return 'CLOSED'
+  return open.every(isRoundFull) ? 'FULL' : 'RECRUITING'
 }
+
+/** 표시명 — 저장 상태는 code_item(PROGRAM_STATUS)이 정본이고, 파생값 「모집완료」만 여기서 붙인다. */
+export function programNoticeStateLabel(state: ProgramNoticeState): string {
+  return state === 'FULL' ? '모집완료' : programStatusLabel(state)
+}
+
+/** 모집 상태 필터 — 학생 목록의 버튼. 「마감」은 모집마감·종료를 함께 고른다. */
+export const PROGRAM_STATE_FILTERS: { value: 'RECRUITING' | 'FULL' | 'CLOSED'; label: string; states: ProgramNoticeState[] }[] = [
+  { value: 'RECRUITING', label: '모집중', states: ['RECRUITING'] },
+  { value: 'FULL', label: '모집완료', states: ['FULL'] },
+  { value: 'CLOSED', label: '마감', states: ['CLOSED', 'ENDED'] },
+]
 
 /**
  * 신청 마감까지 남은 날 — 'D-3' · 'D-day' · '마감'.
@@ -172,6 +200,7 @@ export const PROGRAM_ORDERS: { value: ProgramOrder; label: string }[] = [
 ]
 
 /**
+ * 어느 정렬이든 마감·종료 공고는 신청을 받는 공고가 모두 나온 뒤에 둔다 — 상단고정 공고도 마감되면 내려간다.
  * 상단고정은 추천순에서만 먼저 둔다. 동률은 최신순.
  * 마감임박순은 신청 가능한 공고를 마감일 오름차순으로, 마감일 없는 상시 공고를 그 뒤에, 마감·종료 공고를 맨 뒤에 둔다.
  */
@@ -180,7 +209,9 @@ export function sortPrograms(list: Program[], order: ProgramOrder): Program[] {
     const end = activeRound(p).endDate
     return isProgramClosed(p) ? '2' : end ? `0${end}` : '1'
   }
+  const ended = (p: Program) => (['CLOSED', 'ENDED'].includes(programNoticeState(p)) ? 1 : 0)
   return [...list].sort((a, b) => {
+    if (ended(a) !== ended(b)) return ended(a) - ended(b)
     if (order === 'recommended' && !!a.pinned !== !!b.pinned) return a.pinned ? -1 : 1
     if (order === 'deadline' && deadline(a) !== deadline(b)) return deadline(a).localeCompare(deadline(b))
     if (order === 'popular' && a.applyCount !== b.applyCount) return b.applyCount - a.applyCount

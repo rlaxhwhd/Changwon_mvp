@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
 import { LuSearch } from 'react-icons/lu'
-import { PROGRAM_AUDIENCES, PROGRAM_ORDERS, programAudiences, sortPrograms } from '../../../src_admin/data/programs'
+import { PROGRAM_AUDIENCES, PROGRAM_ORDERS, PROGRAM_STATE_FILTERS, programAudiences, programNoticeState, sortPrograms } from '../../../src_admin/data/programs'
 import type { ProgramAudience, ProgramOrder } from '../../../src_admin/data/programs'
 import { PROGRAM_STATUSES, programStatusLabel } from '../../../src_admin/data/schema/program'
 import type { Program, ProgramStatus } from '../../../src_admin/data/schema/program'
@@ -29,6 +29,7 @@ export default function ProgramBrowser({ programs, onSelect, empty, actions, wis
   const [query, setQuery] = useState('')
   const [audience, setAudience] = useState<ProgramAudience | typeof ALL>(ALL)
   const [status, setStatus] = useState<ProgramStatus | typeof ALL>(ALL)
+  const [stateFilter, setStateFilter] = useState<(typeof PROGRAM_STATE_FILTERS)[number] | null>(null)
   const [order, setOrder] = useState<ProgramOrder>('recommended')
 
   const list = useMemo(() => {
@@ -36,11 +37,12 @@ export default function ProgramBrowser({ programs, onSelect, empty, actions, wis
     const filtered = programs.filter(p => {
       if (audience !== ALL && !programAudiences(p).some(a => a.value === audience)) return false
       if (status !== ALL && p.status !== status) return false
+      if (stateFilter && !stateFilter.states.includes(programNoticeState(p))) return false
       if (q && !`${p.title} ${p.desc} ${p.location}`.toLowerCase().includes(q)) return false
       return true
     })
     return sortPrograms(filtered, order)
-  }, [programs, query, audience, status, order])
+  }, [programs, query, audience, status, stateFilter, order])
 
   return (
     <div className="pb">
@@ -65,6 +67,19 @@ export default function ProgramBrowser({ programs, onSelect, empty, actions, wis
                 onClick={() => setAudience(a.value)}
               >
                 {a.label}
+              </button>
+            ))}
+            {/* 모집 상태 — 다시 누르면 해제된다. 상태는 마감일·정원까지 본 파생값이다. */}
+            <span className="pb-tabs-divider" aria-hidden="true" />
+            {PROGRAM_STATE_FILTERS.map(f => (
+              <button
+                key={f.value}
+                type="button"
+                className={`pb-tab${stateFilter?.value === f.value ? ' active' : ''}`}
+                aria-pressed={stateFilter?.value === f.value}
+                onClick={() => setStateFilter(cur => (cur?.value === f.value ? null : f))}
+              >
+                {f.label}
               </button>
             ))}
           </div>

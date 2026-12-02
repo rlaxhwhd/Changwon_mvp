@@ -6,12 +6,12 @@ import { safeHtml } from '../../../shared/safeHtml'
 import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import {
-  activeRound, getProgramById, isProgramClosed, noticeStatusLabel, programApplyStatus, programCapacity, programDdayLabel, programRounds,
+  activeRound, getProgramById, isProgramClosed, programNoticeState, programNoticeStateLabel, programApplyStatus, programCapacity, programDdayLabel, programRounds,
   programSelectionStatus,
 } from '../../../src_admin/data/programs'
 import type { Program, ProgramRound } from '../../../src_admin/data/schema/program'
 import { ROADMAP_ENTRY_LABEL } from '../../data/schema/roadmap'
-import { categoryLabel, programStatusLabel } from '../../../src_admin/data/schema/program'
+import { categoryLabel } from '../../../src_admin/data/schema/program'
 import { typeLabel } from '../../data/careerProcess'
 import { isWished as isWishedStore, toggleWish as toggleWishStore } from '../../data/wishlist'
 import { useStore } from '../../../shared/useRoadmapStore'
@@ -100,7 +100,7 @@ export default function ProgramNotice({ programId, backTo, action, showWish = fa
   const closed = isProgramClosed(program)
   const dday = programDdayLabel({ status: program.status, endDate: current.endDate, endTime: current.endTime })
   // 상단 태그·상태 줄은 저장값이 아니라 보정된 상태를 쓴다 — 한 화면이 두 말을 하면 안 된다.
-  const statusLabel = programStatusLabel(noticeStatusLabel(program))
+  const statusLabel = programNoticeStateLabel(programNoticeState(program))
   const categoryText = categoryLabel(program.category)
   const applied = program.applyCount
 
