@@ -1,26 +1,29 @@
 // ─────────────────────────────────────────────────────────────────────────────
-// 통계 대시보드 차트 키트 — 라이브러리 없이 SVG·CSS 로 그린다(차트 라이브러리 미사용 방침).
-// 색은 의미색 7종 토큰만 쓴다(DESIGN.md). 계열 색은 고정 순서(blue→green→orange→purple→teal→red),
-// 유형(T1~T6)은 typeColorVar — 엔티티가 색을 갖고, 필터로 줄어도 색이 바뀌지 않는다.
-// 모든 차트는 호버 툴팁 + 「표」 보기(ChartCard)로 값을 색 없이도 읽을 수 있다.
+// 통계 대시보드 차트 키트 — 차트 본체는 ztd-charts(2026-11-30 도입)로 그린다.
+// ztd 방식: 한 항목만 강조색(admin primary), 나머지는 회색 — 무엇을 봐야 하는지 한눈에.
+// 카드 틀(제목·「표」 전환·빈 상태)과 KPI 타일은 admin 디자인 그대로 둔다.
 // ─────────────────────────────────────────────────────────────────────────────
-import { useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
+import {
+  BarChart, BulletChart, FunnelChart, Heatmap as ZtdHeatmap, LineChart as ZtdLineChart,
+  SegmentedBar as ZtdSegmentedBar, ThemeProvider, type ChartTheme,
+} from 'ztd-charts'
 import type { Bucket, MonthSeries } from '../../data/statsOverview'
-
-export const SERIES_COLORS = ['var(--blue)', 'var(--green)', 'var(--orange)', 'var(--purple)', 'var(--teal)', 'var(--red)']
-export const seriesColor = (i: number) => SERIES_COLORS[i % SERIES_COLORS.length]
 
 const fmt = (n: number) => n.toLocaleString('ko-KR')
 export const monthLabel = (key: string) => `${Number(key.slice(5))}월`
-const yearOf = (key: string) => key.slice(2, 4)
 
-/** y축 눈금 — 최대값을 깔끔한 수로 올리고 4칸으로 나눈다 */
-function niceMax(max: number): number {
-  if (max <= 4) return 4
-  const need = Math.ceil(max / 4)
-  const pow = 10 ** Math.floor(Math.log10(need))
-  const step = [1, 2, 2.5, 5, 10].map(s => s * pow).find(s => s >= need && Number.isInteger(s)) ?? need
-  return step * 4
+/** admin 토큰(index.css :root)의 실제 값 — ztd 가 대비를 계산하므로 var() 가 아닌 hex 로 준다. */
+const ADMIN_CHART_THEME: Partial<ChartTheme> = {
+  bg: '#FFFFFF', panel: '#FFFFFF', ink: '#1D2433', muted: '#5F6B7A',
+  accent: '#157A52', accentText: '#157A52', onAccent: '#FFFFFF', tint: 'rgba(21, 122, 82, 0.12)',
+  line: '#E2E6EC', line2: '#F1F3F6', lift: '#F1F3F6',
+  fontFamily: "'Pretendard Variable', 'Pretendard', 'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif",
+}
+
+/** 통계 화면 전체를 감싼다 — 차트마다 테마·한국어 형식을 따로 주지 않도록. */
+export function ChartTheme({ children }: { children: ReactNode }) {
+  return <ThemeProvider base="light" theme={ADMIN_CHART_THEME} locale="ko-KR">{children}</ThemeProvider>
 }
 
 // ── 카드 + 표 전환 ──────────────────────────────────────────────────────────
@@ -52,236 +55,75 @@ export function ChartCard({ title, caption, table, children, wide }: {
   )
 }
 
-export function Legend({ items }: { items: { label: string; color: string; kind?: 'line' | 'rect' }[] }) {
-  return (
-    <ul className="sd-legend">
-      {items.map(it => <li key={it.label}><i className={it.kind === 'line' ? 'sd-key-line' : 'sd-key-rect'} style={{ background: it.color }} />{it.label}</li>)}
-    </ul>
-  )
+interface SeriesInput { key: string; label: string; values: number[] }
+
+/** 한 해 안이면 「3월」, 해를 넘기면 「'25.12월」 — x 라벨은 겹치면 안 된다. */
+function monthAxis(months: string[]): string[] {
+  const oneYear = months.every(m => m.slice(0, 4) === months[0]?.slice(0, 4))
+  return months.map(m => oneYear ? monthLabel(m) : `'${m.slice(2, 4)}.${monthLabel(m)}`)
 }
 
-function Tooltip({ x, title, rows }: { x: number; title: string; rows: { label: string; value: string; color?: string }[] }) {
-  return (
-    <div className="sd-tip" role="status" style={{ left: `${x}%` }}>
-      <strong>{title}</strong>
-      {rows.map(r => <span key={r.label}>{r.color && <i style={{ background: r.color }} />}<b>{r.value}</b>{r.label}</span>)}
-    </div>
-  )
-}
+/** 계열 배열 → ztd 넓은 표(행 = 범주, 열 = 계열 라벨) */
+const wideRows = (xs: string[], series: SeriesInput[]) =>
+  xs.map((x, i) => Object.fromEntries([['x', x], ...series.map(s => [s.label, s.values[i] ?? 0])]))
+
+const PLOT_H = 260
+const rowsHeight = (n: number) => Math.max(120, n * 36 + 36)
 
 // ── 세로 막대(월별·구간) ─────────────────────────────────────────────────────
-const H = 240, PAD = { l: 40, r: 12, t: 12, b: 32 }
-const plotH = H - PAD.t - PAD.b
-
-/** 카드 폭을 그대로 viewBox 폭으로 쓴다 — SVG 가 늘어나며 글자·막대가 함께 커지지 않도록. */
-function useWidth(ref: React.RefObject<HTMLDivElement | null>): number {
-  const [width, setWidth] = useState(640)
-  useLayoutEffect(() => {
-    const el = ref.current
-    if (!el) return
-    const update = () => setWidth(Math.max(320, Math.round(el.getBoundingClientRect().width)))
-    update()
-    const observer = new ResizeObserver(update)
-    observer.observe(el)
-    return () => observer.disconnect()
-  }, [ref])
-  return width
-}
-
-interface SeriesInput { key: string; label: string; values: number[]; color?: string }
-
-const monthTitle = (m: string) => `${m.slice(0, 4)}년 ${monthLabel(m)}`
-const axisLabel = (c: string, i: number, all: string[], isMonths?: boolean) =>
-  isMonths ? `${monthLabel(c)}${i === 0 || c.slice(0, 4) !== all[i - 1].slice(0, 4) ? ` '${yearOf(c)}` : ''}` : c
-
-function GridLines({ max, y, W }: { max: number; y: (v: number) => number; W: number }) {
-  return <>{[0, 1, 2, 3, 4].map(i => { const v = (max / 4) * i; return (
-    <g key={i}><line className="sd-grid" x1={PAD.l} x2={W - PAD.r} y1={y(v)} y2={y(v)} />
-      <text className="sd-tick" x={PAD.l - 6} y={y(v) + 4} textAnchor="end">{fmt(v)}</text></g>) })}</>
-}
-
-export function ColumnChart({ categories, series, isMonths }: { categories: string[]; series: SeriesInput[]; isMonths?: boolean }) {
-  const [hover, setHover] = useState<number | null>(null)
-  const ref = useRef<HTMLDivElement>(null)
-  const W = useWidth(ref), plotW = W - PAD.l - PAD.r
-  const max = niceMax(Math.max(0, ...series.flatMap(s => s.values)))
-  const n = categories.length || 1
-  const band = plotW / n
-  const barW = Math.max(4, Math.min(24, (band - 8) / series.length - 2))
-  const groupW = series.length * (barW + 2) - 2
-  const y = (v: number) => PAD.t + plotH - (v / max) * plotH
-  return (
-    <div className="sd-plot" ref={ref} onMouseLeave={() => setHover(null)}>
-      <svg viewBox={`0 0 ${W} ${H}`} width={W} height={H} role="img" aria-label="세로 막대 그래프">
-        <GridLines max={max} y={y} W={W} />
-        {categories.map((c, ci) => {
-          const x0 = PAD.l + band * ci + (band - groupW) / 2
-          return (
-            <g key={c} onMouseEnter={() => setHover(ci)}>
-              <rect className={`sd-band${hover === ci ? ' hover' : ''}`} x={PAD.l + band * ci} y={PAD.t} width={band} height={plotH} />
-              {series.map((s, si) => { const v = s.values[ci] ?? 0; const h = Math.max(0, PAD.t + plotH - y(v)); return (
-                <rect key={s.key} className="sd-bar" x={x0 + si * (barW + 2)} y={y(v)} width={barW} height={h}
-                  rx={h > 4 ? 4 : 0} fill={s.color ?? seriesColor(si)} />) })}
-              <text className="sd-tick" x={PAD.l + band * ci + band / 2} y={H - 10} textAnchor="middle">{axisLabel(c, ci, categories, isMonths)}</text>
-            </g>)
-        })}
-        <line className="sd-axis" x1={PAD.l} x2={W - PAD.r} y1={PAD.t + plotH} y2={PAD.t + plotH} />
-      </svg>
-      {hover !== null && <Tooltip x={((PAD.l + band * hover + band / 2) / W) * 100} title={isMonths ? monthTitle(categories[hover]) : categories[hover]}
-        rows={series.map((s, i) => ({ label: s.label, value: fmt(s.values[hover] ?? 0), color: s.color ?? seriesColor(i) }))} />}
-      {series.length > 1 && <Legend items={series.map((s, i) => ({ label: s.label, color: s.color ?? seriesColor(i) }))} />}
-    </div>
-  )
+export function ColumnChart({ categories, series, isMonths, unit = '건' }: {
+  categories: string[]; series: SeriesInput[]; isMonths?: boolean; unit?: string
+}) {
+  const xs = isMonths ? monthAxis(categories) : categories
+  return <BarChart data={wideRows(xs, series)} x="x" y={series.map(s => s.label)} unit={unit} height={PLOT_H} />
 }
 
 // ── 선(월별 추이) ───────────────────────────────────────────────────────────
-export function LineChart({ months, series }: { months: string[]; series: SeriesInput[] }) {
-  const [hover, setHover] = useState<number | null>(null)
-  const gradId = useId()
-  const ref = useRef<HTMLDivElement>(null)
-  const W = useWidth(ref), plotW = W - PAD.l - PAD.r
-  const max = niceMax(Math.max(0, ...series.flatMap(s => s.values)))
-  const n = months.length
-  const slot = n > 1 ? plotW / (n - 1) : plotW
-  const x = (i: number) => n === 1 ? PAD.l + plotW / 2 : PAD.l + slot * i
-  const y = (v: number) => PAD.t + plotH - (v / max) * plotH
-  const path = (vals: number[]) => vals.map((v, i) => `${i ? 'L' : 'M'}${x(i)} ${y(v)}`).join(' ')
-  const first = series[0]?.color ?? seriesColor(0)
-  return (
-    <div className="sd-plot" ref={ref} onMouseLeave={() => setHover(null)}>
-      <svg viewBox={`0 0 ${W} ${H}`} width={W} height={H} role="img" aria-label="선 그래프">
-        <defs><linearGradient id={gradId} x1="0" x2="0" y1="0" y2="1">
-          <stop offset="0" stopColor={first} stopOpacity="0.18" /><stop offset="1" stopColor={first} stopOpacity="0" /></linearGradient></defs>
-        <GridLines max={max} y={y} W={W} />
-        {series.length === 1 && n > 1 && <path d={`${path(series[0].values)} L${x(n - 1)} ${y(0)} L${x(0)} ${y(0)} Z`} fill={`url(#${gradId})`} />}
-        {hover !== null && <line className="sd-crosshair" x1={x(hover)} x2={x(hover)} y1={PAD.t} y2={PAD.t + plotH} />}
-        {series.map((s, si) => (
-          <g key={s.key}>
-            <path className="sd-line" d={path(s.values)} stroke={s.color ?? seriesColor(si)} />
-            {s.values.map((v, i) => <circle key={i} className="sd-dot" cx={x(i)} cy={y(v)} r={hover === i ? 5 : 4} fill={s.color ?? seriesColor(si)} />)}
-          </g>))}
-        {months.map((m, i) => (
-          <g key={m} onMouseEnter={() => setHover(i)}>
-            <rect className="sd-band-hit" x={x(i) - slot / 2} y={PAD.t} width={slot} height={plotH} />
-            <text className="sd-tick" x={x(i)} y={H - 10} textAnchor="middle">{axisLabel(m, i, months, true)}</text>
-          </g>))}
-        <line className="sd-axis" x1={PAD.l} x2={W - PAD.r} y1={PAD.t + plotH} y2={PAD.t + plotH} />
-      </svg>
-      {hover !== null && <Tooltip x={(x(hover) / W) * 100} title={monthTitle(months[hover])}
-        rows={series.map((s, i) => ({ label: s.label, value: fmt(s.values[hover] ?? 0), color: s.color ?? seriesColor(i) }))} />}
-      {series.length > 1 && <Legend items={series.map((s, i) => ({ label: s.label, color: s.color ?? seriesColor(i), kind: 'line' }))} />}
-    </div>
-  )
+export function LineChart({ months, series, unit = '건' }: { months: string[]; series: SeriesInput[]; unit?: string }) {
+  return <ZtdLineChart data={wideRows(months, series)} x="x" y={series.map(s => s.label)} xType="date" zero curve="linear"
+    area={series.length === 1} unit={unit} height={PLOT_H} />
 }
 
-// ── 가로 순위 막대(한 색) ────────────────────────────────────────────────────
-export function RankedBars({ items, color = seriesColor(0), colorOf, unit = '건' }: {
-  items: Bucket[]; color?: string; colorOf?: (key: string) => string; unit?: string
+// ── 가로 순위 막대 ───────────────────────────────────────────────────────────
+export function RankedBars({ items, unit = '건' }: { items: Bucket[]; unit?: string }) {
+  return <BarChart data={items.map(b => ({ x: b.label, y: b.count }))} orientation="horizontal" unit={unit}
+    height={rowsHeight(items.length)} />
+}
+
+// ── 가로 누적 막대(완료/미완료 등) ───────────────────────────────────────────
+export function StackedBars({ rows, series, unit = '칸' }: {
+  rows: { label: string; values: number[] }[]; series: string[]; unit?: string
 }) {
-  const max = Math.max(1, ...items.map(i => i.count))
-  return (
-    <ul className="sd-hbars">
-      {items.map(it => (
-        <li key={it.key} title={`${it.label} ${fmt(it.count)}${unit}`}>
-          <span className="sd-hbar-label">{it.label}</span>
-          <span className="sd-hbar-track"><i style={{ width: `${(it.count / max) * 100}%`, background: colorOf ? colorOf(it.key) : color }} /></span>
-          <strong className="sd-hbar-value">{fmt(it.count)}</strong>
-        </li>))}
-    </ul>
-  )
+  return <BarChart data={rows.map(r => Object.fromEntries([['x', r.label], ...series.map((s, i) => [s, r.values[i] ?? 0])]))}
+    x="x" y={series} layout="stacked" orientation="horizontal" unit={unit} height={rowsHeight(rows.length)} />
 }
 
-// ── 가로 누적 막대(2계열: 완료/미완료 등) ────────────────────────────────────
-export function StackedBars({ rows, series }: {
-  rows: { label: string; values: number[] }[]; series: { label: string; color: string }[]
-}) {
-  const max = Math.max(1, ...rows.map(r => r.values.reduce((a, b) => a + b, 0)))
-  return (
-    <div>
-      <ul className="sd-hbars">
-        {rows.map(r => { const total = r.values.reduce((a, b) => a + b, 0); return (
-          <li key={r.label} title={`${r.label} · ${series.map((s, i) => `${s.label} ${fmt(r.values[i])}`).join(' · ')}`}>
-            <span className="sd-hbar-label">{r.label}</span>
-            <span className="sd-hbar-track sd-hbar-stack">
-              {r.values.map((v, i) => v > 0 && <i key={i} style={{ width: `${(v / max) * 100}%`, background: series[i].color }} />)}
-            </span>
-            <strong className="sd-hbar-value">{fmt(total)}</strong>
-          </li>) })}
-      </ul>
-      <Legend items={series} />
-    </div>
-  )
+// ── 분할 막대(전체 대비 비중) ────────────────────────────────────────────────
+export function SegmentedBar({ items, unit = '건' }: { items: Bucket[]; unit?: string }) {
+  return <ZtdSegmentedBar data={items.filter(b => b.count > 0).map(b => ({ label: b.label, value: b.count }))} unit={unit} />
 }
 
-// ── 분할 막대(전체 대비 비중, 28px) ──────────────────────────────────────────
-export function SegmentedBar({ items, colorOf }: { items: Bucket[]; colorOf: (key: string, index: number) => string }) {
-  const total = items.reduce((a, b) => a + b.count, 0)
-  return (
-    <div>
-      <div className="sd-seg" role="img" aria-label={items.map(i => `${i.label} ${i.count}`).join(', ')}>
-        {items.map((it, i) => { if (!it.count) return null; const share = total ? (it.count / total) * 100 : 0; return (
-          <span key={it.key} className="sd-seg-part" style={{ width: `${share}%`, background: colorOf(it.key, i) }}
-            title={`${it.label} ${fmt(it.count)} (${share.toFixed(1)}%)`}>
-            {share >= 12 && <em>{Math.round(share)}%</em>}
-          </span>) })}
-      </div>
-      <ul className="sd-legend sd-legend-figs">
-        {items.map((it, i) => <li key={it.key}><i className="sd-key-rect" style={{ background: colorOf(it.key, i) }} />{it.label}<b>{fmt(it.count)}</b></li>)}
-      </ul>
-    </div>
-  )
-}
-
-// ── 히트맵(요일 × 시간) — 한 색(blue) 밝음→진함 ───────────────────────────────
+// ── 히트맵(요일 × 시간) ──────────────────────────────────────────────────────
 const DOWS = ['월', '화', '수', '목', '금', '토', '일']
 export function Heatmap({ cells }: { cells: { dow: number; hour: number; count: number }[] }) {
   const lo = Math.min(9, ...cells.map(c => c.hour))
   const hi = Math.max(18, ...cells.map(c => c.hour))
   const hours = Array.from({ length: hi - lo + 1 }, (_, i) => lo + i)
-  const max = Math.max(1, ...cells.map(c => c.count))
   const at = (d: number, h: number) => cells.find(c => c.dow === d && c.hour === h)?.count ?? 0
-  return (
-    <div className="sd-heat" style={{ gridTemplateColumns: `32px repeat(${hours.length}, 1fr)` }}>
-      <span />
-      {hours.map(h => <span key={h} className="sd-heat-tick">{h}시</span>)}
-      {DOWS.map((name, i) => [
-        <span key={`${name}-h`} className="sd-heat-tick">{name}</span>,
-        ...hours.map(h => { const v = at(i + 1, h); return (
-          <span key={`${name}-${h}`} className="sd-heat-cell" tabIndex={v ? 0 : -1} title={`${name}요일 ${h}시 · ${fmt(v)}건`}
-            style={{ background: v ? `rgba(59,130,246,${(0.15 + 0.75 * (v / max)).toFixed(2)})` : undefined }}>{v > 0 && v === max ? v : ''}</span>) }),
-      ])}
-    </div>
-  )
+  // 빈 칸도 행으로 준다 — 없으면 ztd 가 그 요일·시간 칸을 그리지 않는다.
+  const data = DOWS.flatMap((name, i) => hours.map(h => ({ x: `${h}시`, y: name, value: at(i + 1, h) })))
+  return <ZtdHeatmap data={data} unit="건" />
 }
 
-// ── 미터 목록(정원 대비) ─────────────────────────────────────────────────────
-export function MeterList({ rows }: { rows: { label: string; value: number; limit: number | null; detail?: string }[] }) {
-  return (
-    <ul className="sd-meters">
-      {rows.map(r => { const ratio = r.limit ? Math.min(100, (r.value / r.limit) * 100) : 0; return (
-        <li key={r.label} title={`${r.label} ${fmt(r.value)}${r.limit ? ` / ${fmt(r.limit)}` : ''}`}>
-          <div className="sd-meter-head"><span>{r.label}</span><strong>{fmt(r.value)}<em>{r.limit ? ` / ${fmt(r.limit)}` : ''}</em></strong></div>
-          <span className="sd-meter-track"><i style={{ width: `${ratio}%` }} className={ratio >= 100 ? 'full' : ''} /></span>
-          {r.detail && <small>{r.detail}</small>}
-        </li>) })}
-    </ul>
-  )
+// ── 정원 대비(실적 vs 목표) ──────────────────────────────────────────────────
+export function MeterList({ rows, unit = '명' }: { rows: { label: string; value: number; limit: number | null }[]; unit?: string }) {
+  return <BulletChart data={rows.map(r => ({ label: r.label, value: r.value, target: r.limit ?? undefined }))}
+    unit={unit} height={rowsHeight(rows.length) + 20} />
 }
 
-// ── 퍼널(순서가 있는 단계) — 한 색의 밝기 단계 + 전 단계 대비 전환율 ──────────
-export function FunnelBars({ steps, color = 'var(--blue)' }: { steps: Bucket[]; color?: string }) {
-  const max = Math.max(1, ...steps.map(s => s.count))
-  return (
-    <ol className="sd-funnel">
-      {steps.map((s, i) => { const prev = steps[i - 1]?.count; const conv = prev ? Math.round((s.count / prev) * 100) : null; return (
-        <li key={s.key} title={`${s.label} ${fmt(s.count)}${conv === null ? '' : ` · 전 단계의 ${conv}%`}`}>
-          <span className="sd-hbar-label">{s.label}</span>
-          <span className="sd-funnel-track"><i style={{ width: `${(s.count / max) * 100}%`, background: color, opacity: 1 - i * 0.16 }} /></span>
-          <strong className="sd-hbar-value">{fmt(s.count)}</strong>
-          <small>{conv === null ? '' : `${conv}%`}</small>
-        </li>) })}
-    </ol>
-  )
+// ── 퍼널(순서가 있는 단계) — 전 단계 대비 전환율, 가장 낮은 전환 단계를 강조 ──
+export function FunnelBars({ steps, unit = '건', flow }: { steps: Bucket[]; unit?: string; flow?: 'down' | 'right' }) {
+  return <FunnelChart data={steps.map(s => ({ label: s.label, value: s.count }))} unit={unit} flow={flow} />
 }
 
 // ── KPI 타일 ────────────────────────────────────────────────────────────────

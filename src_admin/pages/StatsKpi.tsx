@@ -1,6 +1,7 @@
-import { useState, type CSSProperties } from 'react'
+import { useState } from 'react'
 import { LuFileDown } from 'react-icons/lu'
 import { downloadXlsx } from '../../shared/xlsx'
+import { ChartTheme, FunnelBars } from '../components/charts/StatsCharts'
 import StatsFilterBar from '../components/StatsFilterBar'
 import { getActiveUser } from '../data/staff'
 import { defaultStatsFilters, type StatsFilters } from '../data/statsOverview'
@@ -9,7 +10,7 @@ import { formatKpiTarget, formatKpiValue, KPI_STATUS_LABEL, kpiReportRows, useKp
 // ─────────────────────────────────────────────────────────────────────────
 // KPI통계(/stats/kpi, 2026-11-23) — CARE+7 7단계 참여 퍼널 + 단계별 KPI 목표 대비 실적 표.
 // 사용자 사진(DC-AD-HOME-001)을 따른다. 퍼널·자동 진단·지표값은 전부 /stats/kpi 가 준다.
-// 7단계 색은 고정 순서(엔티티=색) — 필터로 값이 바뀌어도 색은 그대로.
+// 퍼널은 ztd-charts FunnelChart(가장 낮은 전환 단계를 강조). 표의 7단계 색은 고정 순서(엔티티=색).
 // ─────────────────────────────────────────────────────────────────────────
 
 const STAGE_COLORS = ['var(--blue)', 'var(--teal)', 'var(--green)', 'var(--orange)', 'var(--purple)', 'var(--yellow)', 'var(--red)']
@@ -19,7 +20,6 @@ export default function StatsKpi() {
   const [filters, setFilters] = useState<StatsFilters>(defaultStatsFilters)
   const set = (patch: Partial<StatsFilters>) => setFilters(f => ({ ...f, ...patch }))
   const { data, error, loading, refresh } = useKpiStats(filters, me.id)
-  const max = Math.max(1, ...(data?.funnel.map(s => s.count ?? 0) ?? []))
 
   return (
     <div className="admin-page sd-page">
@@ -44,16 +44,11 @@ export default function StatsKpi() {
         <div className={`sd-body${loading ? ' is-loading' : ''}`} aria-busy={loading}>
           <section className="sd-card">
             <header className="sd-card-head"><div><h3>7단계 참여 퍼널 — 어디서 학생이 이탈하는가</h3><p>재학생 중 각 단계를 한 번이라도 지난 학생 수 · 누적 현황(기간 필터 미적용)</p></div></header>
-            <ol className="kpi-funnel" aria-label="7단계 참여 퍼널">
-              {data.funnel.map((s, i) => (
-                <li key={s.key} className={`kpi-funnel-stage${s.count === null ? ' is-na' : ''}`}
-                  style={{ '--h': `${s.count === null ? 18 : Math.max(18, (s.count / max) * 100)}%`, '--c': STAGE_COLORS[i] } as CSSProperties}
-                  title={`${s.label} ${s.count === null ? '집계 전' : `${s.count.toLocaleString()}명`}`}>
-                  <span className="kpi-funnel-bar"><i /></span>
-                  <span className="kpi-funnel-label">{s.label}</span>
-                  <strong className="kpi-funnel-value">{s.count === null ? '집계 전' : s.count.toLocaleString()}</strong>
-                </li>))}
-            </ol>
+            <ChartTheme>
+              <FunnelBars flow="right" unit="명" steps={data.funnel.flatMap(s => s.count === null ? [] : [{ key: s.key, label: s.label, count: s.count }])} />
+            </ChartTheme>
+            {data.funnel.some(s => s.count === null) && (
+              <p className="kpi-na-note">집계 전 단계: {data.funnel.filter(s => s.count === null).map(s => s.label).join(' · ')} — 원천 자료가 들어오면 퍼널에 이어 붙습니다.</p>)}
             {data.diagnosis && (
               <p className="kpi-diagnosis"><strong>자동 진단</strong> — {data.diagnosis.fromStage}단계({data.diagnosis.fromLabel}) → {data.diagnosis.toStage}단계({data.diagnosis.toLabel}) 구간
                 전환율 <b>{data.diagnosis.rate}%</b>로 전 구간 중 최저입니다. {data.diagnosis.toLabel} 단계의 공급·연계가 충분한지 점검이 필요합니다.</p>)}
