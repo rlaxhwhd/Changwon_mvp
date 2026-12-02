@@ -224,6 +224,33 @@ def test_student_list_picks_up_completion_and_opens_result(client, fake):
     assert client.post(result, headers={**headers('changwon'), **ORIGIN}).status_code == 404
 
 
+def test_deep_auto_rejection_closes_request_and_allows_reapply(client, fake):
+    # Deep 은 신청 후 7일 안에 컨설팅하지 않으면 자동으로 「반려」로 바꾼다(195). 상담사 목록만 열어도 반영된다.
+    staff, res = make_staff(), resume(client)
+    request_id = apply(client, res['id'], staff['alias']).json()['id']
+    next(iter(fake.applications.values()))['status'] = '반려'
+    listed = client.get('/api/v1/resume-consults?status=REJECTED', headers=headers(staff['alias'])).json()
+    assert [r['id'] for r in listed['items']] == [request_id] and listed['items'][0]['closedAt']
+    assert client.get('/api/v1/resume-consults?status=REQUESTED', headers=headers(staff['alias'])).json()['totalCount'] == 0
+    mine = client.get('/api/v1/resume-consults/mine', headers=headers('chaewon')).json()
+    assert next(r for r in mine if r['id'] == request_id)['status'] == 'REJECTED'
+    events = db('SELECT action,actor_uid FROM dc.resume_consult_event WHERE request_id=%s ORDER BY occurred_at', (request_id,))
+    assert [e['action'] for e in events] == ['REQUEST', 'REJECT']
+    assert events[1]['actor_uid'] is None   # Deep 자동 반려 — 상담사가 반려한 것으로 적지 않는다
+    # 반려된 자소서는 다시 신청할 수 있다.
+    assert apply(client, res['id'], staff['alias']).status_code == 201
+
+
+def test_student_list_picks_up_rejection(client, fake):
+    staff = make_staff()
+    request_id = apply(client, resume(client)['id'], staff['alias']).json()['id']
+    next(iter(fake.applications.values()))['status'] = '반려'
+    mine = client.get('/api/v1/resume-consults/mine', headers=headers('chaewon')).json()
+    assert next(r for r in mine if r['id'] == request_id)['status'] == 'REJECTED'
+    sync = client.post(f'/api/v1/resume-consults/{request_id}/sync', headers=headers(staff['alias'])).json()
+    assert sync['status'] == 'REJECTED'   # 이미 닫힘 — 멱등
+
+
 def test_snapshot_survives_resume_edit(client, fake):
     staff, res = make_staff(), resume(client)
     request_id = apply(client, res['id'], staff['alias']).json()['id']

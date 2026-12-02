@@ -22,7 +22,8 @@ const when = (iso: string | null) =>
 const gradeText = (grade: number | null) => (grade ? ` · ${grade}학년` : '')
 
 const TABS: { value: ResumeConsultStatus | ''; label: string }[] = [
-  { value: 'REQUESTED', label: '신청됨' }, { value: 'DONE', label: '컨설팅 완료' }, { value: '', label: '전체' },
+  { value: 'REQUESTED', label: '신청됨' }, { value: 'DONE', label: '컨설팅 완료' }, { value: 'REJECTED', label: '반려' },
+  { value: '', label: '전체' },
 ]
 
 export default function ResumeConsults() {
@@ -149,7 +150,8 @@ export function ResumeConsultDetailPage() {
             {detail.student.name} ({detail.student.studentNo}) · {detail.student.major}{gradeText(detail.student.grade)} · {when(detail.requestedAt)} 신청
           </p>}
         </div>
-        {detail && detail.status !== 'CANCELLED' && (
+        {/* 반려(Deep 이 7일 뒤 자동 처리)된 신청은 Deep 이 작업 화면을 열어 주지 않는다(409 not_workable). */}
+        {detail && (detail.status === 'REQUESTED' || detail.status === 'DONE') && (
           <div className="rc-head-actions">
             {detail.status === 'REQUESTED' && (
               <button type="button" className="admin-btn" disabled={busy} onClick={sync}><LuRefreshCw /> 상태 새로고침</button>
@@ -181,6 +183,7 @@ export function ResumeConsultDetailPage() {
             <div className="rc-resume-head">
               <span className={`rc-status is-${detail.status.toLowerCase()}`}>{RESUME_CONSULT_STATUS_LABEL[detail.status]}</span>
               {detail.closedAt && <span className="rc-muted">{when(detail.closedAt)} 처리</span>}
+              {detail.status === 'REJECTED' && <span className="rc-muted">신청 후 7일 안에 컨설팅하지 않아 DeepResume 에서 자동 반려되었습니다.</span>}
             </div>
             <dl className="rc-facts">
               <div><dt>분야</dt><dd>{detail.resume.categoryLabel || '—'}</dd></div>

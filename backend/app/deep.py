@@ -528,6 +528,18 @@ def interview_result(user, result_id):
 
 _consultant_tokens = {}   # staff_uid -> (access_token, monotonic expiry)
 CONSULT_DONE = '컨설팅 완료'
+# 신청 후 7일 안에 컨설팅하지 않으면 Deep 이 자동으로 「반려」로 바꾼다(Deep 측 답변, 2026-12-02 사용자 전달 — 문서에 문자열 없음).
+CONSULT_REJECTED = '반려'
+
+
+def consult_closed(status):
+    """Deep 신청 상태 → 우리 신청을 닫을 (status_code, 이력 action). 진행 중(신청 완료·컨설팅 중)이면 None.
+    반려 문자열은 문서에 없어 '반려' 포함으로 본다 — 다른 상태에는 이 말이 없다."""
+    if status == CONSULT_DONE:
+        return 'DONE', 'COMPLETE'
+    if CONSULT_REJECTED in (status or ''):
+        return 'REJECTED', 'REJECT'
+    return None
 
 
 def consultant_identity(conn, staff_uid):
@@ -633,9 +645,9 @@ def _statuses(response):
     return {str(row.get('id')): str(row.get('status') or '') for row in rows if isinstance(row, dict)}
 
 
-def consultant_statuses(staff_uid):
-    """받은 신청 {Deep 신청 id: 상태}."""
-    return _statuses(consultant_call(staff_uid, 'GET', 'consultant/applications'))
+def consultant_statuses(staff_uid, timeout=20):
+    """받은 신청 {Deep 신청 id: 상태}. 목록 GET 안의 상태 맞추기는 짧은 timeout 으로 부른다."""
+    return _statuses(consultant_call(staff_uid, 'GET', 'consultant/applications', timeout=timeout))
 
 
 def student_statuses(student, timeout=20):

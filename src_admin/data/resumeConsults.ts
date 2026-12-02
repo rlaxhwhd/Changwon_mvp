@@ -4,12 +4,14 @@
 // ─────────────────────────────────────────────────────────────────────────
 import { api, queryString } from '../../shared/api'
 
-export type ResumeConsultStatus = 'REQUESTED' | 'DONE' | 'CANCELLED'
+// REJECTED = DeepResume 이 신청 후 7일 안에 컨설팅되지 않은 신청을 자동 반려한 것(195).
+export type ResumeConsultStatus = 'REQUESTED' | 'DONE' | 'CANCELLED' | 'REJECTED'
 
 export const RESUME_CONSULT_STATUS_LABEL: Record<ResumeConsultStatus, string> = {
   REQUESTED: '신청됨',
   DONE: '컨설팅 완료',
   CANCELLED: '학생 취소',
+  REJECTED: '반려',
 }
 
 export interface ResumeConsultRow {
@@ -32,7 +34,7 @@ export interface ResumeConsultDetail extends Omit<ResumeConsultRow, 'resume'> {
   currentResume: { changed: boolean; deleted: boolean }
   /** 학생이 취소한 신청은 본문을 다시 보여 주지 않는다(null). */
   content: string | null
-  events: { action: 'REQUEST' | 'COMPLETE' | 'CANCEL'; at: string }[]
+  events: { action: 'REQUEST' | 'COMPLETE' | 'CANCEL' | 'REJECT'; at: string }[]
 }
 
 export const loadResumeConsults = (status: ResumeConsultStatus | '', page: number, signal?: AbortSignal) =>

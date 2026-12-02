@@ -49,6 +49,8 @@
 .rcq-history li span:nth-child(2) { color: var(--color-text-muted); }
 .rcq-status { margin-left: auto; font-size: 13px; font-weight: 700; color: var(--color-text-muted); }
 .rcq-status.is-done { color: var(--color-primary); }
+.rcq-status.is-rejected { color: var(--color-danger); }
+.rcq-note { margin: 0 0 8px; font-size: 13px; color: var(--color-text-muted); }
 
 .rcq-result-btn { padding: 6px 12px; border: 1px solid var(--color-primary); border-radius: var(--radius-md, 10px);
   background: #fff; color: var(--color-primary); font-size: 14px; font-weight: 700; cursor: pointer; }

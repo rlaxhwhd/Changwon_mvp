@@ -24,7 +24,7 @@ log = logging.getLogger(__name__)
 router = APIRouter()
 STATUS_TIMEOUT = 5   # 목록 GET 안에서 Deep 상태를 맞출 때의 상한(초) — Deep 이 느려도 화면은 우리 목록으로 뜬다.
 PAGE_SIZE = 20
-STATUSES = ('REQUESTED', 'DONE', 'CANCELLED')
+STATUSES = ('REQUESTED', 'DONE', 'CANCELLED', 'REJECTED')
 NOT_FOUND = '자소서 컨설팅 신청을 찾을 수 없습니다.'
 OPEN_EXISTS = '이 자소서로 진행 중인 컨설팅 신청이 있습니다.'
 
@@ -53,12 +53,38 @@ def parent_origin(request):
     return origin
 
 
-def mark_done(conn, request_ids):
-    """Deep 에서 「컨설팅 완료」로 확인된 진행 중 신청을 닫는다. 조건부 UPDATE 라 여러 번 불러도 한 번만 닫힌다."""
-    for row in conn.execute('''UPDATE dc.resume_consult_request SET status_code='DONE',closed_at=now(),version=version+1
-      WHERE id=ANY(%s) AND status_code='REQUESTED' RETURNING id,counselor_uid''', (list(request_ids),)).fetchall():
-        conn.execute('''INSERT INTO dc.resume_consult_event(request_id,action,actor_uid) VALUES(%s,'COMPLETE',%s)
-          ON CONFLICT DO NOTHING''', (row['id'], row['counselor_uid']))
+OPEN_DEEP_STATUSES = ('신청 완료', '컨설팅 중')   # Deep v8 문서의 진행 중 상태
+
+
+def close_from_deep(open_rows, statuses):
+    """진행 중 신청 {Deep 신청 id: 우리 신청 id} 가운데 Deep 이 닫은 것(컨설팅 완료 → DONE, 7일 자동 반려 → REJECTED)을
+    같은 상태로 닫는다. 조건부 UPDATE 라 여러 번 불러도 한 번만 닫힌다. 닫은 건수를 돌려준다.
+    이력 행위자: COMPLETE = 신청의 상담사(Deep 에서 완료를 누른 사람), REJECT = NULL(Deep 자동 반려 —
+    사람이 한 일이 아니다. 195 CHECK resume_consult_event_system_actor).
+    모르는 상태·Deep 목록에 없는 신청은 경고만 남긴다(Deep 신청 id·상태 문자열만) — 반려 문자열이 문서에 없어,
+    다르면 신청이 조용히 REQUESTED 로 남는 것을 운영에서 알아채게 한다(Astra amendment 195)."""
+    targets = {}
+    for apply_id, request_id in open_rows.items():
+        status = statuses.get(apply_id)
+        target = deep.consult_closed(status)
+        if target:
+            targets[request_id] = target
+        elif status is None:
+            log.warning('resume consult: Deep application %s missing from Deep list', apply_id)
+        elif status not in OPEN_DEEP_STATUSES:
+            log.warning('resume consult: Deep application %s has unknown status %r', apply_id, status)
+    if not targets:
+        return 0
+    closed = 0
+    with pool.connection() as conn:
+        for request_id, (status_code, action) in targets.items():
+            row = conn.execute('''UPDATE dc.resume_consult_request SET status_code=%s,closed_at=now(),version=version+1
+              WHERE id=%s AND status_code='REQUESTED' RETURNING counselor_uid''', (status_code, request_id)).fetchone()
+            if row:
+                conn.execute('''INSERT INTO dc.resume_consult_event(request_id,action,actor_uid) VALUES(%s,%s,%s)
+                  ON CONFLICT DO NOTHING''', (request_id, action, None if action == 'REJECT' else row['counselor_uid']))
+                closed += 1
+    return closed
 
 
 # ── 학생 ─────────────────────────────────────────────────────────────────
@@ -90,10 +116,7 @@ def my_requests(user=Depends(deep_principal)):
             statuses = deep.student_statuses(user, timeout=STATUS_TIMEOUT)
         except deep.DeepError:
             statuses = {}
-        done = [request_id for apply_id, request_id in open_rows.items() if statuses.get(apply_id) == deep.CONSULT_DONE]
-        if done:
-            with pool.connection() as conn:
-                mark_done(conn, done)
+        if statuses and close_from_deep(open_rows, statuses):
             rows = my_rows(user)
     return [mine_dto(r) for r in rows]
 
@@ -195,20 +218,36 @@ def staff_item(row):
             'message': row['message']}
 
 
+def sync_counselor_open(user):
+    """상담사에게 진행 중 신청이 있으면 Deep 상태를 한 번(짧은 상한) 읽어 완료·반려를 닫는다.
+    Deep 이 7일 뒤 자동 반려한 신청은 상담사가 상세를 열지 않아도 목록에서 반려로 보여야 한다. 실패하면 우리 목록대로."""
+    with pool.connection() as conn:
+        open_rows = {r['deep_apply_id']: r['id'] for r in conn.execute('''SELECT id,deep_apply_id FROM dc.resume_consult_request
+          WHERE counselor_uid=%s AND status_code='REQUESTED' ''', (user['intg_uid'],)).fetchall()}
+    if not open_rows or not deep.enabled():
+        return
+    try:
+        statuses = deep.consultant_statuses(user['intg_uid'], timeout=STATUS_TIMEOUT)
+    except deep.DeepError:
+        return
+    close_from_deep(open_rows, statuses)
+
+
 @router.get('/resume-consults')
-def counselor_requests(status: str | None = None, page: int = Query(default=1, ge=1),
-                       user=Depends(principal, scope='function'), conn=Depends(connection, scope='function')):
+def counselor_requests(status: str | None = None, page: int = Query(default=1, ge=1), user=Depends(deep_principal)):
     require_staff(user)
     if status is not None and status not in STATUSES:
         raise HTTPException(422, '알 수 없는 신청 상태입니다.')
+    sync_counselor_open(user)   # Deep 을 부르는 동안 커넥션을 쥐지 않는다
     where, values = 'counselor_uid=%s', [user['intg_uid']]
     if status:
         where, values = where + ' AND status_code=%s', [*values, status]
-    total = conn.execute(f'SELECT count(*) AS n FROM dc.resume_consult_request WHERE {where}', values).fetchone()['n']
-    # 본문(resume_content)은 목록에서 읽지 않는다.
-    rows = conn.execute(f'''SELECT id,status_code,requested_at,closed_at,message,snapshot FROM dc.resume_consult_request
-      WHERE {where} ORDER BY requested_at DESC,id LIMIT %s OFFSET %s''',
-      [*values, PAGE_SIZE, (page - 1) * PAGE_SIZE]).fetchall()
+    with pool.connection() as conn:
+        total = conn.execute(f'SELECT count(*) AS n FROM dc.resume_consult_request WHERE {where}', values).fetchone()['n']
+        # 본문(resume_content)은 목록에서 읽지 않는다.
+        rows = conn.execute(f'''SELECT id,status_code,requested_at,closed_at,message,snapshot FROM dc.resume_consult_request
+          WHERE {where} ORDER BY requested_at DESC,id LIMIT %s OFFSET %s''',
+          [*values, PAGE_SIZE, (page - 1) * PAGE_SIZE]).fetchall()
     return {'items': [staff_item(r) for r in rows], 'totalCount': total, 'page': page}
 
 
@@ -269,17 +308,15 @@ def counselor_session(request_id: str, request: Request, user=Depends(deep_princ
 
 @router.post('/resume-consults/{request_id}/sync')
 def counselor_sync(request_id: str, user=Depends(deep_principal)):
-    """Deep 상태를 읽어 「컨설팅 완료」면 우리 신청을 닫는다(iframe finished 이벤트·상태 새로고침)."""
+    """Deep 상태를 읽어 「컨설팅 완료」·「반려」면 우리 신청을 닫는다(iframe finished 이벤트·상태 새로고침)."""
     require_staff(user)
     require_deep_enabled()
     row = my_assigned(user, request_id)
     if row['status_code'] == 'REQUESTED':
         try:
-            status = deep.consultant_statuses(user['intg_uid']).get(row['deep_apply_id'])
+            statuses = deep.consultant_statuses(user['intg_uid'])
         except deep.DeepError as error:
             raise deep_http(error) from None
-        if status == deep.CONSULT_DONE:
-            with pool.connection() as conn:
-                mark_done(conn, [request_id])
+        close_from_deep({row['deep_apply_id']: request_id}, statuses)
     with pool.connection() as conn:
         return detail(conn, user, request_id, audit=False)

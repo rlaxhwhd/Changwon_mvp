@@ -130,6 +130,9 @@ export default function ResumeConsultRequest() {
           {history.length > 0 && (
             <section className="rcq-history" aria-label="지난 신청">
               <h3>지난 신청</h3>
+              {history.some(row => row.status === 'REJECTED') && (
+                <p className="rcq-note">반려: 신청 후 7일 안에 컨설팅이 진행되지 않아 DeepResume 에서 자동으로 반려된 신청입니다. 다시 신청할 수 있습니다.</p>
+              )}
               <ul>
                 {history.map(row => (
                   <li key={row.id}>

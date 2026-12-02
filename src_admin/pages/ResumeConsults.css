@@ -8,6 +8,7 @@
   background: var(--color-section-bg); color: var(--color-text-secondary); }
 .rc-status.is-requested { background: var(--blue-bg); color: var(--on-blue); }
 .rc-status.is-done { background: var(--color-primary-bg); color: var(--color-primary); }
+.rc-status.is-rejected { background: var(--red-bg); color: var(--on-red); }
 
 .rc-back { display: inline-flex; align-items: center; gap: 6px; margin-bottom: 6px; padding: 0; border: 0; background: none;
   color: var(--color-text-secondary); font-size: 13px; font-weight: 700; cursor: pointer; }

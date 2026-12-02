@@ -6,12 +6,14 @@
 // ─────────────────────────────────────────────────────────────────────────
 import { api } from '../../../shared/api'
 
-export type ResumeConsultStatus = 'REQUESTED' | 'DONE' | 'CANCELLED'
+// REJECTED = DeepResume 이 신청 후 7일 안에 컨설팅되지 않은 신청을 자동 반려한 것(195). 반려 뒤에는 다시 신청할 수 있다.
+export type ResumeConsultStatus = 'REQUESTED' | 'DONE' | 'CANCELLED' | 'REJECTED'
 
 export const RESUME_CONSULT_STATUS_LABEL: Record<ResumeConsultStatus, string> = {
   REQUESTED: '신청됨',
   DONE: '컨설팅 완료',
   CANCELLED: '취소됨',
+  REJECTED: '반려',
 }
 
 export interface ResumeConsult {
