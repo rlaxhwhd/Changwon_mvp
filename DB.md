@@ -777,6 +777,7 @@ LLM 생성 후 본문·근거·모델·입력 스냅샷을 원자적으로 저�
 | 53 | **새벽 복제 시각** (2026-11-30, 0028) | 03:30 로 시작. 전산원 V_BRDB 중계 뷰 갱신 시각을 확인해(사용자에게 요청함) 갱신 직후로 조정한다. 업체 뷰 갱신 주기도 미확인 |
 | 54 | **180·183 핵심역량 뷰 DROP(contract)** (2026-11-30, 0029 C9) | 187 은 expand 단계라 `dc.student_core_competency_combined`(183)·`dc.academic_student_core_competency`(180)를 DEPRECATED COMMENT 만 달고 남겼다(배포 전환 중 옛 API 가 읽는다). **0029 API 가 로컬·서버 모두에 배포된 뒤** 새 마이그레이션에서 183 → 180 순으로 DROP(CASCADE 금지). 함께 고칠 테스트: `tests/contracts/test_core_competency_contract.py` 의 183 뷰 테스트, `tests/test_academic_profile_display.py` 의 180 뷰 테스트, `tests/test_source_sync_migrations.py` T1(185·186 만 적용하도록 범위 지정). 커밋 안 된 0028 배포 점검 스크립트 `_workspace/deploy-nightly-20261130/*.py` 는 두 뷰를 읽으므로 DROP 이후 재사용할 수 없다 |
 | 55 | ~~같은 강좌 반복 이수의 교과 핵심역량 합산~~ (2026-11-30, 0029 Q1) | **해소(2026-11-30, 0029 188)** — 사용자 확정 「마지막 이수만 인정」. 188 이 교과 뷰만 같은 열로 `CREATE OR REPLACE` 했다: 과목 = (학생, `grad_div`, `curi_num`), 가장 늦은 이수(Y) 1건(같은 해는 학기 1 → 3 → 2 → 4)의 배정만 더하고, 그 강좌에 배정이 없으면 0 기여. API·화면 불변. 상세 `.ai/handoff-db/0029-core-competency-course-program-split/amendment-188.md` |
+| 56 | **Deep 계정 키를 학생·교직원이 함께 쓴다** (2026-12-02, 0030) | 교직원 임시 사번 로그인이 DeepResume 에 `university_num`=사번으로 가입한다(학생은 학번). Deep 회원 키는 (서비스, 학교코드, 번호)라 사번이 어떤 학번과 같으면 그 학생 계정으로 로그인된다. 임시 사번 98123·98231 은 학번과 겹치지 않음을 확인했다. **SSO 전환으로 실제 사번을 쓸 때** 학번과의 충돌을 다시 확인하거나 교직원용 접두·별도 학교코드를 Deep 과 정한다. 같은 때 `GET /counselor-profiles` 의 사번 노출과 IP 기준 로그인 제한(throttle)도 정리한다 |
 
 ---
 

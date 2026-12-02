@@ -106,7 +106,26 @@ def forget(uid):
     _tokens.pop(uid, None)
 
 
+def staff_identity(conn, user):
+    """상담사는 사번을 university_num 으로 가입한다(2026-12-02 사용자 확정, 0030). 컨설턴트 권한은 Deep 이 준다."""
+    row = conn.execute('''SELECT s.profile->>'empNo' AS emp_no,s.profile->>'dept' AS dept,p.name FROM dc.staff s
+      JOIN dc.person p USING(intg_uid) WHERE s.intg_uid=%s''', (user['intg_uid'],)).fetchone()
+    number = (row or {}).get('emp_no') or ''
+    if not STUDENT_NO.fullmatch(number):
+        raise DeepError(403, '사번이 확인되는 교직원만 DeepResume을 이용할 수 있습니다.')
+    name = (row['name'] or '').strip()
+    if not name or len(name) > 25:
+        raise DeepError(422, 'DeepResume 가입에 쓸 이름(25자 이내)을 확인할 수 없습니다.')
+    payload = {'university_num': number, 'school_code': settings.deep_school_code.lower(), 'name': name}
+    department = (row['dept'] or '').strip()
+    if department and len(department) <= 100:
+        payload['department'] = department
+    return payload
+
+
 def identity(conn, user):
+    if user['kind'] == 'STAFF':
+        return staff_identity(conn, user)
     row = conn.execute('''SELECT s.student_no,s.major_label,p.name FROM dc.student s
       JOIN dc.person p USING(intg_uid) WHERE s.intg_uid=%s''', (user['intg_uid'],)).fetchone()
     number = (row or {}).get('student_no') or ''

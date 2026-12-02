@@ -819,6 +819,14 @@ input, textarea, select { font-family: var(--font); }
   margin-top: 8px;
   font-size: 14px; font-weight: 800; color: var(--color-primary);
 }
+/* 임시 사번 로그인(0030) */
+.admin-login-emp { padding-bottom: 8px; border-bottom: 1px solid var(--color-border); }
+.admin-login-emp-row { display: grid; grid-template-columns: 1fr 1fr auto; gap: 12px; align-items: end; }
+.admin-login-emp-row .admin-btn { height: 42px; }
+.admin-login-emp-error { margin-top: 10px; font-size: 13px; font-weight: 700; color: var(--red); }
+.admin-login-emp-warn { margin-top: 12px; padding: 12px 14px; border: 1px solid var(--yellow); border-radius: var(--radius-md);
+  background: var(--yellow-bg); color: var(--on-yellow); font-size: 13px; font-weight: 600; line-height: 1.6;
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .admin-login-note { margin-top: 24px; font-size: 13px; font-weight: 600; color: var(--color-text-secondary); }
 
 /* ══════════════════════════════════════════════════════════════════════
