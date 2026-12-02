@@ -137,10 +137,14 @@ export function FunnelBars({ steps, unit = '건', flow }: { steps: Bucket[]; uni
 }
 
 // ── 흐름(비교과 신청 → 선발 → 결과) — ztd 생키: 한 단계에서 여러 갈래로 나뉘는 흐름 ──
-/** 강조는 수료 노드(들어오고 나가는 흐름까지) — 무엇이 끝까지 갔는지 한눈에. */
+/**
+ * 강조는 수료 노드(들어오는 흐름까지) — 무엇이 끝까지 갔는지 한눈에. 색은 index.css .sd-flow-blue.
+ * 같은 열 안 노드 위치는 ztd 가 흐름 크기로 정한다(입력 순서 무관) — 수료가 많으면 위로 올라간다.
+ */
 export function FlowChart({ links, unit = '건', highlight }: { links: FlowLink[]; unit?: string; highlight?: string }) {
-  return <SankeyChart data={links} source="source" target="target" value="value" unit={unit} height={PLOT_H}
-    highlight={highlight} />
+  return <div className="sd-flow-blue">
+    <SankeyChart data={links} source="source" target="target" value="value" unit={unit} height={PLOT_H} highlight={highlight} />
+  </div>
 }
 
 // ── KPI 타일 ────────────────────────────────────────────────────────────────
