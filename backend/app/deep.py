@@ -106,26 +106,7 @@ def forget(uid):
     _tokens.pop(uid, None)
 
 
-def staff_identity(conn, user):
-    """상담사는 사번을 university_num 으로 가입한다(2026-12-02 사용자 확정, 0030). 컨설턴트 권한은 Deep 이 준다."""
-    row = conn.execute('''SELECT s.profile->>'empNo' AS emp_no,s.profile->>'dept' AS dept,p.name FROM dc.staff s
-      JOIN dc.person p USING(intg_uid) WHERE s.intg_uid=%s''', (user['intg_uid'],)).fetchone()
-    number = (row or {}).get('emp_no') or ''
-    if not STUDENT_NO.fullmatch(number):
-        raise DeepError(403, '사번이 확인되는 교직원만 DeepResume을 이용할 수 있습니다.')
-    name = (row['name'] or '').strip()
-    if not name or len(name) > 25:
-        raise DeepError(422, 'DeepResume 가입에 쓸 이름(25자 이내)을 확인할 수 없습니다.')
-    payload = {'university_num': number, 'school_code': settings.deep_school_code.lower(), 'name': name}
-    department = (row['dept'] or '').strip()
-    if department and len(department) <= 100:
-        payload['department'] = department
-    return payload
-
-
 def identity(conn, user):
-    if user['kind'] == 'STAFF':
-        return staff_identity(conn, user)
     row = conn.execute('''SELECT s.student_no,s.major_label,p.name FROM dc.student s
       JOIN dc.person p USING(intg_uid) WHERE s.intg_uid=%s''', (user['intg_uid'],)).fetchone()
     number = (row or {}).get('student_no') or ''
@@ -540,3 +521,153 @@ def interview_result(user, result_id):
             or not isinstance(data.get('TotalResultData'), dict)):
         raise DeepError(502, 'AI 인터뷰 결과 응답을 확인할 수 없습니다.')
     return data
+
+
+# ── 컨설턴트 · 컨설팅(Deep_API v8, 2026-12-02 — 0031 amendment 192) ─────────────────
+# 컨설턴트 = 우리 진로취업상담사, consultant_id = 사번. 컨설턴트 토큰은 학생 토큰과 서로 통용되지 않아 캐시를 나눈다.
+
+_consultant_tokens = {}   # staff_uid -> (access_token, monotonic expiry)
+CONSULT_DONE = '컨설팅 완료'
+
+
+def consultant_identity(conn, staff_uid):
+    row = conn.execute('''SELECT s.profile->>'empNo' AS emp_no,s.profile->>'specialty' AS specialty,
+      s.profile->>'scope' AS scope,COALESCE(s.profile->>'displayName',p.name) AS name
+      FROM dc.staff s JOIN dc.person p USING(intg_uid) WHERE s.intg_uid=%s AND s.role_code='career' ''',
+      (staff_uid,)).fetchone()
+    number = (row or {}).get('emp_no') or ''
+    # Deep 컨설턴트는 학생에게 목록(GET consultants)으로 노출된다 — 진로취업상담사만 가입시킨다(0031 amendment 192).
+    if not STUDENT_NO.fullmatch(number):
+        raise DeepError(403, '사번이 등록된 진로취업상담사만 DeepResume 컨설턴트로 연결할 수 있습니다.')
+    name = (row['name'] or '').strip()
+    if not name or len(name) > 25:
+        raise DeepError(422, 'DeepResume 컨설턴트 이름(25자 이내)을 확인할 수 없습니다.')
+    introduction = ((row['specialty'] or '').strip() or (row['scope'] or '').strip()
+                    or '국립창원대학교 진로취업상담사')
+    return {'consultant_id': number, 'name': name, 'introduction': introduction,
+            'school_code': settings.deep_school_code.lower()}
+
+
+def _consultant_login(payload):
+    headers = {'X-Service-Key': service_key()}
+    with client() as session:
+        response = send(session, 'POST', 'consultant/auth/login', json=payload, headers=headers)
+        if response.status_code == 404:
+            # 자동 가입하지 않는 API — 미가입(404 not_registered)일 때만 가입한다.
+            response = send(session, 'POST', 'consultant/auth/signup', json=payload, headers=headers)
+            if response.status_code == 409:
+                response = send(session, 'POST', 'consultant/auth/login', json=payload, headers=headers)
+                if response.status_code == 404:
+                    raise DeepError(409, '이미 DeepResume에 같은 컨설턴트 정보가 있어 연결하지 못했습니다.')
+    if response.status_code not in (200, 201):
+        raise failure(response)
+    data = body(response)
+    token = data.get('access_token') if isinstance(data, dict) else None
+    if not isinstance(token, str) or not token:
+        raise DeepError(502, 'DeepResume 컨설턴트 로그인 응답을 확인할 수 없습니다.')
+    lifetime = data.get('expires_in')
+    lifetime = lifetime if type(lifetime) is int and lifetime > 0 else 3600
+    return token, time.monotonic() + max(lifetime - 120, 30)
+
+
+def consultant_token_for(staff_uid, refresh=False):
+    """상담사를 Deep 컨설턴트로 로그인(처음이면 가입)시킨다. 상담사가 한 번도 로그인하지 않았어도 서비스 키로 된다."""
+    key = 'consultant:' + staff_uid
+    cached = _consultant_tokens.get(key)
+    if cached and not refresh and cached[1] > time.monotonic():
+        return cached[0]
+    with pool.connection() as conn:
+        payload = consultant_identity(conn, staff_uid)
+    with _user_lock(key):
+        cached = _consultant_tokens.get(key)
+        if cached and not refresh and cached[1] > time.monotonic():
+            return cached[0]
+        _consultant_tokens[key] = _consultant_login(payload)
+        return _consultant_tokens[key][0]
+
+
+def consultant_call(staff_uid, method, path, json=None, timeout=20):
+    for attempt in (0, 1):
+        token = consultant_token_for(staff_uid, refresh=attempt == 1)
+        with client(timeout) as session:
+            response = send(session, method, path, json=json, headers={'Authorization': 'Bearer ' + token})
+        if response.status_code != 401:
+            return response
+        _consultant_tokens.pop('consultant:' + staff_uid, None)
+    raise DeepError(503, 'DeepResume 컨설턴트 로그인을 확인할 수 없습니다.')
+
+
+def consultant_id_of(staff_uid):
+    with pool.connection() as conn:
+        return consultant_identity(conn, staff_uid)['consultant_id']
+
+
+def _apply_id(value):
+    text = str(value) if isinstance(value, (int, str)) and not isinstance(value, bool) else ''
+    if not re.fullmatch(r'[A-Za-z0-9_-]{1,64}', text):
+        raise DeepError(502, 'DeepResume 컨설팅 신청 응답을 확인할 수 없습니다.')
+    return text
+
+
+def apply_consulting(student, consultant_id, cover_id):
+    """학생 토큰으로 컨설팅 신청 → Deep 신청 id. Deep 은 알림·취소가 없고 중복 신청을 막지 않는다."""
+    response = call(student, 'POST', 'consulting/applications', timeout=30,
+                    json={'consultant_id': consultant_id, 'cover_id': str(cover_id)})
+    if response.status_code != 201:
+        raise failure(response, {
+            'cover_has_no_topic': (422, '내용이 없는 자소서는 컨설팅을 신청할 수 없습니다. 본문을 작성해 저장해 주세요.'),
+            'consultant_not_found': (422, '선택한 상담사가 DeepResume 컨설턴트로 연결되지 않았습니다. 잠시 후 다시 시도해 주세요.'),
+            404: (404, 'DeepResume에서 자소서를 찾지 못했습니다. 자소서를 다시 저장한 뒤 신청해 주세요.'),
+        })
+    data = body(response)
+    return _apply_id(data.get('id') if isinstance(data, dict) else None)
+
+
+def _statuses(response):
+    if response.status_code != 200:
+        raise failure(response)
+    data = body(response)
+    rows = data.get('results') if isinstance(data, dict) else None
+    if not isinstance(rows, list):
+        raise DeepError(502, 'DeepResume 컨설팅 목록 응답을 확인할 수 없습니다.')
+    return {str(row.get('id')): str(row.get('status') or '') for row in rows if isinstance(row, dict)}
+
+
+def consultant_statuses(staff_uid):
+    """받은 신청 {Deep 신청 id: 상태}."""
+    return _statuses(consultant_call(staff_uid, 'GET', 'consultant/applications'))
+
+
+def student_statuses(student, timeout=20):
+    """내 신청 {Deep 신청 id: 상태}. 목록 GET 안의 상태 맞추기는 짧은 timeout 으로 부른다."""
+    return _statuses(call(student, 'GET', 'consulting/applications', timeout=timeout))
+
+
+_SESSION_REFUSALS = {
+    'origin_not_allowed': (503, '이 사이트 주소가 DeepResume 허용 도메인에 등록되지 않았습니다. 관리자에게 문의해 주세요.'),
+    'not_workable': (409, 'DeepResume에서 지금 열 수 없는 신청입니다.'),
+    'not_done': (409, '컨설팅이 아직 완료되지 않았습니다.'),
+    404: (404, 'DeepResume에서 이 컨설팅 신청을 찾지 못했습니다.'),
+}
+
+
+def _iframe(response):
+    if response.status_code != 201:
+        raise failure(response, _SESSION_REFUSALS)
+    data = body(response)
+    iframe_url = data.get('iframe_url') if isinstance(data, dict) else None
+    if not isinstance(iframe_url, str) or not iframe_url.startswith(('https://', 'http://')):
+        raise DeepError(502, 'DeepResume 컨설팅 화면 응답을 확인할 수 없습니다.')
+    return iframe_url
+
+
+def consultant_session(staff_uid, apply_id, parent_origin):
+    """컨설턴트 작업 화면 iframe_url(60초·1회용). 완료된 건은 보기만 된다."""
+    return _iframe(consultant_call(staff_uid, 'POST', f'consultant/applications/{apply_id}/session',
+                                   json={'parent_origin': parent_origin}))
+
+
+def result_session(student, apply_id, parent_origin):
+    """학생 컨설팅 결과 화면 iframe_url(읽기 전용·PDF). 완료 전이면 409."""
+    return _iframe(call(student, 'POST', f'consulting/applications/{apply_id}/result-session',
+                        json={'parent_origin': parent_origin}))

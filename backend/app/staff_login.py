@@ -2,8 +2,8 @@
 
 Development only, like the student login: employee number + the shared password '!'.
 It resolves the staff alias the admin SPA already uses as its identity (X-Dc-Identity) —
-no staff session is created. After login the server signs the staff member into DeepResume
-with the employee number (sign-up on first use); nothing from Deep is stored here.
+no staff session is created. After login the server signs the staff member into DeepResume as a
+consultant (consultant_id = employee number, sign-up on first use — Deep_API v8); nothing from Deep is stored here.
 """
 import secrets
 
@@ -42,11 +42,11 @@ def login(body: Login, request: Request, x_dc_token: str = Header(default='')):
 
 
 def deep_signin(user):
-    """Deep 로그인(미가입이면 가입). 실패해도 우리 로그인은 막지 않는다."""
+    """Deep 컨설턴트 로그인(미가입이면 가입, consultant_id=사번 — Deep_API v8). 실패해도 우리 로그인은 막지 않는다."""
     if not deep.enabled():
         return {'ok': False, 'message': 'DeepResume 연동이 설정되지 않았습니다.'}
     try:
-        deep.token_for(user)
+        deep.consultant_token_for(user['intg_uid'])
     except deep.DeepError as error:
         return {'ok': False, 'message': error.message}
-    return {'ok': True, 'message': 'DeepResume 상담사 계정에 연결했습니다.'}
+    return {'ok': True, 'message': 'DeepResume 컨설턴트 계정에 연결했습니다.'}

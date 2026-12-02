@@ -47,9 +47,9 @@ def test_deep_failure_does_not_block_login(client, emp_no, monkeypatch):
     make_staff(emp_no)
     monkeypatch.setattr(deep, 'enabled', lambda: True)
 
-    def boom(user):
+    def boom(staff_uid, refresh=False):
         raise deep.DeepError(502, deep.UNAVAILABLE)
-    monkeypatch.setattr(deep, 'token_for', boom)
+    monkeypatch.setattr(deep, 'consultant_token_for', boom)
     response = login(client, emp_no)
     assert response.status_code == 200
     assert response.json()['deep'] == {'ok': False, 'message': deep.UNAVAILABLE}

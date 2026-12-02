@@ -121,6 +121,8 @@ const ALL_SECTIONS: NavSection[] = [
       { label: '상담 진행', path: '/counsel/sessions', icon: LuPlay },
       // 심리상담사 메뉴의 「상담현황」 — 상담기록 화면을 쓴다(counsel.10, 140).
       { label: '상담현황', path: '/counsel/records', icon: LuClipboardCheck },
+      // 학생이 나를 지정한 자소서 컨설턴트 컨설팅 신청(counsel.11, 0031) — 진로취업상담사 전용.
+      { label: '자소서 컨설팅', path: '/counsel/resume-consults', icon: LuFileText },
     ],
   },
   // 심리상담사 검사관리 — 오프라인 심리검사 신청·결과(psy-tests, 140). 진단 관리(CARE 7+)와 다르다.

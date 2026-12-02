@@ -44,6 +44,7 @@ import JobSupport from './pages/jobs/JobSupport'
 import JobsHome from './pages/jobs/JobsHome'
 import AiResume from './pages/roadmap/AiResume'
 import AiConsulting from './pages/jobs/AiConsulting'
+import ResumeConsultRequest from './pages/jobs/ResumeConsultRequest'
 import JobsHub from './pages/jobs/JobsHub'
 import AiInterview from './pages/jobs/AiInterview'
 import AiInterviewResults from './pages/jobs/AiInterviewResults'
@@ -152,6 +153,8 @@ const router = createBrowserRouter(
         // /jobs/home 하위(AI 자소서·AI 인터뷰)는 외부 서비스(DeepResume)에 정보가 저장되므로 들어올 때 한 번 동의를 받는다(2026-11-18).
         { path: '/jobs/home',            element: <DeepConsentGate><JobsHub /></DeepConsentGate> },
         { path: '/jobs/home/cover',      loader: studentPageLoader('resumes'), element: <DeepConsentGate><JobsHome /></DeepConsentGate> },
+        // 컨설턴트 컨설팅 신청(0031) — 자소서 1건으로 진로취업상담사 1명에게 신청한다.
+        { path: '/jobs/home/cover/consultant', loader: studentPageLoader('resumes', 'counselors'), element: <DeepConsentGate><ResumeConsultRequest /></DeepConsentGate> },
         { path: '/jobs/home/interview',  loader: studentPageLoader('resumes'), element: <DeepConsentGate><AiInterview /></DeepConsentGate> },
         { path: '/jobs/home/interview/results',           element: <DeepConsentGate><AiInterviewResultList /></DeepConsentGate> },
         { path: '/jobs/home/interview/results/deep',      element: <DeepConsentGate><AiInterviewResults /></DeepConsentGate> },

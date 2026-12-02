@@ -15,6 +15,7 @@ from .ai_comments import router as ai_comments_router
 from .counsel_ai import router as counsel_ai_router, refresh_worker
 from .student_login import router as student_login_router
 from .staff_login import router as staff_login_router
+from .resume_consults import router as resume_consults_router
 from .academic_directory import router as academic_directory_router
 from .department_assignments import router as department_assignments_router
 from .company_members import router as company_members_router
@@ -96,6 +97,7 @@ app.include_router(ai_comments_router, prefix='/api/v1')
 app.include_router(counsel_ai_router, prefix='/api/v1')
 app.include_router(student_login_router, prefix='/api/v1')
 app.include_router(staff_login_router, prefix='/api/v1')
+app.include_router(resume_consults_router, prefix='/api/v1')
 app.include_router(academic_directory_router, prefix='/api/v1')
 app.include_router(department_assignments_router, prefix='/api/v1')
 app.include_router(company_members_router, prefix='/api/v1')

@@ -24,6 +24,7 @@ import GroupCounsels from './pages/GroupCounsels'
 import PsychTests from './pages/PsychTests'
 import SmsBlacklist from './pages/SmsBlacklist'
 import PsychReferrals from './pages/PsychReferrals'
+import ResumeConsults, { ResumeConsultDetailPage } from './pages/ResumeConsults'
 import PsychExtraRequests from './pages/PsychExtraRequests'
 import StudentAll from './pages/StudentAll'
 import StudentDetail from './pages/StudentDetail'
@@ -208,6 +209,9 @@ const router = createBrowserRouter(
             {
               element: <RequireRole roles={['career']} />,
               children: [
+                // 자소서 컨설팅(0031, counsel.11) — 학생이 나를 지정한 컨설턴트 컨설팅 신청.
+                { path: '/counsel/resume-consults', element: <ResumeConsults /> },
+                { path: '/counsel/resume-consults/:id', element: <ResumeConsultDetailPage /> },
                 { path: '/roadmap/requests', loader: staffPageLoader(['career'], 'roadmapRequests'), element: <RoadmapRequests /> },
                 { path: '/roadmap/progress', loader: staffPageLoader(['career'], 'departments'), element: <RoadmapProgress /> },
                 // ⚠ '/roadmap/create' 는 반드시 ':studentId' 보다 위에 — 아래로 내려가면

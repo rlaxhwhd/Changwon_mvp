@@ -1,0 +1,40 @@
+/* 자소서 컨설팅(0031) — admin 토큰만 쓴다. */
+.resume-consults .admin-tabs { margin-bottom: 16px; }
+.rc-muted { color: var(--color-text-secondary); font-size: 13px; }
+.rc-error { margin: 0 0 12px; color: var(--red); font-size: 14px; font-weight: 700; }
+.rc-table td { vertical-align: middle; }
+.rc-title { max-width: 360px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700; }
+.rc-status { display: inline-block; padding: 3px 10px; border-radius: var(--radius-pill); font-size: 12px; font-weight: 800;
+  background: var(--color-section-bg); color: var(--color-text-secondary); }
+.rc-status.is-requested { background: var(--blue-bg); color: var(--on-blue); }
+.rc-status.is-done { background: var(--color-primary-bg); color: var(--color-primary); }
+
+.rc-back { display: inline-flex; align-items: center; gap: 6px; margin-bottom: 6px; padding: 0; border: 0; background: none;
+  color: var(--color-text-secondary); font-size: 13px; font-weight: 700; cursor: pointer; }
+.rc-back:hover { color: var(--color-primary); }
+
+.rc-detail { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 16px; align-items: start; }
+.rc-resume-head { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
+.rc-facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 0 0 14px; }
+.rc-facts div { padding: 10px 12px; border-radius: var(--radius-md); background: var(--color-section-bg); }
+.rc-facts dt { font-size: 12px; font-weight: 700; color: var(--color-text-secondary); }
+.rc-facts dd { margin: 4px 0 0; font-size: 14px; font-weight: 700; color: var(--color-text); }
+.rc-request { margin: 0 0 14px; padding: 12px 14px; border: 1px solid var(--color-border); border-radius: var(--radius-md);
+  font-size: 14px; line-height: 1.6; color: var(--color-text); }
+.rc-request strong { display: block; margin-bottom: 4px; font-size: 12px; color: var(--color-text-secondary); }
+.rc-notice { margin: 0 0 14px; padding: 10px 14px; border: 1px solid var(--yellow); border-radius: var(--radius-md);
+  background: var(--yellow-bg); color: var(--on-yellow); font-size: 13px; font-weight: 700; }
+.rc-content { white-space: pre-wrap; font-size: 15px; line-height: 1.8; color: var(--color-text); }
+.rc-count { margin: 10px 0 0; text-align: right; }
+
+.rc-head-actions { display: flex; gap: 8px; align-items: center; }
+.rc-iframe-card { margin-bottom: 16px; }
+.rc-iframe-head { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
+.rc-iframe-head strong { font-size: 15px; color: var(--color-text); white-space: nowrap; }
+.rc-iframe-head .admin-btn { margin-left: auto; }
+.rc-iframe { display: block; width: 100%; height: 820px; border: 1px solid var(--color-border); border-radius: var(--radius-md); background: #fff; }
+
+.rc-deep { display: flex; flex-direction: column; gap: 8px; position: sticky; top: 16px; }
+.rc-deep > svg { font-size: 22px; color: var(--color-primary); }
+.rc-deep strong { font-size: 15px; color: var(--color-text); }
+.rc-deep p { margin: 0; font-size: 13px; line-height: 1.6; color: var(--color-text-secondary); }

@@ -1447,9 +1447,10 @@ _resume_locks_guard = threading.Lock()
 def resume_lock(resume_id):
     """같은 자소서의 Deep 반영을 직렬화한다 — 동시 저장이 Deep 자소서를 두 번 만들거나 옛 본문이
     새 본문을 덮지 않게. 프로세스 잠금이다(uvicorn workers=1 · deep 토큰 캐시와 같은 전제).
-    워커를 늘려도 연결 UPDATE 의 조건이 중복 연결을 막고, 진 쪽이 만든 Deep 자소서는 지운다."""
+    워커를 늘려도 연결 UPDATE 의 조건이 중복 연결을 막고, 진 쪽이 만든 Deep 자소서는 지운다.
+    재진입 가능(RLock) — 자소서 컨설팅 신청(0031 amendment 192)이 이 잠금을 쥔 채 sync_resume 을 부른다."""
     with _resume_locks_guard:
-        return _resume_locks.setdefault(resume_id, threading.Lock())
+        return _resume_locks.setdefault(resume_id, threading.RLock())
 
 
 class ResumeBody(BaseModel):
