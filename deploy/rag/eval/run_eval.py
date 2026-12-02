@@ -15,6 +15,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 QUERY_TASK = 'Given a question from a university student or career counselor, retrieve the guidance passage that answers it'
+FAQ_TASK = 'Given a question from a university student, retrieve questions that ask the same thing'
 
 
 def sentence_chunks(document, size=600):  # same rule as service.chunks
@@ -52,6 +53,40 @@ class Ollama:
     def query(self, text):
         return self._embed(['Instruct: ' + QUERY_TASK + '\nQuery: ' + text])[0]
 
+    def faq_query(self, text):
+        return self._embed(['Instruct: ' + FAQ_TASK + '\nQuery: ' + text])[0]
+
+
+def faq_report(embedder, documents, cases, score_min, gap_min):
+    """Mirrors service.faq_match plus the chatbot's FAQ_SCORE/FAQ_GAP decision."""
+    examples = [(document_id, question.strip()) for document_id, document in documents.items() if document.get('faq')
+                for question in re.split(r'(?<=\?)\s*|\s+/\s+', document['title']) if len(question.strip()) > 3]
+    vectors = embedder.passages([question for _, question in examples])
+
+    def direct(text):
+        query = embedder.faq_query(text)
+        best = {}
+        for (document_id, _), vector in zip(examples, vectors):
+            best[document_id] = max(best.get(document_id, -1), cosine(query, vector))
+        ranked = sorted(best.items(), key=lambda item: item[1], reverse=True)
+        gap = ranked[0][1] - (ranked[1][1] if len(ranked) > 1 else 0)
+        return ranked[0][0] if ranked[0][1] >= score_min and gap >= gap_min else None, round(ranked[0][1], 3)
+
+    data = json.loads((HERE / 'faq_cases.json').read_text(encoding='utf-8'))
+    paraphrases = [(text, gold, *direct(text)) for text, gold in data['paraphrases']]
+    questions = [(case['q'], case['gold'][0], *direct(case['q'])) for case in cases
+                 if case['type'] == 'question' and case.get('gold') and case.get('route') in ('FAQ', '안내', '내 정보', '내 정보+FAQ')]
+    negatives = [(text, *direct(text)) for text in data['negatives']]
+    return {
+        'scoreMin': score_min, 'gapMin': gap_min, 'examples': len(examples),
+        'paraphrasesDirect': sum(1 for row in paraphrases if row[2]), 'paraphrases': len(paraphrases),
+        'paraphrasesWrongDoc': [row[0] for row in paraphrases if row[2] and row[2] != row[1]],
+        'questionsDirect': sum(1 for row in questions if row[2]), 'questions': len(questions),
+        'questionsWrongDoc': [row[0] for row in questions if row[2] and row[2] != row[1]],
+        'negativesDirect': [row[0] for row in negatives if row[1]], 'negatives': len(negatives),
+        'negativeScoreMax': max(row[2] for row in negatives),
+    }
+
 
 class FastEmbed:
     def __init__(self, model):
@@ -80,6 +115,8 @@ def main():
     parser.add_argument('--threshold', type=float, default=0.35)
     parser.add_argument('--split', choices=['all', 'tune', 'test'], default='all')
     parser.add_argument('--corpus', default=str(HERE.parent / 'corpus.json'))
+    parser.add_argument('--faq-score', type=float, default=0.70)  # backend/app/chatbot.py FAQ_SCORE
+    parser.add_argument('--faq-gap', type=float, default=0.05)  # FAQ_GAP
     parser.add_argument('--out', default='')
     args = parser.parse_args()
 
@@ -141,6 +178,7 @@ def main():
         'unanswerableBestScoreMax': max((r['best'] for r in unanswerable), default=None),
         'queryMsP50': round(sorted(latencies)[len(latencies) // 2], 1),
         'misses': [{'id': r['id'], 'q': r['q'], 'gold': r['gold'], 'top': r['top']} for r in answerable if r['rank'] != 1],
+        'faq': faq_report(embedder, documents, cases, args.faq_score, args.faq_gap) if args.embedder == 'ollama' else None,
     }
     print(json.dumps(summary, ensure_ascii=False, indent=1))
     if args.out:

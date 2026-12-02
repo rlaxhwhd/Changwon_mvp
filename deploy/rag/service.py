@@ -2,6 +2,7 @@
 import hashlib
 import json
 import logging
+import math
 import os
 import re
 import secrets
@@ -21,6 +22,8 @@ MODEL = os.environ.get('EMBEDDING_MODEL', 'qwen3-embedding:0.6b')
 OLLAMA = os.environ.get('OLLAMA_URL', 'http://ollama:11434').rstrip('/')
 # Qwen3-Embedding is instruction-aware: queries carry the task, passages do not.
 QUERY_TASK = 'Given a question from a university student or career counselor, retrieve the guidance passage that answers it'
+# Direct FAQ answers match the question against each approved document's example questions (its title).
+FAQ_TASK = 'Given a question from a university student, retrieve questions that ask the same thing'
 SCORE_THRESHOLD = float(os.environ.get('SCORE_THRESHOLD', '0.35'))
 CHUNK_CHARS = 600
 CHUNKER = 'sentences-600-v1'
@@ -33,7 +36,8 @@ QDRANT = os.environ.get('QDRANT_URL', 'http://qdrant:6333')
 log = logging.getLogger('rag')
 slots = threading.Semaphore(4)
 cache_lock = threading.Lock()
-query_cache: OrderedDict[str, list[float]] = OrderedDict()
+query_cache: OrderedDict[tuple[str, str], list[float]] = OrderedDict()
+faq_vectors: list[tuple[str, list[float]]] = []
 ready = False
 index_error = ''
 
@@ -65,17 +69,46 @@ def embed(texts):
     return vectors
 
 
-def embed_query(text):
+def embed_queries(text, tasks):
+    """One vector per task; uncached ones are embedded in a single request."""
+    keys = [(task, text) for task in tasks]
+    found = {}
     with cache_lock:
-        if text in query_cache:
-            query_cache.move_to_end(text)
-            return query_cache[text]
-    vector = embed(['Instruct: ' + QUERY_TASK + '\nQuery: ' + text])[0]
-    with cache_lock:
-        query_cache[text] = vector
-        while len(query_cache) > 512:
-            query_cache.popitem(last=False)
-    return vector
+        for item in keys:
+            if item in query_cache:
+                query_cache.move_to_end(item)
+                found[item] = query_cache[item]
+    missing = [item for item in keys if item not in found]
+    if missing:
+        vectors = embed(['Instruct: ' + task + '\nQuery: ' + text for task, _ in missing])
+        with cache_lock:
+            for item, vector in zip(missing, vectors):
+                found[item] = query_cache[item] = vector
+            while len(query_cache) > 1024:
+                query_cache.popitem(last=False)
+    return [found[item] for item in keys]
+
+
+def faq_examples():
+    return [(document['id'], question.strip()) for document in DOCUMENTS.values() if document.get('faq')
+            for question in re.split(r'(?<=\?)\s*|\s+/\s+', document['title']) if len(question.strip()) > 3]
+
+
+def cosine(a, b):
+    return sum(x * y for x, y in zip(a, b)) / math.sqrt(sum(x * x for x in a) * sum(y * y for y in b))
+
+
+def faq_match(vector):
+    """Best approved document by example-question similarity, with its lead over the runner-up."""
+    best = {}
+    for document_id, example in faq_vectors:
+        best[document_id] = max(best.get(document_id, -1.0), cosine(vector, example))
+    ranked = sorted(best.items(), key=lambda item: item[1], reverse=True)
+    if not ranked:
+        return None
+    document_id, score = ranked[0]
+    gap = score - (ranked[1][1] if len(ranked) > 1 else 0.0)
+    return {**DOCUMENTS[document_id], 'score': round(score, 4), 'gap': round(gap, 4), 'version': VERSION}
 
 
 def chunks(document):
@@ -123,6 +156,9 @@ def initialize():
     while not ready:
         try:
             build()
+            examples = faq_examples()
+            vectors = embed([question for _, question in examples]) if examples else []
+            faq_vectors[:] = [(document_id, vector) for (document_id, _), vector in zip(examples, vectors)]
             ready, index_error = True, ''
         except Exception as exc:
             index_error = type(exc).__name__
@@ -159,7 +195,8 @@ def search(body: Search):
         raise HTTPException(429, 'Retrieval is busy; retry shortly')
     try:
         try:
-            vector = embed_query(body.query)
+            tasks = [QUERY_TASK, FAQ_TASK] if body.kind == 'chat' else [QUERY_TASK]
+            vector, *faq_vector = embed_queries(body.query, tasks)
         except (httpx.HTTPError, RuntimeError, KeyError) as exc:
             raise HTTPException(503, 'Embedding service unavailable') from exc
         # Every kind, including student chat, only sees documents reviewed for that use.
@@ -176,7 +213,9 @@ def search(body: Search):
             results.append({**DOCUMENTS[document_id], 'score': hit['score'], 'version': VERSION})
             if len(results) == 3:
                 break
-        return {'documents': results, 'version': VERSION, 'model': MODEL}
+        # The caller decides whether the match is close enough to answer without generation.
+        return {'documents': results, 'version': VERSION, 'model': MODEL,
+                'faq': faq_match(faq_vector[0]) if faq_vector else None}
     finally:
         slots.release()
 

@@ -179,6 +179,38 @@ def test_schedule_word_about_dreamcatch_uses_knowledge(client, monkeypatch, scor
         assert events(response)[-1]['sources'][0]['id'] == 'R1'
 
 
+def faq_search(monkeypatch, score, gap):
+    monkeypatch.setattr(settings, 'rag_enabled', True)
+    doc = {'id': 'stu-counsel-reserve', 'title': '진로취업 상담 예약은 어떻게 하나요?', 'text': '학생상담센터에서 예약합니다.',
+           'source': 'src_v2/pages/counsel/CareerCounsel.tsx:31', 'kinds': ['chat'], 'faq': True, 'version': 'v1'}
+    async def rag_search(query, kind='chat'):
+        return {'documents': [{**doc, 'score': 0.8}], 'faq': {**doc, 'score': score, 'gap': gap}}
+    monkeypatch.setattr(chatbot.rag, 'search', rag_search)
+
+
+def test_close_faq_match_answers_without_model(client, monkeypatch):
+    faq_search(monkeypatch, 0.82, 0.12)
+    calls = mock_provider(monkeypatch, [])
+    done = events(client.post('/api/v1/chatbot/chat', headers=HEADERS, json={'message': '상담 예약 어떻게 해요?'}))[-1]
+    assert not calls
+    assert done['text'] == '학생상담센터에서 예약합니다.' and done['notices'] == [chatbot.FAQ_NOTICE]
+    assert done['sources'][0]['origin'] == '드림캐치 안내 자료'  # Code paths stay out of the student view.
+
+
+@pytest.mark.parametrize('score,gap,history', [
+    (0.65, 0.12, []),  # Not close enough to any example question.
+    (0.82, 0.01, []),  # Two documents are equally close.
+    (0.82, 0.12, [{'role': 'user', 'content': '비교과 신청은요?'}, {'role': 'assistant', 'content': '프로그램 메뉴에서 합니다.'}]),
+])
+def test_uncertain_faq_match_uses_model(client, monkeypatch, score, gap, history):
+    faq_search(monkeypatch, score, gap)
+    calls = mock_provider(monkeypatch, [{'role': 'assistant', 'content': '학생상담센터에서 예약합니다. [R1]'}])
+    done = events(client.post('/api/v1/chatbot/chat', headers=HEADERS,
+                              json={'message': '상담 예약 어떻게 해요?', 'history': history}))[-1]
+    assert len(calls) == 1 and chatbot.FAQ_NOTICE not in done['notices']
+    assert done['sources'][0]['origin'] == '드림캐치 안내 자료'
+
+
 def test_search_failure_never_returns_fabricated_schedule(client, monkeypatch):
     mock_provider(monkeypatch, [{'role': 'assistant', 'content': '시험은 내일입니다'}])
     async def failure(query):
