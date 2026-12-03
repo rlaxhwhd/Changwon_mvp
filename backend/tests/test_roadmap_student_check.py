@@ -73,7 +73,8 @@ def test_student_checks_and_unchecks_own_growth_cell(client, db, plan):
     undone = check(client, uid, 'g1', False, 2)
     assert undone.status_code == 200, undone.text
     assert undone.json()['cell']['status'] == 'TODO' and undone.json()['cell']['completionSource'] is None
-    assert [e['action_code'] for e in events(db, uid, 'g1')] == ['COMPLETE', 'REOPEN']
+    # Event ids are UUIDs; their sort order does not represent execution order.
+    assert sorted(e['action_code'] for e in events(db, uid, 'g1')) == ['COMPLETE', 'REOPEN']
     # 상담사 편집 세션을 깨지 않는다 — 계획 잠금 토큰은 그대로다.
     assert db.execute('SELECT lock_version FROM dc.roadmap WHERE student_uid=%s', (uid,)).fetchone()['lock_version'] == lock_before
 
