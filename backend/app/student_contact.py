@@ -4,6 +4,8 @@
 ENROLLED, GRADUATED = '0001', '0005'
 # CLAUDE.md 규칙 8 — 재학·휴학. 교직원 쓰기가 서비스 학생 행을 만드는 학적·전담교수 배정 목록 모집단(0033).
 STUDENT_ENROLLED = ('0001', '0002')
+# 휴학·수료 — 로드맵 후보의 학적 조건(비교과 target_statuses·이뤄드림 target_status) 판정용(0034).
+LEAVE, COMPLETED = '0002', '0003'
 # 학사 학년·학적의 판정 — a 는 dc.student_login_source 다. dc.student 는 첫 로그인 값에서 멈춘다.
 ACADEMIC_GRADE = "CASE WHEN a.stu_schgr ~ '^[0-9]{1,2}$' THEN a.stu_schgr::int END"
 ACADEMIC_STATUS = """CASE a.hofc_sta_cd WHEN '0001' THEN '재학' WHEN '0002' THEN '휴학'

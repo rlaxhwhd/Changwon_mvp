@@ -128,7 +128,16 @@ def seed(root: Path) -> dict:
         # 모두 멱등(존재 검사 + ON CONFLICT DO NOTHING)이라 기존 DB 에서 다시 돌아도 안전하다.
         for derived in ('020_ai_artifact_backfill.sql', '021_ai_resume_review.sql', '023_job_seed.sql',
                         '026_roadmap_growth_backfill.sql', '028_followup_diagnosis_scores.sql'):
-            conn.execute((Path(__file__).resolve().parents[1] / 'migrations' / derived).read_text(encoding='utf-8'))
+            body = (Path(__file__).resolve().parents[1] / 'migrations' / derived).read_text(encoding='utf-8')
+            if derived == '026_roadmap_growth_backfill.sql':
+                # 적용된 026 은 고칠 수 없다. 196 부터 program 칸은 link_kind='PROGRAM' 이 필수라 편입 칸 INSERT 에 넣어 실행한다.
+                for old, new in (('program_id,entry,expires_at,origin_code,entry_event_id',
+                                  'program_id,link_kind,entry,expires_at,origin_code,entry_event_id'),
+                                 ('t.program_id,t.roadmap_entry,t.expires_at,', "t.program_id,'PROGRAM',t.roadmap_entry,t.expires_at,")):
+                    if old not in body:
+                        raise RuntimeError(f'026 seed rewrite target missing: {old}')
+                    body = body.replace(old, new)
+            conn.execute(body)
         for derived in ('034_diagnosis_factor_backfill.sql','038_counsel_fixture_backfill.sql',
                         '043_student_department_backfill.sql','046_advisor_assignment_backfill.sql','048_main_popup_seed.sql','050_prof_counsel_record_backfill.sql','051_professor_organization.sql',
                         '103_survey_form_backfill.sql'):

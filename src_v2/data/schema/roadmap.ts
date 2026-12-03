@@ -120,6 +120,24 @@ export interface RoadmapCell {
   /** 낙관적 잠금 토큰. 칸 하나를 고칠 때 서버가 검사한다. */
   version?: number
   alive?: boolean
+  /** 0034: 원천 실물 연결(비교과·강의·이뤄드림). null/없음 = 글 칸. 제목은 원천 값이다. */
+  link?: RoadmapCellLink | null
+  /** 0034: 성장활동 칸의 웹 출처(1~3). 없으면 빈 배열. */
+  sources?: { url: string; title: string }[]
+}
+
+/** 0034: 로드맵 칸 연결 — kind 별 키만 채워진다(서버 cell_dto.link). */
+export interface RoadmapCellLink {
+  kind: 'PROGRAM' | 'COURSE' | 'ECO_PROGRAM'
+  programId?: string
+  curiNum?: string
+  term?: string
+  courseState?: 'ENROLLED' | 'OPEN' | 'PLANNED'
+  ecoProgramId?: number
+  ecoTopicId?: number
+  url?: string | null
+  /** 생성 시점 표시 정보(판정에 쓰지 않는다) */
+  snapshot: Record<string, unknown>
 }
 
 export interface RoadmapAxisPlan {

@@ -34,7 +34,8 @@ from .program_content import ApplicationQuestion, attachments_of, sync_attachmen
 from .program_managers import manager_dto, managers_of, notify_application, resolve_managers, sync_managers, with_phones
 from .survey_forms import current_form_id
 # 로드맵 쓰기는 전부 roadmap.py 가 한다 — 칸을 두 모듈에서 만들면 규칙이 갈린다.
-from .roadmap import enroll_program, lifecycle_lock, linked_cells, program_expiry
+from .roadmap import auto_linked_cells, enroll_program, lifecycle_lock, linked_cells, program_expiry
+from .roadmap_candidates import PROGRAM_OPEN_SQL
 
 router = APIRouter()
 
@@ -275,10 +276,8 @@ def programs(page: int = Query(1, ge=1), pageSize: int = Query(20, ge=1, le=100)
           (SELECT grade::text FROM dc.student WHERE intg_uid=%s)=ANY(target_grades))''')
         values.append(user['intg_uid'])
         # 접수가 남은 차수가 하나라도 있으면 아직 신청할 수 있다(1차는 공고 행, 2차부터 program_round).
-        where.append("""status_code='RECRUITING' AND (apply_end IS NULL OR
-          (apply_end + COALESCE(apply_end_time,'23:59:59.999999'::time)) AT TIME ZONE 'Asia/Seoul' >= now()
-          OR EXISTS(SELECT 1 FROM dc.program_round r WHERE r.program_id=program.id AND
-            (r.apply_end + COALESCE(r.apply_end_time,'23:59:59.999999'::time)) AT TIME ZONE 'Asia/Seoul' >= now()))""")
+        # 로드맵 IAP 후보와 같은 판정 조각을 쓴다(0034).
+        where.append("status_code='RECRUITING' AND " + PROGRAM_OPEN_SQL.format(p='program', now='now()'))
     if category:
         where.append('category_code=%s')
         values.append(category)
@@ -749,8 +748,9 @@ def update_program(program_id: str, body: ProgramUpdate, user=Depends(principal,
     check_competency_areas(conn, body, before, form_id=pins[0])
     # 이미 학생 계획에 붙어 있는 프로그램의 **편입 조건**은 바꾸지 않는다. 소급 삭제·소급 완료·
     # 유형 승급 시 회수의 규칙이 아직 없기 때문이다. apply_end 를 함께 막는 이유는
-    # 그것이 추천 칸의 만료 그 자체이기 때문이다.
-    if linked_cells(conn, program_id) and (
+    # 그것이 추천 칸의 만료 그 자체이기 때문이다. 생성·선택 칸(BASE)은 세지 않는다 — 그 만료는
+    # roadmap.sync_program_hold 가 마감을 따라가므로 마감 연장을 막을 이유가 없다(0034 §3-5, 호출 배선은 Phase 1-A).
+    if auto_linked_cells(conn, program_id) and (
             before['roadmap_entry'] != body.roadmapEntry
             or sorted(before['care_types']) != sorted(body.careTypes)
             or before['apply_end'] != body.endDate):

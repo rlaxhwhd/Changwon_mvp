@@ -255,17 +255,19 @@ def test_confirmation_requires_three_axes_of_five_base_cells(client):
     plan = plan_of(client, 'jiwoo', 'career_kim')['roadmap']
     client.post('/api/v1/students/jiwoo/roadmap/reopen', headers=KEY('career_kim'),
                 json={'expectedRoadmapVersion': plan['roadmapVersion'], 'expectedVersion': plan['version']})
+    # 0034: 핵심역량은 0~8칸이 범위다 — 기본 5칸에 4칸을 더한 9칸은 확정할 수 없다.
     with pool.connection() as conn:
-        conn.execute('''INSERT INTO dc.roadmap_item(student_uid,axis,id,position,title,priority,importance,
-          why,status,entry,origin_code) VALUES(%s,'CORE','extra-base',90,'여섯 번째 칸','P2','RECOMMENDED',
-          '검증','TODO','NONE','BASE')''', (uid,))
+        for index in range(4):
+            conn.execute('''INSERT INTO dc.roadmap_item(student_uid,axis,id,position,title,priority,importance,
+              why,status,entry,origin_code) VALUES(%s,'CORE',%s,%s,'추가 칸','P2','RECOMMENDED',
+              '검증','TODO','NONE','BASE')''', (uid, f'extra-base-{index}', 90 + index))
     current = plan_of(client, 'jiwoo', 'career_kim')['roadmap']
     refused = client.post('/api/v1/students/jiwoo/roadmap/confirm', headers=KEY('career_kim'),
                           json={'expectedRoadmapVersion': current['roadmapVersion'],
                                 'expectedVersion': current['version']})
     assert refused.status_code == 422 and refused.json()['detail']['code'] == 'INVALID_AXIS_COUNT'
     with pool.connection() as conn:
-        conn.execute("DELETE FROM dc.roadmap_item WHERE student_uid=%s AND id='extra-base'", (uid,))
+        conn.execute("DELETE FROM dc.roadmap_item WHERE student_uid=%s AND id LIKE 'extra-base-%%'", (uid,))
     current = plan_of(client, 'jiwoo', 'career_kim')['roadmap']
     assert client.post('/api/v1/students/jiwoo/roadmap/confirm', headers=KEY('career_kim'),
                        json={'expectedRoadmapVersion': current['roadmapVersion'],

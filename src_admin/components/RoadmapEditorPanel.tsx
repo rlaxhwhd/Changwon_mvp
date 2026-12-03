@@ -360,6 +360,7 @@ export default function RoadmapEditorPanel({ studentId, showGoalSummary = true, 
               autoFocus
               className={editingCell.title.trim() === '' ? 'invalid' : undefined}
               value={editingCell.title}
+              disabled={!!editingCell.link}
               onChange={e => updateCell(editing.axis, editing.id, { title: e.target.value })}
               placeholder="예: 정보처리기사 필기 합격"
             />

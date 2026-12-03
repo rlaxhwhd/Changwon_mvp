@@ -29,6 +29,7 @@ from .auth import principal, require_staff
 from .db import connection
 from .roadmap_generator import available, provider_name, generate_outcome, unavailable, recommend_jobs
 from .gates import is_care7_request, program_gate
+from .roadmap_candidates import PROGRAM_WINDOWS_SQL, eco_title, http_url
 # 멱등 저장과 메뉴 권한 술어는 채용에서 이미 확정된 것을 그대로 쓴다(CLAUDE.md 12조).
 from .jobs import MENU_PREDICATE, idempotent, remember
 
@@ -41,6 +42,13 @@ STATS_MENU = 'roadmap.2'
 LIFECYCLE_LOCK = 480093
 AXES = ('IAP', 'CORE', 'GROWTH')
 BASE_CELLS = 5
+# 0034 §3-4 — 축별 BASE 칸 수 범위(min·max 는 DB 지연 트리거 dc.roadmap_shape_valid 와 같다, 확정 계획만)와
+# 생성·편집·요청 승인 정책 한도(앱 전용). 정책 숫자는 여기 한 곳만 고친다.
+AXIS_LIMITS = {
+    'IAP': {'min': 0, 'max': 5, 'upcoming': 2},
+    'CORE': {'min': 0, 'max': 8, 'enrolled': 2, 'eco': 3},
+    'GROWTH': {'min': 1, 'max': 5},
+}
 PRIORITIES = ('P0', 'P1', 'P2')
 IMPORTANCES = ('REQUIRED', 'IMPORTANT', 'RECOMMENDED')
 # 시드 산출물의 한글 중요도 → 코드. 판정이 아니라 표기 변환이다.
@@ -128,6 +136,21 @@ def as_of(conn):
     return conn.execute('SELECT now() AS t').fetchone()['t']
 
 
+def link_dto(row):
+    """연결 칸의 원천 키(0034 §5-2). 글 칸·옛 칸은 None. 학생 성적 값은 넣지 않는다."""
+    kind = row.get('link_kind')
+    if not kind:
+        return None
+    link = {'kind': kind, 'url': row.get('link_url'), 'snapshot': row.get('link_snapshot') or {}}
+    if kind == 'PROGRAM':
+        link['programId'] = row['program_id']
+    elif kind == 'COURSE':
+        link.update(curiNum=row['course_curi_num'], term=row['course_term'], courseState=row['course_state'])
+    else:
+        link.update(ecoProgramId=row['eco_program_id'], ecoTopicId=row['eco_topic_id'])
+    return link
+
+
 def cell_dto(row):
     return {
         'id': row['id'], 'title': row['title'], 'priority': row['priority'],
@@ -141,6 +164,8 @@ def cell_dto(row):
         'expiresAt': row['expires_at'], 'completedAt': row['completed_at'],
         'completionSource': row['completion_source_code'], 'version': row['version'],
         'alive': row.get('alive', True),
+        # 0034: 기존 키·타입은 그대로 두고 두 키만 더한다.
+        'link': link_dto(row), 'sources': row.get('source_refs') or [],
     }
 
 
@@ -733,9 +758,14 @@ def undo_generation(identity: str, body: UndoGeneration,
         # provenance. Generated columns remain computed by PostgreSQL.
         columns = ('student_uid,axis,id,position,title,priority,importance,why,status,program_id,entry,'
                    'expires_at,version,origin_code,completed_at,completion_source_code,completion_ref,'
-                   'created_at,ai_suggestion_id,editor_note,entry_event_id')
+                   'created_at,ai_suggestion_id,editor_note,entry_event_id,'
+                   'link_kind,course_curi_num,course_term,course_state,eco_program_id,eco_topic_id,'
+                   'link_url,link_snapshot,source_refs')
         for item in undo['items']:
             item['version'] += 1
+            # 196 이전에 저장된 undo 에는 link_kind 가 없다. program 칸은 PROGRAM 이다(196 backfill 과 같은 뜻).
+            if item.get('program_id') and not item.get('link_kind'):
+                item['link_kind'] = 'PROGRAM'
             conn.execute(f'''INSERT INTO dc.roadmap_item({columns}) SELECT {columns}
               FROM jsonb_populate_record(NULL::dc.roadmap_item,%s)''', (Jsonb(item),))
         result = {'restored': True,
@@ -814,6 +844,9 @@ def run_operations(conn, user, uid, generation, operations, transaction_id):
             if before['version'] != op.expectedItemVersion:
                 fail(409, 'VERSION_CONFLICT', '칸이 변경됐습니다. 새로 조회한 뒤 수정하세요.',
                      currentVersion=before['version'])
+            # 연결 칸의 제목은 원천 값이다(0034 조건 2) — 이유·메모·중요도·우선순위만 고친다.
+            if before.get('link_kind') and op.title is not None and op.title != before['title']:
+                fail(409, 'LINKED_TITLE_LOCKED', '연결된 칸의 제목은 비교과·강의·이뤄드림 원천에서만 바뀝니다.')
             after = conn.execute('''UPDATE dc.roadmap_item SET title=COALESCE(%s,title),
               priority=COALESCE(%s,priority),importance=COALESCE(%s,importance),
               editor_note=COALESCE(%s,editor_note),version=version+1
@@ -899,11 +932,15 @@ def transition(identity: str, action: str, body: Transition,
         from .care7_cycle import year_start
         if year_start().year >= 2027:
             check_counsel_basis(conn, uid, row['counsel_request_id'])
-        # 3축 15칸은 DB 의 지연 제약이 최종 보증한다. 여기서는 사람이 읽을 오류로 먼저 거른다.
-        counts = conn.execute('''SELECT axis,count(*)::int AS n FROM dc.roadmap_item
-          WHERE student_uid=%s AND origin_code='BASE' GROUP BY axis''', (uid,)).fetchall()
-        if len(counts) != 3 or any(c['n'] != BASE_CELLS for c in counts):
-            fail(422, 'INVALID_AXIS_COUNT', '확정하려면 3축 각각 기본 5칸이 필요합니다.')
+        # 3축·축별 칸 수 범위는 DB 의 지연 제약이 최종 보증한다. 여기서는 사람이 읽을 오류로 먼저 거른다.
+        # roadmap_axis 기준으로 센다 — 칸이 0개인 축도 빠지지 않는다(0034 §3-4).
+        counts = conn.execute('''SELECT a.axis,count(i.id)::int AS n FROM dc.roadmap_axis a
+          LEFT JOIN dc.roadmap_item i ON i.student_uid=a.student_uid AND i.axis=a.axis AND i.origin_code='BASE'
+          WHERE a.student_uid=%s GROUP BY a.axis''', (uid,)).fetchall()
+        if (len(counts) != 3 or any(c['axis'] not in AXIS_LIMITS or not
+                AXIS_LIMITS[c['axis']]['min'] <= c['n'] <= AXIS_LIMITS[c['axis']]['max'] for c in counts)):
+            fail(422, 'INVALID_AXIS_COUNT',
+                 '확정하려면 3축이 있고 기본 칸이 IAP 0~5, 핵심역량 0~8, 성장활동 1~5칸이어야 합니다.')
     from .care7_cycle import annual_status
     annual_status(conn, uid)
     row = conn.execute('''UPDATE dc.roadmap SET status_code=%s,
@@ -949,6 +986,11 @@ def set_completion(identity: str, item_id: str, body: Completion,
     item = get_item(conn, uid, item_id)
     if item['program_id']:
         fail(409, 'INVALID_TRANSITION', '비교과 칸은 수료 처리로만 닫힙니다.')
+    # 0034 Q12 — 연결 칸은 원천(수료·학사 이수·이뤄드림 이수)으로만, 성장활동은 학생 본인 체크로만 닫힌다.
+    if item.get('link_kind'):
+        fail(409, 'INVALID_TRANSITION', '연결된 칸은 원천의 이수 결과로만 닫힙니다.')
+    if item['axis'] == 'GROWTH':
+        fail(409, 'INVALID_TRANSITION', '성장활동 칸은 학생 본인이 완료를 체크합니다.')
     if item['version'] != body.expectedItemVersion:
         fail(409, 'VERSION_CONFLICT', '칸이 변경됐습니다.', currentVersion=item['version'])
     after = conn.execute('''UPDATE dc.roadmap_item SET status=%s,
@@ -1268,8 +1310,15 @@ def program_expiry(program):
 
 
 def linked_cells(conn, program_id):
+    """그 프로그램을 가리키는 모든 칸(AUTO·생성·선택). 삭제 차단용 — program_id FK 가 걸린다."""
     return conn.execute('''SELECT count(*) AS n FROM dc.roadmap_item WHERE program_id=%s''',
                         (program_id,)).fetchone()['n']
+
+
+def auto_linked_cells(conn, program_id):
+    """개설 자동 편입 칸만. 편입 조건·마감 잠금용(update_program) — 생성 칸의 만료는 마감을 따라간다(0034 §3-5)."""
+    return conn.execute('''SELECT count(*) AS n FROM dc.roadmap_item WHERE program_id=%s
+      AND origin_code='AUTO_PROGRAM' ''', (program_id,)).fetchone()['n']
 
 
 def enroll_program(conn, user, program):
@@ -1283,13 +1332,14 @@ def enroll_program(conn, user, program):
         return 0
     expires = program_expiry(program)
     transaction_id = uuid4()
+    # 생성·선택 칸이 이미 이 프로그램을 가리키면(origin 무관) 붙이지 않는다 — roadmap_item_program_once(196).
     targets = conn.execute('''SELECT r.student_uid,r.version FROM dc.roadmap r
       JOIN LATERAL (SELECT student_type FROM dc.current_student_type t WHERE t.student_uid=r.student_uid
                      ORDER BY decided_at DESC,id DESC LIMIT 1) t ON true
       WHERE t.student_type=ANY(%s) AND EXISTS(SELECT 1 FROM dc.roadmap_axis a
             WHERE a.student_uid=r.student_uid AND a.axis='IAP')
         AND NOT EXISTS(SELECT 1 FROM dc.roadmap_item i WHERE i.student_uid=r.student_uid
-              AND i.program_id=%s AND i.origin_code='AUTO_PROGRAM')
+              AND i.program_id=%s)
       ORDER BY r.student_uid FOR UPDATE OF r''', (list(program['care_types']), program['id'])).fetchall()
     entry = program['roadmap_entry']
     for target in targets:
@@ -1299,12 +1349,13 @@ def enroll_program(conn, user, program):
                               {'programId': program['id'], 'entry': entry, 'title': program['title'],
                                'expiresAt': expires, 'initiatedBy': 'SYSTEM_FANOUT'},
                               cause=('PROGRAM', program['id']), transaction_id=transaction_id)
-        position = conn.execute('''SELECT COALESCE(max(position),%s)+1 AS n FROM dc.roadmap_item
-          WHERE student_uid=%s AND axis='IAP' ''', (BASE_CELLS, uid)).fetchone()['n']
+        # IAP 기본 칸 수가 가변(0~5)이라 축의 마지막 칸 뒤에 붙인다(0034 §3-4).
+        position = conn.execute('''SELECT COALESCE(max(position),0)+1 AS n FROM dc.roadmap_item
+          WHERE student_uid=%s AND axis='IAP' ''', (uid,)).fetchone()['n']
         item_id = 'auto-' + program['id']
         row = conn.execute('''INSERT INTO dc.roadmap_item(student_uid,axis,id,position,title,priority,
-          importance,why,status,program_id,entry,expires_at,origin_code,entry_event_id,created_at)
-          VALUES(%s,'IAP',%s,%s,%s,%s,%s,%s,'TODO',%s,%s,%s,'AUTO_PROGRAM',%s,now()) RETURNING *''',
+          importance,why,status,program_id,link_kind,entry,expires_at,origin_code,entry_event_id,created_at)
+          VALUES(%s,'IAP',%s,%s,%s,%s,%s,%s,'TODO',%s,'PROGRAM',%s,%s,'AUTO_PROGRAM',%s,now()) RETURNING *''',
           (uid, item_id, position, program['title'], 'P0' if entry == 'REQUIRED' else 'P1',
            'REQUIRED' if entry == 'REQUIRED' else 'RECOMMENDED',
            ('필수' if entry == 'REQUIRED' else '추천') + ' 비교과 — 로드맵에 편입된 프로그램입니다.',
@@ -1313,6 +1364,157 @@ def enroll_program(conn, user, program):
                    cause=('PROGRAM', program['id']), transaction_id=transaction_id)
         touch(conn, user, uid)
     return len(targets)
+
+
+# ── 0034 연결 칸 공통 함수(Phase 0) ──────────────────────────────────────
+# 생성(Phase 1-A)·선택형 편집/요청(Phase 1-B)이 같은 함수를 쓴다. 시그니처는 Phase 1 에서 바꾸지 않는다
+# (architecture-review 조건 10 — 바꿔야 하면 BLOCKED_BY_WORK_ORDER).
+
+def check_axis_rules(conn, uid, moment, created_ids=()):
+    """§3-4 앱 규칙: 축별 BASE 칸 수 범위 + 예정 비교과 ≤2 + 수강 중 강의 ≤2 + 이뤄드림 ≤3 +
+    새로 만든 칸(created_ids)의 연결 여부(IAP·CORE 는 연결 필수, GROWTH 는 글 칸만).
+    옛 글 칸(연결 없는 IAP·CORE)은 거부하지 않는다(Q10). 칸을 넣고 뺀 뒤, 같은 트랜잭션에서 부른다."""
+    counts = conn.execute('''SELECT a.axis,
+      count(i.id) FILTER (WHERE i.origin_code='BASE')::int AS n,
+      count(i.id) FILTER (WHERE i.origin_code='BASE' AND i.course_state='ENROLLED')::int AS enrolled,
+      count(i.id) FILTER (WHERE i.origin_code='BASE' AND i.link_kind='ECO_PROGRAM')::int AS eco
+      FROM dc.roadmap_axis a LEFT JOIN dc.roadmap_item i ON i.student_uid=a.student_uid AND i.axis=a.axis
+      WHERE a.student_uid=%s GROUP BY a.axis''', (uid,)).fetchall()
+    if len(counts) != 3 or {c['axis'] for c in counts} != set(AXES):
+        fail(422, 'INVALID_AXIS_COUNT', '로드맵은 3축이어야 합니다.')
+    for c in counts:
+        limit = AXIS_LIMITS[c['axis']]
+        if not limit['min'] <= c['n'] <= limit['max']:
+            fail(422, 'INVALID_AXIS_COUNT', f"{c['axis']} 축의 기본 칸은 {limit['min']}~{limit['max']}칸이어야 합니다.",
+                 axis=c['axis'], count=c['n'])
+        for rule, label in (('enrolled', '수강 중 강의'), ('eco', '이뤄드림')):
+            if rule in limit and c[rule] > limit[rule]:
+                fail(422, 'AXIS_LIMIT_EXCEEDED', f'{label} 칸은 {limit[rule]}칸까지입니다.',
+                     axis=c['axis'], rule=rule, count=c[rule])
+    upcoming = conn.execute(f'''SELECT count(*)::int AS n FROM dc.roadmap_item i JOIN dc.program p ON p.id=i.program_id
+      CROSS JOIN {PROGRAM_WINDOWS_SQL.format(p='p', now='%(now)s')}
+      WHERE i.student_uid=%(uid)s AND i.axis='IAP' AND i.origin_code='BASE' AND i.status='TODO'
+        AND NOT w.open_now AND w.active_start > %(now)s''', {'uid': uid, 'now': moment}).fetchone()['n']
+    if upcoming > AXIS_LIMITS['IAP']['upcoming']:
+        fail(422, 'AXIS_LIMIT_EXCEEDED', f"신청 시작 전(예정) 비교과는 {AXIS_LIMITS['IAP']['upcoming']}칸까지입니다.",
+             axis='IAP', rule='upcoming', count=upcoming)
+    if created_ids:
+        for row in conn.execute('''SELECT id,axis,link_kind FROM dc.roadmap_item
+          WHERE student_uid=%s AND id=ANY(%s)''', (uid, list(created_ids))).fetchall():
+            if (row['axis'] == 'GROWTH') != (row['link_kind'] is None):
+                fail(422, 'LINK_REQUIRED', 'IAP·핵심역량 칸은 비교과·강의·이뤄드림에서 고르고, 성장활동 칸은 글로 씁니다.',
+                     itemId=row['id'])
+
+
+def renumber_axis(conn, uid, axis):
+    """축 안의 칸 번호를 BASE 1..n, 그다음 AUTO 순으로 다시 매긴다(§3-4). 칸을 넣고 빼는 모든 경로가 부른다.
+    roadmap_item_slot 이 DEFERRABLE 이라 한 문장으로 다시 쓴다."""
+    conn.execute('''UPDATE dc.roadmap_item i SET position=o.n FROM (
+      SELECT id,row_number() OVER (ORDER BY (origin_code<>'BASE'),position,id) AS n
+        FROM dc.roadmap_item WHERE student_uid=%s AND axis=%s) o
+      WHERE i.student_uid=%s AND i.axis=%s AND i.id=o.id AND i.position<>o.n''', (uid, axis, uid, axis))
+
+
+def lock_link_parents(conn, program_ids):
+    """조건 4 — 칸을 지우거나 넣기 **전에** 고른 program 행을 id 순 FOR KEY SHARE 로 잠근다.
+    신청·선발·수료(program FOR UPDATE → 칸)와 같은 「program → 칸」 순서라 교착이 없다. 잠근 id 목록을 돌려준다."""
+    ids = sorted({i for i in program_ids if i})
+    if not ids:
+        return []
+    return [r['id'] for r in conn.execute('SELECT id FROM dc.program WHERE id=ANY(%s) ORDER BY id FOR KEY SHARE',
+                                          (ids,)).fetchall()]
+
+
+def program_link_expiry(conn, program_id):
+    """생성·선택 PROGRAM 칸의 만료 = 공고·차수 중 **마지막** 신청 마감일 다음 날 00:00 KST(§3-5). 마감이 없으면 None."""
+    last = conn.execute('''SELECT max(d) AS d FROM (SELECT apply_end AS d FROM dc.program WHERE id=%s
+      UNION ALL SELECT apply_end FROM dc.program_round WHERE program_id=%s) x''', (program_id, program_id)).fetchone()['d']
+    return datetime.combine(last + timedelta(days=1), time(0, 0), tzinfo=SEOUL) if last else None
+
+
+def active_application(conn, uid, program_id):
+    """활성 신청 = 취소·탈락이 아닌 신청 행(§3-5)."""
+    return conn.execute('''SELECT EXISTS(SELECT 1 FROM dc.program_apply WHERE program_id=%s AND student_uid=%s
+      AND cancelled_at IS NULL AND selection_code NOT IN ('REJECTED','CANCELLED')) AS ok''',
+      (program_id, uid)).fetchone()['ok']
+
+
+def sync_program_hold(conn, user, uid, program_id):
+    """생성·선택 PROGRAM 칸(BASE·추천·TODO)의 보류: 활성 신청이 있으면 만료 없음(NULL), 없으면
+    program_link_expiry. 바뀌는 칸만 version+1 과 사건(PROGRAM_SYNC, cause=('PROGRAM_APPLY', program_id)).
+    uid=None 이면 그 프로그램의 BASE 칸 전부(마감 변경 반영). AUTO 칸은 건드리지 않는다(Q15).
+    호출자는 program 행을 먼저 잠근 상태여야 한다(program → 칸). 바꾼 칸 수를 돌려준다."""
+    rows = conn.execute('''SELECT i.*,r.version AS roadmap_version FROM dc.roadmap_item i
+      JOIN dc.roadmap r ON r.student_uid=i.student_uid
+      WHERE i.program_id=%s AND i.origin_code='BASE' AND i.entry='RECOMMEND' AND i.status='TODO'
+        AND (%s::text IS NULL OR i.student_uid=%s)
+      ORDER BY i.student_uid,i.id FOR UPDATE OF i''', (program_id, uid, uid)).fetchall()
+    expiry = program_link_expiry(conn, program_id) if rows else None
+    transaction_id = uuid4()
+    changed = 0
+    for row in rows:
+        target = None if active_application(conn, row['student_uid'], program_id) else expiry
+        if row['expires_at'] == target:
+            continue
+        after = conn.execute('''UPDATE dc.roadmap_item SET expires_at=%s,version=version+1
+          WHERE student_uid=%s AND id=%s RETURNING *''', (target, row['student_uid'], row['id'])).fetchone()
+        item_event(conn, user, row['student_uid'], row['roadmap_version'], row['id'], 'PROGRAM_SYNC',
+                   cell_dto(row), cell_dto(after), cause=('PROGRAM_APPLY', program_id), transaction_id=transaction_id)
+        changed += 1
+    return changed
+
+
+def link_values(conn, uid, candidate, now):
+    """후보 한 건(roadmap_candidates 의 {kind, ref, title, meta}) → 칸 열(§3-2·§3-5).
+    연결 값은 **오직 여기서** 만든다(조건 2) — LLM·클라이언트가 보낸 programId·link·제목을 그대로 저장하지 않는다.
+    제목은 원천 값, 실물 존재만 다시 확인하고 후보 자격(마감·학년)은 다시 따지지 않는다(§5-6).
+    보류(만료 없음)는 이 시점의 신청 상태로 정한다. 돌려주는 dict 의 키는 roadmap_item 열 이름이다
+    (title·link_kind·program_id·course_*·eco_*·link_url·link_snapshot(dict)·entry·expires_at)."""
+    kind, ref, meta = candidate['kind'], str(candidate['ref']), candidate.get('meta') or {}
+    values = dict(link_kind=kind, program_id=None, course_curi_num=None, course_term=None, course_state=None,
+                  eco_program_id=None, eco_topic_id=None, link_url=None, entry='NONE', expires_at=None)
+    if kind == 'PROGRAM':
+        program = conn.execute('SELECT id,title,category_code FROM dc.program WHERE id=%s', (ref,)).fetchone()
+        if not program:
+            fail(409, 'LINK_TARGET_GONE', '비교과 프로그램을 찾을 수 없습니다.', kind=kind, ref=ref)
+        held = active_application(conn, uid, program['id'])
+        values.update(title=program['title'], program_id=program['id'], entry='RECOMMEND',
+                      expires_at=None if held else program_link_expiry(conn, program['id']),
+                      link_snapshot={'title': program['title'], 'category': program['category_code'],
+                                     'applyStart': meta.get('applyStart'), 'applyEnd': meta.get('applyEnd')})
+    elif kind == 'COURSE':
+        subject = conn.execute('''SELECT curi_nm FROM academic.dc_v_subj_inf WHERE curi_num=%s
+          ORDER BY (use_yn='Y') DESC LIMIT 1''', (ref,)).fetchone()
+        if not subject or not meta.get('term') or not meta.get('courseState'):
+            fail(409, 'LINK_TARGET_GONE', '과목을 찾을 수 없습니다.', kind=kind, ref=ref)
+        values.update(title=subject['curi_nm'], course_curi_num=ref, course_term=meta['term'],
+                      course_state=meta['courseState'],
+                      link_snapshot={'name': subject['curi_nm'], 'credits': meta.get('credits'),
+                                     'comdivCode': meta.get('comdivCode'), 'comdivLabel': meta.get('comdivLabel'),
+                                     'openDeptCode': meta.get('openDeptCode')})
+    elif kind == 'ECO_PROGRAM':
+        program_id, _, topic_id = ref.partition(':')
+        topic = conn.execute('''SELECT program_id,topic_id,program_name,topic_name,category1,category2,
+          signin_start_date,signin_end_date,application_url FROM eco.vw_eco_roadmap_program_topic
+          WHERE program_id=%s AND topic_id=%s''',
+          (int(program_id), int(topic_id))).fetchone() if program_id.isdigit() and topic_id.isdigit() else None
+        if not topic:
+            fail(409, 'LINK_TARGET_GONE', '이뤄드림 프로그램을 찾을 수 없습니다.', kind=kind, ref=ref)
+        applied = conn.execute('''SELECT EXISTS(SELECT 1 FROM eco.vw_eco_roadmap_application WHERE student_id=%s
+          AND program_id=%s AND topic_id=%s) AS ok''', (uid, topic['program_id'], topic['topic_id'])).fetchone()['ok']
+        end = topic['signin_end_date']
+        values.update(title=eco_title(topic['program_name'], topic['topic_name']),
+                      eco_program_id=topic['program_id'], eco_topic_id=topic['topic_id'],
+                      link_url=http_url(topic['application_url']), entry='RECOMMEND',
+                      expires_at=None if applied or not end
+                      else datetime.combine(end.date() + timedelta(days=1), time(0, 0), tzinfo=SEOUL),
+                      link_snapshot={'programName': topic['program_name'], 'topicName': topic['topic_name'],
+                                     'category1': topic['category1'], 'category2': topic['category2'],
+                                     'signinStart': topic['signin_start_date'], 'signinEnd': end})
+    else:
+        fail(422, 'INVALID_FIELD', '알 수 없는 연결 종류입니다.', kind=kind)
+    values['link_snapshot'] = jsonable_encoder(values['link_snapshot'])
+    return values
 
 
 Regenerate.model_rebuild()
