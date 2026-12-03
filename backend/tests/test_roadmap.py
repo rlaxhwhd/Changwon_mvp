@@ -58,6 +58,15 @@ def care7_request(alias, status='DONE'):
     return request_id
 
 
+def assert_linked_plan(plan):
+    """0034 생성 계약 — IAP 0~5·핵심역량 0~8칸은 모두 원천 연결, 성장활동 1~5칸은 글 칸. 칸 수를 돌려준다."""
+    cells = {axis['axis']: axis['cells'] for axis in plan['axes']}
+    assert len(cells['IAP']) <= 5 and len(cells['CORE']) <= 8 and 1 <= len(cells['GROWTH']) <= 5
+    assert all(c['link'] for axis in ('IAP', 'CORE') for c in cells[axis])
+    assert all(c['link'] is None for c in cells['GROWTH'])
+    return sum(len(axis_cells) for axis_cells in cells.values())
+
+
 def test_provider_is_the_only_source_of_a_new_plan(client):
     """승인된 산출물이 없는 학생에게는 계획을 만들어 주지 않는다(CLAUDE.md 14조)."""
     capability = client.get('/api/v1/students/changwon/roadmap/generation-capability',
@@ -100,8 +109,8 @@ def test_draft_is_stored_and_hidden_until_the_counselor_confirms(client):
     plan = created.json()
     assert plan['status'] == 'DRAFT' and plan['confirmed'] is False and plan['roadmapVersion'] == 1
     assert [axis['axis'] for axis in plan['axes']] == ['IAP', 'CORE', 'GROWTH']
-    assert all(len(axis['cells']) == 5 for axis in plan['axes'])
-    assert plan['progress'] == {'done': 0, 'total': 15, 'pct': 0}
+    total = assert_linked_plan(plan)
+    assert plan['progress'] == {'done': 0, 'total': total, 'pct': 0}
     # 상담사는 초안을 본다.
     assert plan_of(client, 'jiwoo', 'career_kim')['roadmap']['status'] == 'DRAFT'
     # 학생은 보지 못한다 — 빈 화면이 아니라 사유와 다음 경로를 받는다.
@@ -121,20 +130,22 @@ def test_draft_is_stored_and_hidden_until_the_counselor_confirms(client):
     assert confirmed.status_code == 200, confirmed.text
     assert confirmed.json()['status'] == 'CONFIRMED' and confirmed.json()['confirmed'] is True
     opened = plan_of(client, 'jiwoo')
-    assert opened['roadmap']['progress']['total'] == 15
+    assert opened['roadmap']['progress']['total'] == total
     assert apply_as(client, 'jiwoo', program['id']).status_code == 201
 
 
 def test_stale_edit_is_rejected_and_program_cells_are_read_only(client):
     plan = plan_of(client, 'jiwoo', 'career_kim')['roadmap']
-    cell = plan['axes'][1]['cells'][0]
+    # 0034 — 제목을 고칠 수 있는 칸은 글 칸(성장활동)이다. 연결 칸의 제목은 원천 값이라 잠긴다.
+    cell = next(axis for axis in plan['axes'] if axis['axis'] == 'GROWTH')['cells'][0]
     body = {'expectedRoadmapVersion': plan['roadmapVersion'], 'expectedVersion': plan['version'],
             'operations': [{'op': 'editItem', 'itemId': cell['id'],
                             'expectedItemVersion': cell['version'], 'title': '상담에서 합의한 제목'}],
             'note': '검증'}
     first = client.patch('/api/v1/students/jiwoo/roadmap', headers=KEY('career_kim'), json=body)
     assert first.status_code == 200, first.text
-    assert first.json()['axes'][1]['cells'][0]['title'] == '상담에서 합의한 제목'
+    assert next(c for axis in first.json()['axes'] for c in axis['cells']
+                if c['id'] == cell['id'])['title'] == '상담에서 합의한 제목'
     # 같은 expectedVersion 으로 두 번째 저장은 거절된다.
     second = client.patch('/api/v1/students/jiwoo/roadmap', headers=KEY('career_kim'), json=body)
     assert second.status_code == 409 and second.json()['detail']['code'] == 'VERSION_CONFLICT'
@@ -160,8 +171,14 @@ def test_stale_edit_is_rejected_and_program_cells_are_read_only(client):
 
 
 def test_manual_completion_moves_progress_and_leaves_history(client):
+    # 0034 — 상담사 손 완료는 옛 로드맵의 IAP·핵심역량 글 칸에만 남는다(Q10·Q12). 새 생성은 그런 칸을 만들지 않으므로
+    # 옛 계획의 글 칸 1개를 직접 둔다(연결 칸은 원천으로, 성장활동은 학생 체크로만 닫힌다).
+    with pool.connection() as conn:
+        conn.execute('''INSERT INTO dc.roadmap_item(student_uid,axis,id,position,title,priority,importance,
+          why,status,entry,origin_code) VALUES(%s,'CORE','legacy-text-cell',90,'옛 로드맵 글 칸','P1','IMPORTANT',
+          '검증','TODO','NONE','BASE')''', (uid_of('jiwoo'),))
     plan = plan_of(client, 'jiwoo', 'career_kim')['roadmap']
-    cell = next(c for axis in plan['axes'] for c in axis['cells'] if c['origin'] == 'BASE')
+    cell = next(c for axis in plan['axes'] for c in axis['cells'] if c['id'] == 'legacy-text-cell')
     done = client.post(f"/api/v1/students/jiwoo/roadmap/items/{cell['id']}/completion",
                        headers=KEY('career_kim'),
                        json={'expectedRoadmapVersion': plan['roadmapVersion'],
@@ -189,7 +206,7 @@ def test_regeneration_snapshots_and_carries_nothing_forward(client):
     # 입력한 희망 기업이 계획의 기업명이 된다 — 모델 산출물의 요약 문자열이 아니다.
     assert fresh['targetCompany'] == {'name': 'LG CNS'}
     cells = [c for axis in fresh['axes'] for c in axis['cells']]
-    assert len(cells) == 15 and all(c['status'] == 'TODO' for c in cells)
+    assert len(cells) == assert_linked_plan(fresh) and all(c['status'] == 'TODO' for c in cells)
     assert not [c for c in cells if c['origin'] == 'AUTO_PROGRAM'], '구세대 프로그램 칸이 이월됐다'
     # 구세대는 스냅샷에 그대로 남는다 — 완료 칸을 이월하지 않으므로 여기에만 있다.
     snapshots = client.get('/api/v1/students/jiwoo/roadmap/snapshots', headers=headers('career_kim')).json()
@@ -239,15 +256,16 @@ def test_history_entry_opens_the_plan_of_that_moment(client):
 
 def test_target_company_reaches_rag_query_and_model_input(monkeypatch):
     """희망 기업은 RAG 검색어와 모델에 보내는 학생 근거에 함께 들어간다."""
-    from fastapi import HTTPException
     from app import roadmap_generator
     queries = []
     monkeypatch.setattr(roadmap_generator.rag, 'retrieve_sync', lambda query, kind: queries.append(query) or [])
     snapshot = {'student': {}, 'targetRole': '백엔드 개발자', 'targetCompany': 'LG CNS', 'typeContext': {},
                 'counsel': {}, 'certificates': [], 'jobInterests': [], 'courses': [], 'diagnoses': []}
-    with pytest.raises(HTTPException):  # 근거가 없으면 생성하지 않는다(검색어만 확인)
-        roadmap_generator.generate_local_rag(snapshot)
+    assert roadmap_generator.rag_knowledge(snapshot) == []   # 검색어만 확인
     assert '백엔드 개발자' in queries[0] and '희망 기업 LG CNS' in queries[0]
+    # 같은 기업명은 웹조사 검색어 ③ 에도 들어간다(학번·이름 없이 템플릿 + 직무·기업만).
+    assert any('LG CNS' in q and '백엔드 개발자' in q for q in roadmap_generator.roadmap_web.queries(
+        '백엔드 개발자', 'LG CNS', '컴퓨터공학과', 3, 2026))
 
 
 def test_confirmation_requires_three_axes_of_five_base_cells(client):
@@ -255,9 +273,10 @@ def test_confirmation_requires_three_axes_of_five_base_cells(client):
     plan = plan_of(client, 'jiwoo', 'career_kim')['roadmap']
     client.post('/api/v1/students/jiwoo/roadmap/reopen', headers=KEY('career_kim'),
                 json={'expectedRoadmapVersion': plan['roadmapVersion'], 'expectedVersion': plan['version']})
-    # 0034: 핵심역량은 0~8칸이 범위다 — 기본 5칸에 4칸을 더한 9칸은 확정할 수 없다.
+    # 0034: 핵심역량은 0~8칸이 범위다 — 기본 칸을 9칸으로 채우면 확정할 수 없다.
+    core = next(len(axis['cells']) for axis in plan['axes'] if axis['axis'] == 'CORE')
     with pool.connection() as conn:
-        for index in range(4):
+        for index in range(9 - core):
             conn.execute('''INSERT INTO dc.roadmap_item(student_uid,axis,id,position,title,priority,importance,
               why,status,entry,origin_code) VALUES(%s,'CORE',%s,%s,'추가 칸','P2','RECOMMENDED',
               '검증','TODO','NONE','BASE')''', (uid, f'extra-base-{index}', 90 + index))

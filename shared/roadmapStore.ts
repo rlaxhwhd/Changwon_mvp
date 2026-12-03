@@ -198,6 +198,14 @@ export async function setItemCompletion(studentId: string, itemId: string, done:
   await refresh(studentId)
 }
 
+/** 0034 §5-1 — 성장활동 글 칸의 완료는 학생 본인이 체크한다(상담사는 보기만). 계획 잠금 토큰은 오르지 않는다. */
+export async function checkGrowthItem(studentId: string, itemId: string, done: boolean,
+                                      expectedItemVersion: number): Promise<void> {
+  await send(`/students/${encodeURIComponent(studentId)}/roadmap/items/${encodeURIComponent(itemId)}/check`,
+    'POST', { done, expectedItemVersion })
+  await refresh(studentId)
+}
+
 /** 되돌리기도 새 사건이다 — 원래 이력을 지우지 않는다. */
 export async function restorePlanEdit(studentId: string, eventId: string, reason = ''): Promise<void> {
   await send(`/students/${encodeURIComponent(studentId)}/roadmap/edits/restore`, 'POST',

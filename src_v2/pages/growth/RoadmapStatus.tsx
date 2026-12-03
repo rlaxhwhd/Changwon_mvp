@@ -8,8 +8,10 @@ import { ROADMAP_AXIS_MAP } from '../../data/schema/roadmap'
 // 로드맵 1개의 정본은 교직원 포털의 읽기 모델이다(base ⊕ 상담사 override ⊕ 프로그램 편입분).
 // 이행률도 거기서 계산해 온다 — 화면이 칸 배열을 세지 않는다(CLAUDE.md 규칙 10).
 import { getStudentRoadmap } from '../../../src_admin/data/roadmap'
-import { roadmapEnvelope } from '../../../shared/roadmapStore'
+import { checkGrowthItem, roadmapEnvelope } from '../../../shared/roadmapStore'
 import { useRoadmap } from '../../../shared/useRoadmapStore'
+import { useAsyncAction } from '../../../shared/useAsyncAction'
+import type { RoadmapCell } from '../../data/schema/roadmap'
 import './RoadmapStatus.css'
 import { usePageHead } from '../../components/PageCrumb'
 
@@ -31,6 +33,10 @@ export default function RoadmapStatus() {
   const type = getStudentTypeMeta(student)
   const revision = useRoadmap(student.id)
   const roadmap = useMemo(() => getStudentRoadmap(student.id), [student.id, revision])
+  // 성장활동 체크는 서버 응답을 기다린 뒤 다시 읽는다 — 실패는 화면에 남긴다(CLAUDE.md 「쓰기 호출은 await + 실패 표시」).
+  const check = useAsyncAction()
+  const toggle = (cell: RoadmapCell) => check.run(
+    () => checkGrowthItem(student.id, cell.id, cell.status !== 'DONE', cell.version ?? 1))
 
   // 잠긴 화면은 빈 화면이 아니다(PROCESS.md §2 구현규칙 1 · CLAUDE.md 13조).
   // 사유와 다음 단계는 게이트가 준다 — 화면이 문구를 다시 만들지 않는다.
@@ -141,11 +147,14 @@ export default function RoadmapStatus() {
         <div className="rs-section-head">
           <h2>축별 수행 현황</h2>
           <p>
-            칸의 완료는 상담사 점검 또는 비교과 수료로 처리됩니다.
+            비교과는 수료, 강의는 이수, 이뤄드림은 이수 완료가 확인되면 자동으로 완료됩니다.
+            내 성장활동 칸은 직접 체크해 주세요.
             {edited > 0 && ' 「상담사 수정」 표시가 붙은 축은 상담 후 다시 짠 축입니다.'}
           </p>
         </div>
-        <RoadmapAxisBoard axes={axes} origin={origin} />
+        {check.error && <p className="rs-check-error" role="alert">{check.error}</p>}
+        <RoadmapAxisBoard axes={axes} origin={origin} programLink={id => `/program/${encodeURIComponent(id)}`}
+                          onCheck={toggle} checkBusy={check.saving} />
       </section>
 
       {/* ── 하단 안내 ───────────────────────────────────────────── */}

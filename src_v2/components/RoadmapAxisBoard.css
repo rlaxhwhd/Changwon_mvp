@@ -195,6 +195,53 @@
   white-space: nowrap;
 }
 
+/* 0034 — 연결 칸(비교과·강의·이뤄드림)·출처 한 줄. 줄바꿈을 허용한다(좁은 3열·모바일). */
+.rab-cell-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  margin-top: 4px;
+  color: var(--color-text-sub, var(--color-text-secondary, #6B7683));
+  font-size: 11px;
+  line-height: 1.5;
+}
+.rab-kind {
+  padding: 0 6px;
+  border-radius: 4px;
+  background: var(--axis-soft);
+  color: var(--axis-ink);
+  font-weight: 700;
+}
+.rab-meta-flag { color: var(--axis-ink); font-weight: 700; }
+.rab-meta-link {
+  color: var(--axis-ink);
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+/* 학생 본인 체크(성장활동) — 수행 여부 네모와 같은 자리·크기 */
+.rab-cell-check {
+  justify-self: center;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  accent-color: var(--axis-color);
+  cursor: pointer;
+}
+.rab-cell-check:disabled { cursor: default; }
+
+.rab-cells-empty {
+  margin: 0;
+  padding: 12px 8px;
+  border: 1px dashed var(--color-border, #E5E8EC);
+  border-radius: 10px;
+  color: var(--color-text-sub, var(--color-text-secondary, #6B7683));
+  font-size: 12px;
+  text-align: center;
+}
+
 .rab-cell-side { display: flex; align-items: center; gap: 6px; }
 
 .rab-cell-status {

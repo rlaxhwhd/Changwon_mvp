@@ -111,3 +111,68 @@ Atlas 기억 도구 없음(조회·저장 안 함).
 - `target_role` 의미(빈 값=학부·GRADUATE_ENROLLEE=대학원)는 업체 명세에 값 목록이 없어 분포로 추정했다(architecture-review 위험 7). 근거는 `roadmap_candidates.py` 상수 주석.
 - 강의 후보 개설 조회 시간은 인덱스 ⑦ 적용 후 재측정이 필요하다(로컬 `dreamcatch` 미적용이라 측정 안 함).
 - `enroll_program` 의 AUTO 위치가 `max+1` 이라 BASE 칸이 나중에 늘면(0035 add) 번호가 섞일 수 있다 — 0035 경로는 `renumber_axis` 를 부른다(§3-4).
+
+## Phase 1-A — 생성·자동 완료·학생 체크 (Sol-A)
+
+상태: **IMPLEMENTED_FOR_LEAD_REVIEW (Phase 1-A)** · 구현: Claude(Sol-A 대행, 팀장 지시 — 이전 구현자 중단분 이어받음) · 2026-12-03
+작업 위치: worktree `agent-a84ee0b8d423f6d9a`(브랜치 `worktree-agent-a84ee0b8d423f6d9a`, 기준 `0f8d2a0`). 메인 체크아웃·로컬 `dreamcatch` DB 는 건드리지 않았다.
+기준: work-order rev2 §5·§5-1·§5-2·§7·§9 Sol-A 열. 시작 조건: work-order rev2 팀장 승인(READY_FOR_SOL)·architecture-review ASTRA_APPROVED(조건부)·§10 후속 승인(팀장 전달), `.ai/db/GOLDEN_PATH.md` = READY 확인.
+Phase 0 공통 함수 시그니처(§2)는 바꾸지 않았다. Sol-B 소유 함수·파일(`Operation`·`Patch`·`run_operations`·`edit_roadmap`·요청·`restore_edit`·편집 패널·`roadmapOverrides.ts`·요청 화면·`main.py`)은 만지지 않았다.
+graft MCP·Atlas 는 이 세션에서 쓰지 않았다(호출자는 grep·원본으로 확인). 이 worktree 에는 dev 의 197(교과목·교육과정 인덱스, §10-3)이 없다 — 합칠 때 dev 기준으로 rebase 하면 들어온다(코드 의존 없음).
+
+### 1. 바뀐 파일
+
+| 파일 | 내용 |
+|---|---|
+| `backend/app/roadmap_generator.py` | 생성 파이프라인 전면 교체(§5): 입력 수집(학사 수강 이력 = 과목명·학기·이수구분·이수/수강중만, 누적 평점 1개) + 후보 A·B·C 전체 → `before_network`(commit) → 웹조사 → 발급 키(P/E/C/W) 투영·20,000자 상한·단계별 덜어 내기(RAG→교양 꼬리→전공 학습목표→공식 페이지, 422 없음) → 요청별 strict JSON 스키마(`enum`=발급 키, 빈 후보 `maxItems 0`) → LLM 1회(170s, `max_tokens 3000`, `temperature 0.2`) → 서버 검증(위반 = 502, 자르지 않음) → 산출물(연결 칸 = 후보, 성장활동 = 글 + 출처 URL). `development-template`·`fixture` = 결정적 선택(§5-7). `_source` 에 promptVersion `roadmap-v3-db-linked`·후보 수·발급 수·웹 건수·토큰·단계별 ms(학생 값·검색어·URL 없음), `_input` 에 키 대응표·웹 출처 |
+| `backend/app/roadmap_web.py` (새) | 웹조사 동기 래퍼 `research_sync`(`asyncio.run`, 전체 벽시계 20s), 검색어 템플릿 ①②③, 질의별 ≤4건·중복 URL 제거·스니펫 250자, 공식 도메인(q-net·go.kr·ac.kr) 1페이지 1,500자, 모든 질의 실패 = `WebResearchFailed` |
+| `backend/app/roadmap.py` (Sol-A 함수만) | `write_plan_body(conn, source, uid, suggestions, now)` — 연결 칸은 `link_values`(원천 제목·연결 열·스냅샷·만료/보류), 글 칸은 성장활동만, `source_refs`, 마지막에 `check_axis_rules`. `generate`·`regenerate` — `lock_link_parents`(고른 program 행 id 순 `FOR KEY SHARE`)를 칸을 지우거나 넣기 **전에**, `_asOf` = 후보 판정 시각. `BASE_CELLS` 삭제. 새 `check_item` 엔드포인트(§5-1) |
+| `backend/app/programs.py` | `sync_program_hold` 배선: `insert_application`(신청·업로드)·`change_selection`(선발·탈락·선착순 자동 선발)·`cancel_own`·`remove_applications`, `update_program` 끝(공고·`sync_rounds` 뒤, `uid=None`) |
+| `backend/scripts/nightly_sync.py` | 원천 공개 뒤 별도 문장(autocommit)으로 `dc.reconcile_roadmap_links(source, run_id)` — ACADEMIC 은 `ACADEMIC_UNLOCK` 전, dry-run 제외. 출력 줄에 건수만, 실패 시 `ROADMAP_RECONCILE FAILED <sqlstate>` + 종료 코드 1, `dc.source_sync_run` 은 그대로 |
+| `shared/roadmapStore.ts` | `checkGrowthItem(studentId, itemId, done, expectedItemVersion)` — POST 후 계획 다시 읽기 |
+| `src_v2/components/RoadmapAxisBoard.tsx`·`.css` | 연결 칸 한 줄: 종류 배지(비교과·강의·이뤄드림), 비교과 `예정`(snapshot.applyStart > 오늘)·신청기간·상세 링크(`programLink` prop), 강의 상태(수강 중·개설·개설 예정)·학기·이수구분, 이뤄드림 신청기간·신청 링크(새 창 `noopener noreferrer`), 성장활동 출처 링크, IAP 0칸 「지금 신청할 수 있는 비교과가 없습니다」. 칸이 버튼일 때(편집 화면)는 링크를 넣지 않는다(버튼 안 링크 금지). 새 prop 은 모두 선택(`programLink`·`onCheck`·`checkBusy`) — 기존 호출부 불변. 공유 CSS 는 `var(--x, 폴백)` |
+| `src_v2/pages/growth/RoadmapStatus.tsx`·`.css` | 성장활동 글 칸 체크박스(`useAsyncAction` await + 실패 문구 `role="alert"`), 자동 완료 안내 문구, 비교과 상세 링크 `/program/:id` |
+| `backend/tests/test_roadmap_generation_links.py` (새) | 함수 단위: 발급 키·줄 형식·학생 근거, 덜어 내기 순서·422 없음, 스키마 enum·maxItems·빈 후보, 검증 위반 14종(키 위조·예정 3·수강 중 3·이뤄드림 4·강의 9·CORE 합계 9·중복·묶음 교차·직무 변경·성장 0/6·출처 위조·제목 초과·추가 필드), 저장(원천 제목·연결 열·스냅샷·만료·보류·강의 만료 없음·이뤄드림 만료·출처), 저장 거부(글 IAP·성장 0·IAP 6·실물 없음), 웹 검색어(직무·기업·학과만, 숫자열 차단), 부분 실패·전체 실패·시간 초과, 수강 이력에 성적 없음, `generate_outcome` 한 벌(LLM 1회·`_source` 에 학생 값 없음), 웹 실패 = 502, **잠금 순서**(진행 중 신청이 program 행을 쥐면 생성이 기다렸다가 보류 반영, 두 연결·스레드) |
+| `backend/tests/test_roadmap_student_check.py` (새) | 체크·해제·멱등(같은 키·이미 목표 상태)·버전 409·사건 COMPLETE/REOPEN(행위자=학생)·lock_version 불변, 교직원 403·다른 학생 404, 연결·AUTO·옛 글 칸 409, MANUAL 해제 409, DRAFT 409 |
+| `backend/tests/test_roadmap_completion_sync.py` (새) | `sync_roadmap` 이 생성 칸 닫기/되돌림, 신청→보류·탈락→복원·대기→보류·삭제→복원(사건 4·version 5), 학생 취소→복원, 공고 마감 변경·2차 추가 → 만료 따라감, AUTO 칸은 마감 변경 409 유지, 정합 호출 순서(ACADEMIC 잠금 보유 중)·dry-run 미호출·실패 시 종료 코드 1 + 원천 기록 SUCCESS 유지 |
+| `backend/tests/test_roadmap_generator.py` | API 경로로 다시 씀: local-rag(검토 지식 전송·없으면 502), live provider(연결 칸 제목=원천·출처·키 대응표·토큰·ms·멱등 재전송), 위반 9종 → 502/504 + 기존 계획 불변, 웹 전체 실패 → 502·모델 미호출, 검색어에 학번·이름 없음, LLM 대기 중 열린 트랜잭션 없음. `outcome()` 은 저장 형식(IAP·CORE 0칸 + 성장 3칸)으로 — `test_roadmap_generation_undo` 가 함께 씀 |
+| `backend/tests/test_roadmap.py`·`test_development_roadmap.py` | 15칸 단정 → 새 계약(§3-4 범위·연결/글 구분) |
+
+마이그레이션: **없음**(196 그대로, 197 은 dev 에 있음).
+
+### 2. mock→API 매핑
+- 칸 DTO 는 Phase 0 의 `link`·`sources` 그대로(기존 키 불변). 새 응답은 체크 1개: `POST /students/{id}/roadmap/items/{itemId}/check` → `{cell: cell_dto, progress, byAxis}`(work-order §5-1). TS 는 응답을 쓰지 않고 계획을 다시 읽는다(스토어 규약).
+
+### 3. 실행한 명령과 결과
+- 격리 DB `dreamcatch_pa_test` 를 매번 다시 만들어(`DROP … WITH (FORCE)` → `CREATE … OWNER dc_owner` → `app.migrate` → `app.seed`) 로드맵 시험 10파일: **133건 중 2 failed** — 둘 다 기준선 실패(`test_development_roadmap::test_staff_requires_both_menu_and_student_scope`·`test_out_of_scope_student_denied`).
+- 전체 회귀 `scripts/run_regression.py`(DB `dc_regression_20261203055342_469fad_test`): **10 failed, 1145 passed, 2 skipped** — 실패 집합이 기준선(§6 Phase 0) 10건과 **동일**, 통과 +42(1103 → 1145).
+  - `test_roadmap_generator::test_live_provider_creates_without_fixture_and_records_actual_inputs` 는 새 계약으로 고쳤지만(work-order §2 「15칸 단정」) 여전히 기준선 원인으로 실패한다 — 전체 회귀에서 앞선 시험이 changwon 의 재진단 주기를 열어 두어 생성이 409 `RETEST_COUNSEL_REQUIRED`. 단독·로드맵 묶음 실행에서는 통과한다. 시험 순서 의존이라 이 범위에서 고치지 않았다.
+  - 중간 실행(`…054934_32c739`)에서 내 새 시험 2건이 순서 의존으로 실패해 고쳤다: local-rag 시험이 같은 changwon 상태에 걸림 → chaewon 으로, `generate_outcome` 시험의 비교과가 앞선 시험이 만든 공개 비교과 뒤로 밀려 상위 20개 발급 밖 → 유형 일치·이른 시작일로 1순위.
+- `npx.cmd tsc -b` → exit 0.
+- `npm run docker:up`·컨테이너 재빌드·메인 DB 마이그레이션은 하지 않았다(지시). 화면 검증(ego-browser)·로컬 생성 시간 측정은 하지 않았다 — 팀장 로컬 반영 후 §7 로컬 항목.
+
+### 4. rev2 와 다르게 간 곳
+1. **웹 검색어에 학년을 넣지 않는다.** rev2 는 「학년(숫자)」까지 허용했지만 검색 결과에 학년이 주는 이득이 없고 외부로 나가는 값을 줄인다. 학년 수준 판단은 LLM 입력의 학생 근거가 한다. 목표 직무가 비면 학과명으로 대신한다.
+2. **5자리 이상 숫자열이 든 질의는 보내지 않는다**(`roadmap_web.DIGITS`). `safe_search_query` 는 9자리 이상만 막아 8자리 학번(예: 상담사가 기업 칸에 잘못 입력)이 통과한다. 걸린 질의만 버리고, 남는 질의가 없으면 전체 실패.
+3. 생성 저장 중 고른 실물이 사라지면(LLM 대기 중 비교과 삭제 등) `link_values` 의 409 `LINK_TARGET_GONE` 을 그대로 낸다(트랜잭션 롤백 = 기존 계획 불변). 502 로 바꾸지 않았다 — 원인이 모델이 아니라 원천 변경이라.
+4. `openai-compatible` 의 HTTP 시간 제한은 기존 설정 `roadmap_timeout_seconds`(기본 45, 상한 60)를 그대로 쓴다. 170s 는 local-rag 호출에만 걸었다(로컬·서버 기본 provider). 설정 상한을 올리는 것은 이 범위 밖이라 두었다.
+5. 신청 경로(apply·cancel·selection)의 `sync_program_hold` 는 `LIFECYCLE_LOCK` 공유 잠금을 새로 잡지 않는다. 학사 동기화가 세션 잠금을 몇 분 쥐면 신청이 그동안 막히기 때문이다. 정합 함수는 COURSE·ECO 칸만, 개설 편입은 AUTO 칸만 만지고 보류는 BASE PROGRAM 칸만 만져 행이 겹치지 않는다. 순서는 program 행 잠금 → 칸(조건 4).
+6. `build_input` 의 `trimmed` 는 실제로 덜어 낸 묶음만 순서대로 남긴다(원래 RAG 가 없으면 넣지 않는다).
+
+### 5. BLOCKED_BY_WORK_ORDER
+없음.
+
+### 5-1. Sol-B 연결점 요청 반영(팀장 전달, 2026-12-03) — **반영함**
+- `RoadmapAxisBoard` 칸 클릭 조건 `!cell.programId` → `cell.origin !== 'AUTO_PROGRAM'`. 개설 자동 편입(AUTO) 칸만 잠그고, 생성·선택으로 들어간 BASE 비교과 칸은 편집기에서 누를 수 있다. 고르기 모드는 지금처럼 모든 칸.
+- 연결 배지는 저장 전 초안 칸(편집 패널이 후보를 고르자마자 `link` 만 넣은 칸)에서도 깨지지 않는다: 알 수 없는 `kind` 는 그리지 않고, `snapshot`·`courseState`·`term` 이 없으면 그 조각만 뺀다. 편집 화면에서는 칸이 버튼이라 링크(상세·신청·출처)는 넣지 않는다.
+
+### 6. 팀장 로컬 확인 항목(§7 로컬)
+- `npm run docker:up` 후 검증 학생 `20262324` 로 상담사 생성(local-rag): 3축 칸 수(IAP ≤5·CORE ≤8·GROWTH 1~5)·연결·출처, `dc.ai_run.source_ref.ms`(collect·web·llm)·`promptTokens`. **예상 생성 시간**: DB 수집 1~4초(197 미적용이면 강의 후보 2.6~3.4초가 더해진다) + 웹 ≤20초(보통 3~8초) + LLM — 입력 ≤20,000자(≈7~10k 토큰)·출력 ≤3,000 토큰이라 개발 GPU 기준 **약 40~120초**, 상한 190초(웹 20 + LLM 170, nginx 210 안). 5회 연속 생성의 502 비율을 기록.
+- `20243003` 은 생성 게이트가 막히는지만.
+- 학생 `/v2/roadmap/status`: 성장활동 체크·해제, 연결 칸 표시(배지·예정·학기·신청 링크), IAP 0칸 문구, 콘솔 오류 0·실패 요청 0. AI 라운지·내 성장·경력 기록이 5칸이 아닌 축에서 깨지지 않는지(코드상 5칸 가정 없음).
+- 새벽 동기화 이미지 재빌드가 필요하다(`nightly_sync.py` 변경). 동기화 PG 계정이 정합 함수 소유자(postgres)여야 한다(PUBLIC 실행 권한 회수).
+
+### 7. 남은 제한
+- 보드의 칸 클릭 잠금은 AUTO 칸만으로 바꿨다(§5-1). 편집 패널(Sol-B 소유) 쪽 잠금 판정은 Sol-B 가 맞춘다.
+- `src_admin/data/roadmap.ts` 의 주석 「15칸」은 Sol-B 범위 파일 근처라 고치지 않았다.
+- 웹조사·LLM 의 실제 품질(검색 결과·추천 적합도)은 가짜로만 시험했다 — 로컬 실측 필요.

@@ -41,7 +41,6 @@ STATS_MENU = 'roadmap.2'
 # 개설 fanout(exclusive)과 학생별 계획 쓰기(shared)의 순서를 통일하는 lifecycle 락.
 LIFECYCLE_LOCK = 480093
 AXES = ('IAP', 'CORE', 'GROWTH')
-BASE_CELLS = 5
 # 0034 §3-4 — 축별 BASE 칸 수 범위(min·max 는 DB 지연 트리거 dc.roadmap_shape_valid 와 같다, 확정 계획만)와
 # 생성·편집·요청 승인 정책 한도(앱 전용). 정책 숫자는 여기 한 곳만 고친다.
 AXIS_LIMITS = {
@@ -477,28 +476,53 @@ def adopt_run(conn, user, student, counsel, source, target_role, generation):
     return run_id, suggestions
 
 
-def write_plan_body(conn, source, uid, run_suggestions):
-    """3축 15칸을 쓴다. provider 가 DONE 이나 live programId 를 넣으면 거부한다 —
-    새 계획의 모든 칸은 TODO 로 시작하고 아무것도 이월하지 않는다(PROCESS.md §6-6)."""
+def source_program_ids(source):
+    """생성 산출물이 고른 비교과 id — 칸을 지우거나 넣기 전에 lock_link_parents 로 잠근다(조건 4)."""
+    return [cell['link']['ref'] for axis in source['axes'] for cell in axis['cells']
+            if (cell.get('link') or {}).get('kind') == 'PROGRAM']
+
+
+def write_plan_body(conn, source, uid, run_suggestions, now):
+    """3축 BASE 칸을 쓴다(0034 §5-6). 연결 칸의 제목·연결 열·스냅샷·만료는 link_values(원천 값)로만 만든다 —
+    provider 가 보낸 programId·제목·완료 상태는 받지 않는다(조건 2). 새 계획의 모든 칸은 TODO 로 시작하고
+    아무것도 이월하지 않는다(PROCESS.md §6-6). 칸 수·하위 한도·연결 필수는 check_axis_rules 가 마지막에 본다.
+    now = 후보 판정 시각(예정 판정 기준). 호출자는 고른 program 행을 먼저 잠근다(lock_link_parents)."""
     if len(source['axes']) != 3 or {a['axis'] for a in source['axes']} != set(AXES):
         fail(422, 'INVALID_AXIS_COUNT', '생성 결과의 축 구성이 올바르지 않습니다.')
+    created = []
     for axis in source['axes']:
-        if len(axis['cells']) != BASE_CELLS:
-            fail(422, 'INVALID_AXIS_COUNT', '축마다 기본 5칸이 필요합니다.')
+        if len(axis['cells']) > AXIS_LIMITS[axis['axis']]['max']:
+            fail(422, 'INVALID_AXIS_COUNT', '생성 결과의 칸 수가 축 한도를 넘었습니다.', axis=axis['axis'])
         conn.execute('''INSERT INTO dc.roadmap_axis(student_uid,axis,headline,rationale,ai_suggestion_id)
           VALUES(%s,%s,%s,%s,%s)''', (uid, axis['axis'], axis['headline'], axis['rationale'],
           run_suggestions.get(('axis', axis['axis']))))
         for position, cell in enumerate(axis['cells'], start=1):
             if cell.get('status') == 'DONE' or cell.get('programId'):
-                fail(422, 'INVALID_FIELD', '생성 결과는 완료 칸이나 프로그램 칸을 포함할 수 없습니다.')
+                fail(422, 'INVALID_FIELD', '생성 결과는 완료 칸이나 프로그램 id 를 직접 포함할 수 없습니다.')
             importance = IMPORTANCE_CODE.get(cell['importance'], cell['importance'])
             if cell['priority'] not in PRIORITIES or importance not in IMPORTANCES:
                 fail(422, 'INVALID_CODE', '생성 결과의 우선순위·중요도 코드를 확인해 주세요.')
+            if cell.get('link'):
+                values = link_values(conn, uid, cell['link'], now)
+            else:
+                values = dict(title=cell['title'], link_kind=None, program_id=None, course_curi_num=None,
+                              course_term=None, course_state=None, eco_program_id=None, eco_topic_id=None,
+                              link_url=None, link_snapshot=None, entry='NONE', expires_at=None)
+            item_id = 'rmi_' + uuid4().hex[:16]
+            sources = cell.get('sources') or []
             conn.execute('''INSERT INTO dc.roadmap_item(student_uid,axis,id,position,title,priority,importance,
-              why,status,entry,origin_code,created_at,ai_suggestion_id)
-              VALUES(%s,%s,%s,%s,%s,%s,%s,%s,'TODO','NONE','BASE',now(),%s)''',
-              (uid, axis['axis'], 'rmi_' + uuid4().hex[:16], position, cell['title'], cell['priority'],
-               importance, cell.get('why', ''), run_suggestions.get(('item', axis['axis'], position))))
+              why,status,entry,expires_at,origin_code,created_at,ai_suggestion_id,program_id,link_kind,
+              course_curi_num,course_term,course_state,eco_program_id,eco_topic_id,link_url,link_snapshot,source_refs)
+              VALUES(%s,%s,%s,%s,%s,%s,%s,%s,'TODO',%s,%s,'BASE',now(),%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)''',
+              (uid, axis['axis'], item_id, position, values['title'], cell['priority'], importance,
+               cell.get('why', ''), values['entry'], values['expires_at'],
+               run_suggestions.get(('item', axis['axis'], position)), values['program_id'], values['link_kind'],
+               values['course_curi_num'], values['course_term'], values['course_state'], values['eco_program_id'],
+               values['eco_topic_id'], values['link_url'],
+               Jsonb(values['link_snapshot']) if values['link_snapshot'] is not None else None,
+               Jsonb(sources) if sources else None))
+            created.append(item_id)
+    check_axis_rules(conn, uid, now, created_ids=created)
 
 
 def snapshot_plan(conn, user, uid, row, moment, transaction_id):
@@ -627,6 +651,8 @@ def generate(identity: str, body: Generate, idempotency_key: str = Header(min_le
     if lock_plan(conn, uid) is not None:
         fail(409, 'INVALID_TRANSITION', '이미 계획이 있습니다. 새로 조회해 주세요.')
     counsel = check_counsel_basis(conn, uid, body.counselRequestId, initial=True)
+    # 조건 4 — 칸을 넣기 전에 고른 program 행을 id 순 FOR KEY SHARE 로 잠근다(신청 경로와 같은 「program → 칸」 순서).
+    lock_link_parents(conn, source_program_ids(source))
     target_role = body.targetRole or source['targetRole']
     generation = next_generation(conn, uid)
     run_id, suggestions = adopt_run(conn, user, student, counsel, source, target_role, generation)
@@ -634,7 +660,7 @@ def generate(identity: str, body: Generate, idempotency_key: str = Header(min_le
       basis_kind,counsel_request_id,ai_run_id,created_by,updated_by,generation_undo) VALUES(%s,%s,%s,%s,'DRAFT','COUNSEL',%s,%s,%s,%s,'{"previous":null}')
       RETURNING *''', (uid, target_role, Jsonb(target_company(body, source)), generation, counsel['id'], run_id,
       user['intg_uid'], user['intg_uid'])).fetchone()
-    write_plan_body(conn, source, uid, suggestions)
+    write_plan_body(conn, source, uid, suggestions, source.get('_asOf') or as_of(conn))
     transaction_id = uuid4()
     plan_event(conn, user, uid, generation, 'CREATE', {'targetRole': target_role, 'aiRunId': run_id},
                cause=('COUNSEL_REQUEST', counsel['id']), lock_after=row['lock_version'],
@@ -678,6 +704,9 @@ def regenerate(identity: str, body: Regenerate, idempotency_key: str = Header(mi
         fail(404, 'NOT_FOUND', '계획이 없습니다.')
     check_versions(row, body.expectedRoadmapVersion, body.expectedVersion)
     counsel = check_counsel_basis(conn, uid, body.counselRequestId)
+    # 조건 4 — 구세대 칸을 지우기 **전에** 새로 고른 program 행을 잠근다. 먼저 칸을 지우면
+    # 「재생성: 칸 잠금 + program FK 대기 ↔ 수료: program 잠금 + 칸 대기」 교착이 생긴다.
+    lock_link_parents(conn, source_program_ids(source))
     transaction_id = uuid4()
     moment = as_of(conn)
     before = plan_dto(conn, uid, row, moment, {})
@@ -694,7 +723,7 @@ def regenerate(identity: str, body: Regenerate, idempotency_key: str = Header(mi
       lock_version=lock_version+1,updated_at=now(),updated_by=%s,generation_undo=%s WHERE student_uid=%s RETURNING *''',
       (generation, target_role, Jsonb(target_company(body, source)), counsel['id'], run_id,
        user['intg_uid'], Jsonb(undo) if undo else None, uid)).fetchone()
-    write_plan_body(conn, source, uid, suggestions)
+    write_plan_body(conn, source, uid, suggestions, source.get('_asOf') or moment)
     event_id = plan_event(conn, user, uid, generation, 'REGENERATE',
                           {'targetRole': target_role, 'aiRunId': run_id}, before=before,
                           cause=('COUNSEL_REQUEST', counsel['id']), lock_before=body.expectedVersion,
@@ -1007,6 +1036,54 @@ def set_completion(identity: str, item_id: str, body: Completion,
                cause=('ROADMAP_ITEM', item_id), lock_before=body.expectedVersion,
                lock_after=row['lock_version'], reason_text=body.reason, transaction_id=transaction_id)
     result = plan_dto(conn, uid, row, as_of(conn), capabilities_for(conn, user, student, row))
+    return remember(conn, user, route, idempotency_key, digest, result)
+
+
+class ItemCheck(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+    done: bool
+    expectedItemVersion: int = Field(ge=1)
+
+
+@router.post('/students/{identity}/roadmap/items/{item_id}/check')
+def check_item(identity: str, item_id: str, body: ItemCheck,
+               idempotency_key: str = Header(min_length=8, max_length=200),
+               user=Depends(principal, scope='function'), conn=Depends(connection, scope='function')):
+    """0034 §5-1 · Q12 — 성장활동 글 칸의 완료는 학생 본인이 체크한다(상담사는 보기만).
+    체크 = TODO → DONE(STUDENT_CHECK), 해제는 학생이 체크한 칸만. 이미 목표 상태면 사건 없이 현재 칸(멱등).
+    계획 lock_version 은 올리지 않는다 — 상담사 편집 세션을 깨지 않는다(sync_roadmap 과 같다)."""
+    route = 'POST /students/roadmap/items/check'
+    digest, saved = idempotent(conn, user, route, idempotency_key, identity + item_id + body.model_dump_json())
+    if saved:
+        return saved
+    if user['kind'] != 'STUDENT':
+        fail(403, 'STUDENT_ONLY', '성장활동 완료는 학생 본인만 체크합니다.')
+    lifecycle_lock(conn, exclusive=False)
+    # 다른 학생은 resolve_student 가 404 로 숨긴다(학생 로드맵 조회와 같은 규약).
+    student = resolve_student(conn, user, identity)
+    uid = student['intg_uid']
+    row = lock_plan(conn, uid)
+    if not row or row['status_code'] != 'CONFIRMED':
+        fail(409, 'INVALID_TRANSITION', '확정된 로드맵에서만 완료를 체크할 수 있습니다.')
+    item = get_item(conn, uid, item_id)
+    if item['axis'] != 'GROWTH' or item['origin_code'] != 'BASE' or item['link_kind']:
+        fail(409, 'INVALID_TRANSITION', '성장활동 칸만 직접 체크합니다. 다른 칸은 수료·이수 결과로 자동 완료됩니다.')
+    target = 'DONE' if body.done else 'TODO'
+    if item['status'] != target:
+        if not body.done and item['completion_source_code'] != 'STUDENT_CHECK':
+            fail(409, 'INVALID_TRANSITION', '상담사가 완료 처리한 칸은 해제할 수 없습니다.')
+        if item['version'] != body.expectedItemVersion:
+            fail(409, 'VERSION_CONFLICT', '칸이 변경됐습니다. 새로 조회해 주세요.', currentVersion=item['version'])
+        after = conn.execute('''UPDATE dc.roadmap_item SET status=%s,
+          completed_at=CASE WHEN %s THEN now() END,completion_source_code=CASE WHEN %s THEN 'STUDENT_CHECK' END,
+          completion_ref=CASE WHEN %s THEN '{}'::jsonb END,version=version+1
+          WHERE student_uid=%s AND id=%s RETURNING *''',
+          (target, body.done, body.done, body.done, uid, item_id)).fetchone()
+        item_event(conn, user, uid, row['version'], item_id, 'COMPLETE' if body.done else 'REOPEN',
+                   cell_dto(item), cell_dto(after))
+        item = after
+    progress, by_axis = progress_of(conn, uid, as_of(conn))
+    result = jsonable_encoder({'cell': cell_dto(item), 'progress': progress, 'byAxis': by_axis})
     return remember(conn, user, route, idempotency_key, digest, result)
 
 

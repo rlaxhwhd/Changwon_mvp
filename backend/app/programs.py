@@ -34,7 +34,7 @@ from .program_content import ApplicationQuestion, attachments_of, sync_attachmen
 from .program_managers import manager_dto, managers_of, notify_application, resolve_managers, sync_managers, with_phones
 from .survey_forms import current_form_id
 # 로드맵 쓰기는 전부 roadmap.py 가 한다 — 칸을 두 모듈에서 만들면 규칙이 갈린다.
-from .roadmap import auto_linked_cells, enroll_program, lifecycle_lock, linked_cells, program_expiry
+from .roadmap import auto_linked_cells, enroll_program, lifecycle_lock, linked_cells, program_expiry, sync_program_hold
 from .roadmap_candidates import PROGRAM_OPEN_SQL
 
 router = APIRouter()
@@ -749,7 +749,7 @@ def update_program(program_id: str, body: ProgramUpdate, user=Depends(principal,
     # 이미 학생 계획에 붙어 있는 프로그램의 **편입 조건**은 바꾸지 않는다. 소급 삭제·소급 완료·
     # 유형 승급 시 회수의 규칙이 아직 없기 때문이다. apply_end 를 함께 막는 이유는
     # 그것이 추천 칸의 만료 그 자체이기 때문이다. 생성·선택 칸(BASE)은 세지 않는다 — 그 만료는
-    # roadmap.sync_program_hold 가 마감을 따라가므로 마감 연장을 막을 이유가 없다(0034 §3-5, 호출 배선은 Phase 1-A).
+    # roadmap.sync_program_hold 가 마감을 따라가므로 마감 연장을 막을 이유가 없다(0034 §3-5, 아래 sync_program_hold).
     if auto_linked_cells(conn, program_id) and (
             before['roadmap_entry'] != body.roadmapEntry
             or sorted(before['care_types']) != sorted(body.careTypes)
@@ -776,6 +776,8 @@ def update_program(program_id: str, body: ProgramUpdate, user=Depends(principal,
         select_waiting(conn, user, round_of(conn, row, 1))
     if body.rounds is not None:
         sync_rounds(conn, user, row, body.rounds)
+    # 0034 §3-5 — 공고·차수 마감이 바뀌면 이 프로그램의 생성·선택 칸(BASE) 만료가 따라간다. AUTO 칸은 위에서 409 로 막는다.
+    sync_program_hold(conn, user, None, program_id)
     return full_dto(conn, user, row)
 
 
@@ -867,6 +869,8 @@ def change_selection(conn, user, program, before, selection, reason=''):
     after = applicant_dto({**row, 'alias': before['alias'], 'name': before['name'],
                            'major_label': before['major_label']})
     record(conn, user, program['id'], before['student_uid'], 'SELECTION', applicant_dto(before), after, reason)
+    # 0034 §3-5 — 탈락·취소면 생성 칸의 만료를 되살리고, 다시 활성이면 보류한다(호출자가 program 행을 잠갔다).
+    sync_program_hold(conn, user, before['student_uid'], program['id'])
     if selection == 'SELECTED':
         notify_survey(conn, program, before['student_uid'], 'PRE')
     return after
@@ -958,6 +962,8 @@ def insert_application(conn, user, program_id, student, round_no, path='', route
     result = applicant_dto({**row, 'alias': student['alias'], 'name': student['name'],
                             'major_label': student['major_label']})
     record(conn, user, program_id, student['intg_uid'], 'APPLY', None, result, reason)
+    # 0034 §3-5 — 신청한 학생의 생성 비교과 칸은 마감이 지나도 남는다(보류). 호출자가 program 행을 잠갔다.
+    sync_program_hold(conn, user, student['intg_uid'], program_id)
     return result
 
 
@@ -1314,6 +1320,7 @@ def remove_applications(program_id: str, body: Bulk, user=Depends(principal, sco
         sync_roadmap(conn, user, student['intg_uid'], program_id, False)
         conn.execute('DELETE FROM dc.program_apply WHERE program_id=%s AND student_uid=%s',
                      (program_id, student['intg_uid']))
+        sync_program_hold(conn, user, student['intg_uid'], program_id)
         record(conn, user, program_id, student['intg_uid'], 'REMOVE', applicant_dto(before),
                {'removed': True}, body.reason)
     return {'removed': len(body.studentIds)}
@@ -1333,6 +1340,7 @@ def cancel_own(program_id: str, user=Depends(principal, scope='function'),
       (user['intg_uid'], program_id, user['intg_uid'])).fetchone()
     record(conn, user, program_id, user['intg_uid'], 'CANCEL', applicant_dto(before),
            {**applicant_dto(before), 'selectionStatus': row['selection_code']}, '학생 본인 취소')
+    sync_program_hold(conn, user, user['intg_uid'], program_id)
 
 
 @router.get('/programs/{program_id}/applications/{identity}/events')

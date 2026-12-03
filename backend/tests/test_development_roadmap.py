@@ -82,8 +82,12 @@ def test_template_is_stored_as_draft_with_provenance_and_idempotency(client, db,
     plan = response.json()
     assert plan['status'] == 'DRAFT' and plan['targetRole'] == template['label']
     assert len(plan['axes']) == 3
-    assert all(len(a['cells']) == 5 for a in plan['axes'])
-    assert all(c['status'] == 'TODO' and c['programId'] is None for a in plan['axes'] for c in a['cells'])
+    # 0034 §5-7: 템플릿은 후보 순위 상위를 결정적으로 고른다(IAP·핵심역량 = 원천 연결, 성장활동 = 템플릿 글 1~5칸).
+    cells = {a['axis']: a['cells'] for a in plan['axes']}
+    assert len(cells['IAP']) <= 5 and len(cells['CORE']) <= 8 and 1 <= len(cells['GROWTH']) <= 5
+    assert all(c['link'] for axis in ('IAP', 'CORE') for c in cells[axis])
+    assert all(c['link'] is None and c['sources'] == [] for c in cells['GROWTH'])
+    assert all(c['status'] == 'TODO' for a in plan['axes'] for c in a['cells'])
     run = db.execute('SELECT * FROM dc.ai_run WHERE id=%s', (plan['aiRunId'],)).fetchone()
     assert run['source_ref']['kind'] == 'DEVELOPMENT_TEMPLATE'
     assert run['source_ref']['llmUsed'] is False and run['source_ref']['ragUsed'] is False

@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { Link } from 'react-router-dom'
 import { ROADMAP_AXIS_MAP, axisProgress } from '../data/schema/roadmap'
 import type { RoadmapAxis, RoadmapAxisPlan, RoadmapCell } from '../data/schema/roadmap'
 import './RoadmapAxisBoard.css'
@@ -27,7 +28,7 @@ interface RoadmapAxisBoardProps {
   axes: RoadmapAxisPlan[]
   /** 축별로 '상담사 수정' 배지를 붙일지 — 편집 흔적 표시용 */
   origin?: Record<string, 'base' | 'override'>
-  /** 칸 클릭 (없으면 정적). 프로그램에서 편입된 칸은 클릭 대상이 아니다 — 정본이 프로그램 쪽이다. */
+  /** 칸 클릭 (없으면 정적). 개설 자동 편입(AUTO_PROGRAM) 칸은 클릭 대상이 아니다 — 정본이 프로그램 쪽이다. */
   onCellClick?: (cell: RoadmapCell, axis: RoadmapAxisPlan) => void
   /** 축 카드 맨 아래에 붙일 조작 영역 (편집 화면 전용). 없으면 읽기 전용 그대로. */
   axisFooter?: (axis: RoadmapAxisPlan) => ReactNode
@@ -39,10 +40,16 @@ interface RoadmapAxisBoardProps {
   selectedIds?: ReadonlySet<string>
   /** 편입 배지(필수·추천)를 붙일지. 기본은 붙인다 — 이행률 분모를 좌우하는 값이라(PROCESS.md §6-4). */
   showEntry?: boolean
+  /** 0034: 비교과 연결 칸의 상세 경로(학생 포털 /program/:id). 없으면 링크를 붙이지 않는다. */
+  programLink?: (programId: string) => string
+  /** 0034 §5-1: 성장활동 글 칸 체크(학생 본인만). 주면 그 칸에 체크박스가 붙는다 — 다른 칸은 자동 완료다. */
+  onCheck?: (cell: RoadmapCell) => void
+  /** 체크 저장 중 — 체크박스를 잠근다 */
+  checkBusy?: boolean
 }
 
 export default function RoadmapAxisBoard({
-  axes, origin, onCellClick, axisFooter, selectedIds, showEntry = true,
+  axes, origin, onCellClick, axisFooter, selectedIds, showEntry = true, programLink, onCheck, checkBusy = false,
 }: RoadmapAxisBoardProps) {
   const selecting = Boolean(selectedIds)
   if (axes.length === 0) {
@@ -77,9 +84,19 @@ export default function RoadmapAxisBoard({
                   cell={cell}
                   showEntry={showEntry}
                   selected={selecting ? selectedIds!.has(cell.id) : undefined}
-                  onClick={onCellClick && (selecting || !cell.programId) ? () => onCellClick(cell, axis) : undefined}
+                  // 0034: 잠금은 개설 자동 편입(AUTO) 칸만 — 생성·선택으로 들어간 BASE 비교과 칸은 편집기에서 누를 수 있다.
+                  onClick={onCellClick && (selecting || cell.origin !== 'AUTO_PROGRAM') ? () => onCellClick(cell, axis) : undefined}
+                  programLink={programLink}
+                  // 체크는 성장활동 기본 글 칸만 — 연결 칸은 수료·이수 결과로 닫힌다(Q12).
+                  onCheck={onCheck && axis.axis === 'GROWTH' && cell.origin !== 'AUTO_PROGRAM' && !cell.link
+                    ? () => onCheck(cell) : undefined}
+                  checkBusy={checkBusy}
                 />
               ))}
+              {/* IAP 는 조건에 맞는 비교과가 없으면 0칸이다 — 글로 채우지 않는다(Q2) */}
+              {axis.axis === 'IAP' && axis.cells.length === 0 && (
+                <p className="rab-cells-empty">지금 신청할 수 있는 비교과가 없습니다.</p>
+              )}
             </div>
 
             {axisFooter && <div className="rab-axis-foot">{axisFooter(axis)}</div>}
@@ -90,9 +107,77 @@ export default function RoadmapAxisBoard({
   )
 }
 
+const LINK_KIND_LABEL = { PROGRAM: '비교과', COURSE: '강의', ECO_PROGRAM: '이뤄드림' } as const
+const COURSE_STATE_LABEL = { ENROLLED: '수강 중', OPEN: '개설', PLANNED: '개설 예정' } as const
+
+/** 스냅샷 날짜(YYYY-MM-DD 또는 ISO) → MM.DD. 형식 밖이면 빈 문자열. */
+function shortDate(value: unknown): string {
+  const text = typeof value === 'string' ? value : ''
+  return /^\d{4}-\d{2}-\d{2}/.test(text) ? text.slice(5, 10).replace('-', '.') : ''
+}
+
+function period(start: unknown, end: unknown): string {
+  const [from, to] = [shortDate(start), shortDate(end)]
+  return from || to ? `신청 ${from || '?'}~${to || '?'}` : ''
+}
+
+/** 오늘(브라우저 현지 날짜) YYYY-MM-DD — 비교과 「예정」(신청 시작 전) 표시용. 판정은 서버가 한다. */
+function today(): string {
+  const now = new Date()
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
+}
+
+/** 연결 칸·출처의 한 줄 정보. interactive=false(칸 자체가 버튼)면 링크를 넣지 않는다 — 버튼 안 링크는 HTML 위반이다. */
+function CellMeta({ cell, interactive, programLink }: {
+  cell: RoadmapCell; interactive: boolean; programLink?: (programId: string) => string
+}) {
+  // 편집 패널의 저장 전 초안 칸은 link 만 있고 snapshot·courseState 등 서버 필드가 빠질 수 있다 — 있는 것만 그린다.
+  const link = cell.link && cell.link.kind in LINK_KIND_LABEL ? cell.link : null
+  const sources = interactive ? cell.sources ?? [] : []
+  if (!link && sources.length === 0) return null
+  const snap = (link?.snapshot ?? {}) as Record<string, unknown>
+  const parts: ReactNode[] = []
+  if (link?.kind === 'PROGRAM') {
+    if (typeof snap.applyStart === 'string' && snap.applyStart.slice(0, 10) > today()) {
+      parts.push(<span key="up" className="rab-meta-flag">예정</span>)
+    }
+    const text = period(snap.applyStart, snap.applyEnd)
+    if (text) parts.push(<span key="p">{text}</span>)
+    if (interactive && programLink && link.programId) {
+      parts.push(<Link key="go" className="rab-meta-link" to={programLink(link.programId)}>상세 보기</Link>)
+    }
+  } else if (link?.kind === 'COURSE') {
+    if (link.courseState && link.courseState in COURSE_STATE_LABEL) {
+      parts.push(<span key="s" className={link.courseState === 'ENROLLED' ? 'rab-meta-flag' : undefined}>
+        {COURSE_STATE_LABEL[link.courseState]}</span>)
+    }
+    if (typeof link.term === 'string' && link.term) parts.push(<span key="t">{link.term.replace('-', '년 ')}학기</span>)
+    if (typeof snap.comdivLabel === 'string' && snap.comdivLabel) parts.push(<span key="c">{snap.comdivLabel}</span>)
+  } else if (link?.kind === 'ECO_PROGRAM') {
+    const text = period(snap.signinStart, snap.signinEnd)
+    if (text) parts.push(<span key="p">{text}</span>)
+    if (interactive && link.url) {
+      parts.push(<a key="go" className="rab-meta-link" href={link.url} target="_blank" rel="noopener noreferrer">신청하기</a>)
+    }
+  }
+  return (
+    <span className="rab-cell-meta">
+      {link && <span className="rab-kind">{LINK_KIND_LABEL[link.kind]}</span>}
+      {parts}
+      {sources.map((source, index) => (
+        <a key={source.url} className="rab-meta-link" href={source.url} target="_blank" rel="noopener noreferrer"
+           title={source.title}>출처 {index + 1}</a>
+      ))}
+    </span>
+  )
+}
+
 function RoadmapCellRow({
-  cell, onClick, showEntry, selected,
-}: { cell: RoadmapCell; onClick?: () => void; showEntry: boolean; selected?: boolean }) {
+  cell, onClick, showEntry, selected, programLink, onCheck, checkBusy = false,
+}: {
+  cell: RoadmapCell; onClick?: () => void; showEntry: boolean; selected?: boolean
+  programLink?: (programId: string) => string; onCheck?: () => void; checkBusy?: boolean
+}) {
   const done = cell.status === 'DONE'
   const cls = [
     'rab-cell',
@@ -100,13 +185,20 @@ function RoadmapCellRow({
     onClick ? 'is-clickable' : '',
     selected ? 'is-picked' : '',
   ].filter(Boolean).join(' ')
+  // 학생 체크 칸 — 상담사가 닫은 옛 칸(MANUAL·LEGACY)은 학생이 풀 수 없다(서버도 409).
+  const checkbox = onCheck && !onClick
+  const locked = checkBusy || (done && cell.completionSource !== 'STUDENT_CHECK')
 
   const body = (
     <>
-      <span className="rab-cell-box" aria-hidden="true" />
+      {checkbox
+        ? <input type="checkbox" className="rab-cell-check" checked={done} disabled={locked}
+                 onChange={onCheck} aria-label={`${cell.title} ${done ? '완료 해제' : '완료 체크'}`} />
+        : <span className="rab-cell-box" aria-hidden="true" />}
       <span className="rab-cell-copy">
         <b>{cell.title}</b>
         {cell.why && <small>{cell.why}</small>}
+        <CellMeta cell={cell} interactive={!onClick} programLink={programLink} />
       </span>
       <span className="rab-cell-side">
         {/* 편입 값은 이행률 분모를 좌우한다(PROCESS.md §6-4) — 우선순위와 달리 남긴다 */}

@@ -40,6 +40,9 @@ VIEW_KEY = re.compile(r'[A-Z][A-Z0-9_]*(\.[A-Z][A-Z0-9_]*)?')
 DETAIL = re.compile(r'[A-Za-z0-9_]{1,64}')
 VIEW_STATUSES = frozenset(('published', 'unchanged', 'missing', 'drift_new', 'not_in_plan'))
 VIEW_COUNTS = ('rows', 'inserted', 'updated', 'deleted', 'sourceRows', 'cohortExcluded')
+# 0034 §5-1 — 강의·이뤄드림 로드맵 칸 자동 완료·보류 정합(196 ⑧). 공개 트랜잭션 밖, 공개 직후 별도 트랜잭션.
+RECONCILE = 'SELECT dc.reconcile_roadmap_links(%s, %s)'
+RECONCILE_COUNTS = ('completed', 'reopened', 'held', 'released')
 
 
 class LockBusy(Exception):
@@ -154,6 +157,18 @@ class Runner:
                        out=lambda *_: None, on_publish=hook)
 
 
+def reconcile(conn, source, run_id):
+    """원천 공개가 끝난 뒤 로드맵 연결 칸을 맞춘다(autocommit 한 문장 = 한 트랜잭션). 원천 공개 결과
+    (dc.source_sync_run)는 바꾸지 않는다. 출력은 건수만. 실패하면 (SQLSTATE 줄, False) — cron 이 종료 코드 1 로 알린다."""
+    try:
+        counts = conn.execute(RECONCILE, (source, str(run_id))).fetchone()[0] or {}
+        return 'ROADMAP_RECONCILE ' + json.dumps({k: counts[k] for k in RECONCILE_COUNTS if _integer(counts.get(k))}), True
+    except Exception as exc:          # driver messages may carry values: SQLSTATE or class name only
+        if conn.info.transaction_status != 0:
+            conn.rollback()
+        return f"ROADMAP_RECONCILE FAILED {getattr(exc, 'sqlstate', None) or type(exc).__name__}", False
+
+
 def run_source(conn, source, args, plan, runner, out):
     started, run_id, dry = datetime.now(timezone.utc), uuid.uuid4(), args.dry_run
 
@@ -173,6 +188,7 @@ def run_source(conn, source, args, plan, runner, out):
         out(f'{source} FAILED SOURCE_AUTH_BLOCKED: not contacted. Fix the secret, then run --rearm-auth {source} once.')
         return 'FAILED'
     connected = False
+    roadmap = (None, True)
     try:
         if source == 'ACADEMIC':
             if not conn.execute(ACADEMIC_TRY_LOCK).fetchone()[0]:
@@ -184,6 +200,9 @@ def run_source(conn, source, args, plan, runner, out):
                     report = runner.academic_sync(handle, conn, args, None if dry else hook)
                 finally:
                     handle.close()
+                # 세션 잠금 480093 을 쥔 채(ACADEMIC_UNLOCK 전) — 모든 로드맵 쓰기와 직렬. dry-run 은 부르지 않는다.
+                if not dry:
+                    roadmap = reconcile(conn, source, run_id)
             finally:
                 conn.execute(ACADEMIC_UNLOCK)
         else:
@@ -193,11 +212,15 @@ def run_source(conn, source, args, plan, runner, out):
             finally:
                 connected = vendor.connected
                 vendor.close()
+            if not dry:
+                roadmap = reconcile(conn, source, run_id)
         # Printed line also carries the publication time and WAL (measured after commit, so not in the stored row).
         printed = clean_summary({**to_summary(report), 'publishSeconds': report.get('publish_seconds'),
                                  'walBytes': report.get('publish_wal_bytes')})
-        out(f'{source} {"DRY-RUN" if dry else "SUCCESS"} ' + json.dumps(printed, ensure_ascii=False))
-        return 'SUCCESS'
+        out(f'{source} {"DRY-RUN" if dry else "SUCCESS"} ' + json.dumps(printed, ensure_ascii=False)
+            + (' ' + roadmap[0] if roadmap[0] else ''))
+        # 원천은 성공했다(기록 그대로). 정합 실패만 종료 코드 1 로 드러낸다 — 다음 밤에 따라잡는다.
+        return 'SUCCESS' if roadmap[1] else 'RECONCILE_FAILED'
     except Exception as exc:
         if conn.info.transaction_status != 0:   # not idle: discard any half-open transaction first
             conn.rollback()
@@ -217,7 +240,7 @@ def orchestrate(conn, args, runner=None, out=print):
     selected = args.rearm_auth or args.only
     plan = 'manual' if selected else args.plan
     results = [run_source(conn, source, args, plan, runner, out) for source in ((selected,) if selected else SOURCES)]
-    return 1 if 'FAILED' in results else 0
+    return 1 if {'FAILED', 'RECONCILE_FAILED'} & set(results) else 0
 
 
 def parser():
