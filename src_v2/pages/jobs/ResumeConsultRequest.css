@@ -12,6 +12,8 @@
 .rcq-meta i { margin-right: 4px; }
 .rcq-preview { margin: 0; font-size: 15px; line-height: 1.7; color: var(--color-text); white-space: pre-wrap;
   display: -webkit-box; -webkit-line-clamp: 5; -webkit-box-orient: vertical; overflow: hidden; }
+/* 결과 보기 전용 화면 — 자소서 전체를 보인다. */
+.rcq-preview.is-full { display: block; -webkit-line-clamp: unset; overflow: visible; }
 
 .rcq-form, .rcq-history { padding: 20px 22px; border: 1px solid var(--color-border); border-radius: var(--radius-lg, 14px); background: #fff; }
 .rcq-form h3, .rcq-history h3 { margin: 0 0 12px; font-size: 17px; font-weight: 800; color: var(--color-navy); }

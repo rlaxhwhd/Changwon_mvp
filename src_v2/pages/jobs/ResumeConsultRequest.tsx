@@ -15,9 +15,15 @@ const day = (iso: string | null) => (iso ? iso.slice(0, 10) : '')
 
 /* ── 컨설턴트 컨설팅 신청(0031) — 자소서 1건 · 진로취업상담사 1명 ─────────────── */
 export default function ResumeConsultRequest() {
-  usePageHead('컨설턴트 컨설팅 신청', '진로취업상담사 한 분을 골라 자소서 컨설팅을 신청합니다.')
-  const navigate = useNavigate()
   const [params] = useSearchParams()
+  // 자소서 카드 「컨설턴트 컨설팅 보기」(view=last) — 결과 보기 전용 화면이다. 신청 폼·결과 보기 버튼 없이
+  // 자소서 전체·지난 신청·가장 최근 결과만 보인다(2026-12-03 사용자 지시).
+  const wantLast = params.get('view') === 'last'
+  usePageHead(
+    wantLast ? '컨설턴트 컨설팅 결과' : '컨설턴트 컨설팅 신청',
+    wantLast ? '진로취업상담사의 자소서 컨설팅 결과를 확인합니다.' : '진로취업상담사 한 분을 골라 자소서 컨설팅을 신청합니다.',
+  )
+  const navigate = useNavigate()
   useJobStore()
   const resume = getAllResumes().find(row => row.id === params.get('resumeId'))
   const counselors = getConsultantCards()
@@ -67,8 +73,7 @@ export default function ResumeConsultRequest() {
     }
   }
 
-  // 자소서 카드 「컨설턴트 컨설팅 보기」(view=last) — 가장 최근에 완료된 컨설팅 결과를 바로 연다(한 번만).
-  const wantLast = params.get('view') === 'last'
+  // 결과 보기 전용 화면은 가장 최근에 완료된 컨설팅 결과를 바로 연다(한 번만).
   const [autoOpened, setAutoOpened] = useState(false)
   useEffect(() => {
     if (!wantLast || autoOpened || rows === null) return
@@ -95,14 +100,14 @@ export default function ResumeConsultRequest() {
               <span><i className="fa-solid fa-building" /> {resume.company || '기업 미입력'}</span>
               <span><i className="fa-solid fa-briefcase" /> {[resume.jobType, resume.position].filter(Boolean).join(' · ') || '직무 미입력'}</span>
             </p>
-            <p className="rcq-preview">{resume.content}</p>
+            <p className={`rcq-preview${wantLast ? ' is-full' : ''}`}>{resume.content}</p>
           </section>
 
           {error && <p className="rcq-error" role="alert">{error}</p>}
 
           {rows === null ? (
             <p className="rcq-empty" role="status">신청 내역을 불러오는 중입니다.</p>
-          ) : open ? (
+          ) : wantLast ? null : open ? (
             <section className="rcq-open" role="status">
               <div>
                 <strong>{open.counselor.name} 상담사에게 신청했습니다.</strong>
@@ -146,7 +151,7 @@ export default function ResumeConsultRequest() {
                     <span>{row.counselor.name} 상담사</span>
                     <span>{day(row.requestedAt)}</span>
                     <span className={`rcq-status is-${row.status.toLowerCase()}`}>{RESUME_CONSULT_STATUS_LABEL[row.status]}</span>
-                    {row.status === 'DONE' && (
+                    {row.status === 'DONE' && !wantLast && (
                       <button type="button" className="rcq-result-btn" disabled={busy} onClick={() => openResult(row)}>결과 보기</button>
                     )}
                   </li>
@@ -159,7 +164,7 @@ export default function ResumeConsultRequest() {
             <section className="rcq-result" aria-label="컨설팅 결과">
               <div className="rcq-result-head">
                 <h3>컨설팅 결과</h3>
-                <button type="button" className="rcq-result-close" onClick={() => setResult(null)}>닫기</button>
+                {!wantLast && <button type="button" className="rcq-result-close" onClick={() => setResult(null)}>닫기</button>}
               </div>
               <iframe className="rcq-iframe" src={result.url} title="DeepResume 컨설팅 결과" />
             </section>
