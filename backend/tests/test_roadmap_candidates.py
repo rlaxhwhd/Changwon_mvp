@@ -269,6 +269,51 @@ def test_eco_candidates_filters_role_and_url(db):
     assert f'{base + 1}:0' not in {x['ref'] for x in rc.eco_candidates(db, context(db, uid), APRIL, exclude_plan=True)}
 
 
+def test_candidates_and_link_values_run_as_the_api_role(db):
+    """API 는 dc_app 으로 돈다 — academic·eco 스키마 권한이 없다. 후보·연결 값이 196 ⑨ 의 dc 뷰만 읽는지
+    실제 역할로 확인한다(postgres 로만 돌면 권한 결함이 보이지 않는다)."""
+    from app import roadmap
+    uid = student(db, grade='2')
+    tag = 'RR' + uuid.uuid4().hex[:4].upper()
+    subject(db, tag + 'A', '권한 검증 과목')
+    lecture(db, tag + 'A', '2031', '2', 'I1', 'RLD1')
+    insert(db, 'academic.dc_v_curri_inf', curri_year='2030', dept_cd='RLD1', grad_div='00', curi_num=tag + 'A',
+           comdiv_cd='I1', rec_grade=2, req_yn='Y')
+    insert(db, 'academic.dc_v_code_inf', code_grp='COMDIV_CD', code='I1', code_nm='전공필수', use_yn='Y', sort_no=1)
+    sugang(db, uid, tag + 'P', '2030', '2', 'Y', grade='4')
+    pid = program(db, 'role', '2031-04-01', '2031-04-30')
+    base = 700000000 + int(uuid.uuid4().int % 1000000) * 10
+    eco_topic(db, base, application_url='https://apply.test/r')
+    insert(db, 'eco.vw_eco_roadmap_application', application_id=base + 1, student_id=uid, program_id=base + 9,
+           topic_id=0, is_completed='FALSE')
+    db.execute('SET LOCAL ROLE dc_app')
+    try:
+        ctx = context(db, uid)
+        assert ctx['academic'] is True and ctx['ownCodes'] == ['RLD1', 'RLM1'] and ctx['curriYear'] == '2030'
+        assert pid in [c['ref'] for c in rc.program_candidates(db, ctx, APRIL, exclude_plan=True)]
+        [course] = [c for c in rc.course_candidates(db, ctx, APRIL, exclude_plan=True) if c['ref'].startswith(tag)]
+        assert course['meta']['comdivLabel'] == '전공필수' and course['meta']['required'] is True
+        [eco] = [c for c in rc.eco_candidates(db, ctx, APRIL, exclude_plan=True) if c['ref'] == f'{base}:0']
+        assert roadmap.link_values(db, uid, {'kind': 'PROGRAM', 'ref': pid}, APRIL)['program_id'] == pid
+        assert roadmap.link_values(db, uid, course, APRIL)['title'] == '권한 검증 과목'
+        assert roadmap.link_values(db, uid, eco, APRIL)['link_url'] == 'https://apply.test/r'
+        # 뷰는 성적·평점 값을 내보내지 않는다(이수 여부만).
+        columns = {r['column_name'] for r in db.execute('''SELECT column_name FROM information_schema.columns
+          WHERE table_schema='dc' AND table_name='roadmap_student_course' ''').fetchall()}
+        assert columns == {'intg_uid', 'year', 'smt', 'curi_num', 'comdiv_cd', 'finish_yn', 'passed'}
+    finally:
+        db.execute('RESET ROLE')
+
+
+def test_feature_code_reads_academic_and_eco_only_through_dc_views():
+    import inspect
+    from pathlib import Path
+    from app import roadmap
+    source = (Path(rc.__file__)).read_text(encoding='utf-8') + inspect.getsource(roadmap.link_values)
+    for schema in ('academic.', 'eco.'):
+        assert f'FROM {schema}' not in source and f'JOIN {schema}' not in source, schema
+
+
 def test_program_open_sql_is_shared_with_the_student_filter():
     from app import programs
     import inspect

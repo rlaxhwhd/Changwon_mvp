@@ -68,8 +68,8 @@ REQUIRED_COMDIV = ('I1', 'f1', 'V1', 'W1')
 EXCLUDED_COMDIV = ('Q1', 'L1')
 # 부·복수·융합 등 이수 상태 — 01 승인·02 이수중만 활성으로 본다(NULL 은 제외, architecture-review 위험 8).
 ACTIVE_MAJOR_STAT = ('01', '02')
-# 과목 이수가 아닌 성적 — 9=F, U. finish_yn='Y' 에는 없지만 방어 조건으로 둔다.
-FAILED_GRADES = ('9', 'U')
+# 이수 판정(finish_yn='Y' 이고 성적 F(9)·U 아님)은 뷰 dc.roadmap_student_course.passed 가 한다(196 ⑨) —
+# API 역할은 성적 값을 읽지 않는다.
 
 
 def terms(now):
@@ -97,10 +97,12 @@ def student_context(conn, uid) -> dict:
     (강의 후보는 0건). 학년은 stu_schgr(5 이상 그대로), dc_v_usr_inf.grade(평점)는 쓰지 않는다."""
     row = conn.execute(f'''SELECT {ACADEMIC_GRADE} AS grade, a.hofc_sta_cd AS hofc,
       COALESCE(a.univ_cd,'00') AS grad_div, ({ACADEMIC_LEVEL})='대학원' AS graduate,
-      u.hakbu_cd, u.major_cd, u.curri_year
+      u.hakbu_cd, u.major_cd, d.curri_year
       FROM dc.student_login_source a
-      LEFT JOIN LATERAL (SELECT x.hakbu_cd,x.major_cd,x.curri_year FROM academic.usr_inf x
+      LEFT JOIN LATERAL (SELECT x.hakbu_cd,x.major_cd FROM dc.roadmap_student_academic x
                           WHERE x.intg_uid=a.intg_uid LIMIT 1) u ON true
+      LEFT JOIN LATERAL (SELECT x.curri_year FROM dc.academic_student_details x
+                          WHERE x.intg_uid=a.intg_uid LIMIT 1) d ON true
       WHERE a.intg_uid=%s LIMIT 1''', (uid,)).fetchone()
     student_type = conn.execute('''SELECT student_type FROM dc.current_student_type WHERE student_uid=%s
       ORDER BY decided_at DESC,id DESC LIMIT 1''', (uid,)).fetchone()
@@ -111,14 +113,14 @@ def student_context(conn, uid) -> dict:
                 'hofc': ENROLLED, 'programStatus': PROGRAM_STATUS[ENROLLED], 'ecoStatus': ECO_STATUS[ENROLLED],
                 'gradDiv': '00', 'graduate': False, 'ownCodes': [], 'curriYear': None, 'secondCodes': [],
                 'studentType': student_type}
-    second = conn.execute('''SELECT DISTINCT major_cd FROM academic.dc_v_usr_major_inf
-      WHERE intg_uid=%s AND major_stat=ANY(%s) AND major_cd IS NOT NULL ORDER BY 1''',
+    second = conn.execute('''SELECT DISTINCT major_code FROM dc.academic_student_majors
+      WHERE student_uid=%s AND status_code=ANY(%s) AND major_code IS NOT NULL ORDER BY 1''',
       (uid, list(ACTIVE_MAJOR_STAT))).fetchall()
     return {'uid': uid, 'academic': True, 'grade': row['grade'], 'hofc': row['hofc'],
             'programStatus': PROGRAM_STATUS.get(row['hofc']), 'ecoStatus': ECO_STATUS.get(row['hofc']),
             'gradDiv': row['grad_div'], 'graduate': bool(row['graduate']),
             'ownCodes': [c for c in dict.fromkeys((row['hakbu_cd'], row['major_cd'])) if c],
-            'curriYear': row['curri_year'], 'secondCodes': [r['major_cd'] for r in second],
+            'curriYear': row['curri_year'], 'secondCodes': [r['major_code'] for r in second],
             'studentType': student_type}
 
 
@@ -154,7 +156,7 @@ def program_candidates(conn, ctx, now, exclude_plan=False):
 COURSE_SQL = '''WITH lect AS (
   SELECT o.curi_num,o.comdiv_cd,o.open_dept_cd,o.target_dept_cd,o.target_grade,o.lect_goal,
          CASE WHEN o.year=%(cur_y)s AND o.smt=%(cur_s)s THEN 'CUR' ELSE 'NEXT' END AS slot
-    FROM academic.dc_v_lect_open_inf o
+    FROM dc.roadmap_lecture_open o
    WHERE o.grad_div=%(gd)s AND COALESCE(o.open_stat,'')<>'03'
      AND ((o.year=%(cur_y)s AND o.smt=%(cur_s)s) OR (o.year=%(src_y)s AND o.smt=%(src_s)s))
 ), scoped AS (
@@ -166,7 +168,7 @@ COURSE_SQL = '''WITH lect AS (
       WHEN l.comdiv_cd ~ '^[0-9]+$' OR l.comdiv_cd=ANY(%(liberal)s) THEN 3 END AS grp
     FROM lect l
 ), enrolled AS (
-  SELECT DISTINCT ON (s.curi_num) s.curi_num,s.comdiv_cd FROM academic.dc_v_stu_sugang_inf s
+  SELECT DISTINCT ON (s.curi_num) s.curi_num,s.comdiv_cd FROM dc.roadmap_student_course s
    WHERE s.intg_uid=%(uid)s AND s.year=%(cur_y)s AND s.smt=%(cur_s)s
      AND (s.finish_yn IS NULL OR s.finish_yn<>'Y') AND COALESCE(s.comdiv_cd,'')<>ALL(%(excluded)s)
    ORDER BY s.curi_num
@@ -183,8 +185,8 @@ COURSE_SQL = '''WITH lect AS (
     FROM scoped y WHERE y.grp IS NOT NULL
 ), best AS (
   SELECT DISTINCT ON (c.curi_num) c.* FROM cand c
-   WHERE NOT EXISTS(SELECT 1 FROM academic.dc_v_stu_sugang_inf s WHERE s.intg_uid=%(uid)s
-           AND s.curi_num=c.curi_num AND s.finish_yn='Y' AND COALESCE(btrim(s.grade),'')<>ALL(%(failed)s))
+   WHERE NOT EXISTS(SELECT 1 FROM dc.roadmap_student_course s WHERE s.intg_uid=%(uid)s
+           AND s.curi_num=c.curi_num AND s.passed)
      {plan}
    ORDER BY c.curi_num,c.pri,c.grp NULLS LAST,c.open_dept_cd
 ), ranked AS (
@@ -195,14 +197,14 @@ COURSE_SQL = '''WITH lect AS (
                           least(CASE WHEN b.term=%(next_term)s AND b.state<>'ENROLLED' THEN %(next_grade)s::int
                                      ELSE %(grade)s::int END,4),1)='1' END AS grade_fit
     FROM best b
-    LEFT JOIN LATERAL (SELECT s.curi_nm,s.cdt_num FROM academic.dc_v_subj_inf s WHERE s.curi_num=b.curi_num
+    LEFT JOIN LATERAL (SELECT s.curi_nm,s.cdt_num FROM dc.roadmap_subject s WHERE s.curi_num=b.curi_num
                         ORDER BY (s.use_yn='Y') DESC LIMIT 1) j ON true
-    LEFT JOIN LATERAL (SELECT x.code_nm FROM academic.dc_v_code_inf x WHERE x.code_grp='COMDIV_CD' AND x.code=b.comdiv_cd
+    LEFT JOIN LATERAL (SELECT x.code_nm FROM dc.roadmap_comdiv_code x WHERE x.code=b.comdiv_cd
                         ORDER BY (x.use_yn='Y') DESC,x.sort_no LIMIT 1) cd ON true
     LEFT JOIN LATERAL (SELECT bool_or(c.req_yn='Y') AS req,
                               min(abs(c.rec_grade - CASE WHEN b.term=%(next_term)s AND b.state<>'ENROLLED'
                                                          THEN %(next_grade)s::int ELSE %(grade)s::int END)) AS gap
-                         FROM academic.dc_v_curri_inf c
+                         FROM dc.roadmap_curriculum c
                         WHERE c.curri_year=%(curri_year)s AND c.curi_num=b.curi_num AND c.dept_cd=ANY(%(codes)s)) cur ON true
 )
 SELECT * FROM ranked
@@ -219,7 +221,7 @@ def course_candidates(conn, ctx, now, exclude_plan=False):
     if not ctx['academic']:
         return []
     current, upcoming = terms(now)
-    has_next = conn.execute('''SELECT EXISTS(SELECT 1 FROM academic.dc_v_lect_open_inf WHERE year=%s AND smt=%s
+    has_next = conn.execute('''SELECT EXISTS(SELECT 1 FROM dc.roadmap_lecture_open WHERE year=%s AND smt=%s
       AND grad_div=%s AND COALESCE(open_stat,'')<>'03') AS ok''',
       (str(upcoming[0]), str(upcoming[1]), ctx['gradDiv'])).fetchone()['ok']
     source = upcoming if has_next else (upcoming[0] - 1, upcoming[1])
@@ -233,7 +235,7 @@ def course_candidates(conn, ctx, now, exclude_plan=False):
         'next_state': 'OPEN' if has_next else 'PLANNED',
         'own': ctx['ownCodes'], 'second': ctx['secondCodes'], 'codes': ctx['ownCodes'] + ctx['secondCodes'],
         'major': list(MAJOR_COMDIV), 'second_comdiv': list(SECOND_COMDIV), 'liberal': list(LIBERAL_LETTER_COMDIV),
-        'required': list(REQUIRED_COMDIV), 'excluded': list(EXCLUDED_COMDIV), 'failed': list(FAILED_GRADES),
+        'required': list(REQUIRED_COMDIV), 'excluded': list(EXCLUDED_COMDIV),
         'grade': grade, 'next_grade': None if grade is None else grade + (1 if upcoming[1] == 1 else 0),
         'curri_year': ctx['curriYear']}).fetchall()
     scopes = {1: 'MAJOR', 2: 'SECOND', 3: 'LIBERAL'}
@@ -272,13 +274,13 @@ def eco_candidates(conn, ctx, now, exclude_plan=False):
             if exclude_plan else '')
     rows = conn.execute(f'''SELECT t.program_id,t.topic_id,t.program_name,t.topic_name,t.category1,t.category2,
       t.signin_start_date,t.signin_end_date,t.application_url,left(t.essential_skills,120) AS essential_skills
-      FROM eco.vw_eco_roadmap_program_topic t
+      FROM dc.roadmap_eco_topic t
       WHERE t.status=ANY(%(statuses)s) AND t.is_public='TRUE' AND t.is_deleted IS DISTINCT FROM 'TRUE'
         AND t.signin_end_date >= (%(now)s::timestamptz AT TIME ZONE 'Asia/Seoul')
         AND (t.target_grade='*' OR %(grade)s::text=ANY(string_to_array(replace(t.target_grade,' ',''),',')))
         AND (t.target_status='*' OR %(estatus)s::text=ANY(string_to_array(replace(t.target_status,' ',''),',')))
         AND {role}
-        AND NOT EXISTS(SELECT 1 FROM eco.vw_eco_roadmap_application a WHERE a.student_id=%(uid)s
+        AND NOT EXISTS(SELECT 1 FROM dc.roadmap_eco_application a WHERE a.student_id=%(uid)s
               AND a.program_id=t.program_id AND a.topic_id=t.topic_id)
         {plan}
       ORDER BY t.signin_end_date, t.program_id, t.topic_id''',

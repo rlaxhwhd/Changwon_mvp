@@ -1483,7 +1483,7 @@ def link_values(conn, uid, candidate, now):
                       link_snapshot={'title': program['title'], 'category': program['category_code'],
                                      'applyStart': meta.get('applyStart'), 'applyEnd': meta.get('applyEnd')})
     elif kind == 'COURSE':
-        subject = conn.execute('''SELECT curi_nm FROM academic.dc_v_subj_inf WHERE curi_num=%s
+        subject = conn.execute('''SELECT curi_nm FROM dc.roadmap_subject WHERE curi_num=%s
           ORDER BY (use_yn='Y') DESC LIMIT 1''', (ref,)).fetchone()
         if not subject or not meta.get('term') or not meta.get('courseState'):
             fail(409, 'LINK_TARGET_GONE', '과목을 찾을 수 없습니다.', kind=kind, ref=ref)
@@ -1495,12 +1495,12 @@ def link_values(conn, uid, candidate, now):
     elif kind == 'ECO_PROGRAM':
         program_id, _, topic_id = ref.partition(':')
         topic = conn.execute('''SELECT program_id,topic_id,program_name,topic_name,category1,category2,
-          signin_start_date,signin_end_date,application_url FROM eco.vw_eco_roadmap_program_topic
+          signin_start_date,signin_end_date,application_url FROM dc.roadmap_eco_topic
           WHERE program_id=%s AND topic_id=%s''',
           (int(program_id), int(topic_id))).fetchone() if program_id.isdigit() and topic_id.isdigit() else None
         if not topic:
             fail(409, 'LINK_TARGET_GONE', '이뤄드림 프로그램을 찾을 수 없습니다.', kind=kind, ref=ref)
-        applied = conn.execute('''SELECT EXISTS(SELECT 1 FROM eco.vw_eco_roadmap_application WHERE student_id=%s
+        applied = conn.execute('''SELECT EXISTS(SELECT 1 FROM dc.roadmap_eco_application WHERE student_id=%s
           AND program_id=%s AND topic_id=%s) AS ok''', (uid, topic['program_id'], topic['topic_id'])).fetchone()['ok']
         end = topic['signin_end_date']
         values.update(title=eco_title(topic['program_name'], topic['topic_name']),

@@ -327,3 +327,38 @@ BEGIN
                             'held', v_held, 'released', v_released);
 END $$;
 REVOKE ALL ON FUNCTION dc.reconcile_roadmap_links(text,text) FROM PUBLIC;
+
+-- ⑨ 후보·연결 값 읽기 경로(팀장 결정 2026-12-03, Astra 확인 대기). API 역할 dc_app 에는 academic·eco 스키마 USAGE 가
+--    없다(186 경계 유지). 176·179·183·187 과 같이 소유자 뷰를 dc 에 두고 SELECT 만 준다 — 필요한 열만, SECURITY 옵션 없음.
+--    이미 있는 것은 재사용한다: 학년·학적·과정 = dc.student_login_source, 부·복수전공 = dc.academic_student_majors,
+--    교육과정 연도 = dc.academic_student_details.
+--    롤백: DROP VIEW 아래 8개(다른 객체가 참조하지 않는다).
+CREATE VIEW dc.roadmap_student_academic AS          -- 소속 학과·전공 코드(강의 후보의 소속 매칭)
+SELECT u.intg_uid, u.hakbu_cd, u.major_cd
+  FROM academic.usr_inf u WHERE u.user_ty_cd = '0001';
+CREATE VIEW dc.roadmap_lecture_open AS              -- 개설 강좌(분반 행). 인덱스 ⑦ 이 (year,smt,grad_div) 조건에 그대로 쓰인다
+SELECT o.year, o.smt, o.grad_div, o.curi_num, o.comdiv_cd, o.open_dept_cd, o.target_dept_cd, o.target_grade,
+       o.open_stat, o.lect_goal
+  FROM academic.dc_v_lect_open_inf o;
+CREATE VIEW dc.roadmap_subject AS                   -- 과목명·학점
+SELECT s.curi_num, s.curi_nm, s.cdt_num, s.use_yn FROM academic.dc_v_subj_inf s;
+CREATE VIEW dc.roadmap_curriculum AS                -- 교육과정 권장 학년·필수 여부(순위용)
+SELECT c.curri_year, c.dept_cd, c.grad_div, c.curi_num, c.rec_grade, c.req_yn FROM academic.dc_v_curri_inf c;
+CREATE VIEW dc.roadmap_comdiv_code AS               -- 이수구분 라벨(COMDIV_CD 그룹만)
+SELECT x.code, x.code_nm, x.use_yn, x.sort_no FROM academic.dc_v_code_inf x WHERE x.code_grp = 'COMDIV_CD';
+-- 학생 수강 이력. 성적·평점 값은 내보내지 않는다 — 이수 판정(finish_yn='Y' 이고 F(9)·U 아님)만 passed 로 준다.
+-- 같은 판정을 ⑧ 정합 함수가 원천 표에서 직접 한다.
+CREATE VIEW dc.roadmap_student_course AS
+SELECT s.intg_uid, s.year, s.smt, s.curi_num, s.comdiv_cd, s.finish_yn,
+       (s.finish_yn = 'Y' AND COALESCE(btrim(s.grade), '') NOT IN ('9', 'U')) AS passed
+  FROM academic.dc_v_stu_sugang_inf s;
+CREATE VIEW dc.roadmap_eco_topic AS                 -- 이뤄드림 토픽(후보 조건·표시 열만)
+SELECT t.program_id, t.topic_id, t.program_name, t.topic_name, t.category1, t.category2,
+       t.signin_start_date, t.signin_end_date, t.application_url, t.essential_skills, t.status,
+       t.is_public, t.is_deleted, t.target_grade, t.target_status, t.target_role
+  FROM eco.vw_eco_roadmap_program_topic t;
+CREATE VIEW dc.roadmap_eco_application AS           -- 이뤄드림 신청(미신청·보류 판정). 역량 점수·신청서 본문 없음
+SELECT a.student_id, a.program_id, a.topic_id, a.application_status, a.is_completed, a.completion_date
+  FROM eco.vw_eco_roadmap_application a;
+GRANT SELECT ON dc.roadmap_student_academic, dc.roadmap_lecture_open, dc.roadmap_subject, dc.roadmap_curriculum,
+  dc.roadmap_comdiv_code, dc.roadmap_student_course, dc.roadmap_eco_topic, dc.roadmap_eco_application TO dc_app;
