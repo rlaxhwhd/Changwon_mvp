@@ -84,7 +84,7 @@ export default function ResumeConsultRequest() {
   })
 
   return (
-    <div className="rcq-wrap jobs-workspace">
+    <div className={`rcq-wrap jobs-workspace${wantLast ? ' is-view' : ''}`}>
       <button type="button" className="rcq-back" onClick={() => navigate('/jobs/home/cover')}>
         <i className="fa-solid fa-arrow-left" /> 자소서 목록
       </button>

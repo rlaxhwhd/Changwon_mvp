@@ -57,6 +57,18 @@
 .rcq-empty { margin: 0; font-size: 15px; color: var(--color-text-muted); }
 .rcq-error { margin: 0; font-size: 15px; color: var(--color-danger); }
 
+/* 결과 보기 전용 화면 — 자소서와 컨설팅 결과를 같은 폭으로 나란히 둔다. 지난 신청은 자소서 아래에 같은 폭으로 둔다. */
+.rcq-wrap.is-view { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; max-width: none; }
+.rcq-wrap.is-view > * { grid-column: 1 / -1; }
+.rcq-wrap.is-view > .rcq-back { justify-self: start; }
+.rcq-wrap.is-view > .rcq-resume { grid-column: 1; grid-row: 2; }
+.rcq-wrap.is-view > .rcq-history { grid-column: 1; grid-row: 3; }
+.rcq-wrap.is-view > .rcq-result { grid-column: 2; grid-row: 2 / span 2; }
+@media (max-width: 1080px) {
+  .rcq-wrap.is-view { grid-template-columns: minmax(0, 1fr); }
+  .rcq-wrap.is-view > .rcq-resume, .rcq-wrap.is-view > .rcq-history, .rcq-wrap.is-view > .rcq-result { grid-column: 1; grid-row: auto; }
+}
+
 @media (max-width: 600px) {
   .rcq-open { flex-direction: column; align-items: stretch; }
 }
