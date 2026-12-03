@@ -5,8 +5,9 @@ import { getNavSections, getSectionForPath, getActiveChildPath, getVisibleNavChi
 import { Icon } from './Icon'
 import NotificationBell from './NotificationBell'
 import { getStudentNotifications } from '../data/notifications'
-import { getActiveStudent } from '../data/students'
-import { getStageAccess } from '../data/careerProcess'
+import { getActiveStudent, getStudentType } from '../data/students'
+import type { StudentData } from '../data/students'
+import { getStageAccess, typeLabel } from '../data/careerProcess'
 import { getPipelineState } from '../data/pipeline'
 import { api } from '../../shared/api'
 import { clearNotificationCache } from '../../shared/communicationsStore'
@@ -55,6 +56,23 @@ function SubLinks({
         </div>
       ))}
     </>
+  )
+}
+
+/** 프로필 카드의 학사 정보 — 사진 대신 「항목 : 값」으로 보인다(2026-12-03 사용자 지시). 값이 없는 줄은 뺀다. */
+function ProfileFacts({ student }: { student: StudentData }) {
+  const rows: [string, string][] = [
+    ['대학', student.collegeName ?? ''],
+    ['전공', student.major],
+    ['학년', student.grade ? `${student.grade}학년` : ''],
+    ['진단유형', typeLabel(getStudentType(student))],
+  ]
+  return (
+    <dl className="profile-facts">
+      {rows.filter(([, value]) => value).map(([label, value]) => (
+        <div key={label}><dt>{label}</dt><dd>{value}</dd></div>
+      ))}
+    </dl>
   )
 }
 
@@ -192,7 +210,7 @@ export default function GNB() {
                 title={`${studentDisplayName(activeStudent.name, activeStudent.id)} 메뉴`}
               >
                 <span className="profile-avatar-icon">
-                  <img src="/student-profile.png" alt="" />
+                  <Icon name="user" />
                 </span>
                 <Icon name="chevron-down" className="profile-caret" />
               </button>
@@ -200,12 +218,9 @@ export default function GNB() {
               {profileOpen && (
                 <div className="profile-popover" role="menu">
                   <div className="profile-popover-head">
-                    <span className="profile-avatar-icon">
-                      <img src="/student-profile.png" alt="" />
-                    </span>
                     <div className="profile-popover-meta">
                       <strong>{studentDisplayName(activeStudent.name, activeStudent.id)}</strong>
-                      <small>{activeStudent.grade ? `${activeStudent.grade}학년 · ` : ''}{activeStudent.collegeName ? `${activeStudent.collegeName} / ` : ''}{activeStudent.major}</small>
+                      <ProfileFacts student={activeStudent} />
                     </div>
                   </div>
 
@@ -261,12 +276,9 @@ export default function GNB() {
             aria-label="전체 메뉴"
           >
             <div className="mobile-profile">
-              <span className="profile-avatar-icon">
-                <img src="/student-profile.png" alt="" />
-              </span>
               <div className="profile-popover-meta">
                 <strong>{studentDisplayName(activeStudent.name, activeStudent.id)}</strong>
-                <small>{activeStudent.grade ? `${activeStudent.grade}학년 · ` : ''}{activeStudent.collegeName ? `${activeStudent.collegeName} / ` : ''}{activeStudent.major}</small>
+                <ProfileFacts student={activeStudent} />
               </div>
               <Link to={myPagePath} className="mobile-profile-link">
                 마이페이지 <Icon name="chevron-right" />
