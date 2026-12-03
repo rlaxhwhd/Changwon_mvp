@@ -139,9 +139,12 @@ def test_schema_allows_only_issued_keys():
     ref = lambda block, name: props[block]['properties'][name]
     assert ref('iap', 'open')['items']['properties']['ref']['enum'] == ['P01', 'P02']
     assert ref('iap', 'upcoming')['items']['properties']['ref']['enum'] == ['P03', 'P04', 'P05']
-    assert (ref('iap', 'open')['maxItems'], ref('iap', 'upcoming')['maxItems']) == (5, 2)
+    # 상한 = min(축 한도, 후보 수) — 후보보다 큰 상한은 같은 키 되풀이를 부른다.
+    cap = lambda block, name, limit: min(limit, len(ref(block, name)['items']['properties']['ref']['enum']))
+    assert (ref('iap', 'open')['maxItems'], ref('iap', 'upcoming')['maxItems']) == (2, 2)
     assert ref('core', 'enrolled')['items']['properties']['ref']['enum'] == ['C01', 'C02', 'C03']
-    assert (ref('core', 'enrolled')['maxItems'], ref('core', 'courses')['maxItems'], ref('core', 'eco')['maxItems']) == (2, 8, 3)
+    assert (ref('core', 'enrolled')['maxItems'], ref('core', 'courses')['maxItems'], ref('core', 'eco')['maxItems']) == \
+        (2, cap('core', 'courses', 8), cap('core', 'eco', 3))
     cells = ref('growth', 'cells')
     assert (cells['minItems'], cells['maxItems']) == (1, 5)
     assert cells['items']['properties']['sources']['items']['enum'] == ['W1', 'W2']
@@ -152,6 +155,9 @@ def test_schema_allows_only_issued_keys():
         assert empty['properties'][block]['properties'][name]['maxItems'] == 0
         assert 'enum' not in empty['properties'][block]['properties'][name]['items']['properties']['ref']
     assert empty['properties']['growth']['properties']['cells']['items']['properties']['sources']['maxItems'] == 0
+    # 목표 직무는 상담사 입력값 하나만 허용 — 모델이 띄어쓰기를 바꿔 쓰면 전체가 502 였다(로컬 검증 2026-12-03).
+    assert generator.output_schema(issued, web_keys, '반도체 소재 연구원')['properties']['targetRole']['enum'] == ['반도체 소재 연구원']
+    assert 'enum' not in schema['properties']['targetRole']
 
 
 def test_valid_answer_maps_keys_back_to_candidates_and_sources():
@@ -184,13 +190,38 @@ def mutate(kind, answer, issued):
     return answer
 
 
-@pytest.mark.parametrize('kind', ['forged', 'upcoming3', 'enrolled3', 'eco4', 'courses9', 'core9', 'duplicate',
-                                  'cross', 'role', 'growth0', 'growth6', 'source', 'long', 'extra'])
-def test_rule_violations_are_rejected_not_trimmed(kind):
+@pytest.mark.parametrize('kind', ['role', 'growth0', 'long', 'extra'])
+def test_broken_answers_are_rejected(kind):
+    # 응답 형식이 깨졌거나(키·길이·목표 직무) 성장활동이 0칸이면 전체 실패(Q9).
     _, issued, web_keys, _ = generator.build_input(SNAPSHOT, candidates(), RESEARCH, [])
     answer = mutate(kind, good_answer(issued, web_keys), issued)
     with pytest.raises(ValueError):
         generator.validate_outcome(answer, issued, web_keys, RESEARCH, '백엔드 개발자')
+
+
+@pytest.mark.parametrize('kind', ['forged', 'upcoming3', 'enrolled3', 'eco4', 'courses9', 'core9', 'duplicate',
+                                  'cross', 'growth6', 'source'])
+def test_out_of_rule_cells_are_dropped(kind):
+    # 2026-12-03 사용자 확정: 후보 밖·중복·한도 초과는 실패가 아니라 그 칸만 버리고, 넘치면 우선순위 높은 칸부터 남긴다.
+    _, issued, web_keys, _ = generator.build_input(SNAPSHOT, candidates(), RESEARCH, [])
+    answer = mutate(kind, good_answer(issued, web_keys), issued)
+    outcome = generator.validate_outcome(answer, issued, web_keys, RESEARCH, '백엔드 개발자')
+    axes = {a['axis']: a['cells'] for a in outcome['axes']}
+    refs = lambda axis: [c['link']['ref'] for c in axes[axis]]
+    meta = lambda axis: [c['link'].get('meta') or {} for c in axes[axis]]
+    issued_refs = {str(c['ref']) for c in issued.values()}
+    # 남은 칸은 모두 발급 후보이고, 같은 실물은 한 번만, 한도 안이다.
+    for axis in ('IAP', 'CORE'):
+        assert all(str(r) in issued_refs for r in refs(axis)) and len(set(refs(axis))) == len(refs(axis))
+    assert len(axes['IAP']) <= 5 and sum(1 for m in meta('IAP') if m.get('upcoming')) <= 2
+    assert len(axes['CORE']) <= 8 and sum(1 for m in meta('CORE') if m.get('courseState') == 'ENROLLED') <= 2
+    assert sum(1 for c in axes['CORE'] if c['link']['kind'] == 'ECO_PROGRAM') <= 3
+    assert 1 <= len(axes['GROWTH']) <= 5 and len({c['title'] for c in axes['GROWTH']}) == len(axes['GROWTH'])
+    if kind == 'forged':       # 발급하지 않은 키(P99)는 그 칸만 빠진다
+        assert len(axes['IAP']) == len(good_answer(issued, web_keys)['iap']['open']) - 1 + \
+            len(good_answer(issued, web_keys)['iap']['upcoming'])
+    if kind == 'source':       # 웹조사 밖 출처는 버린다
+        assert all(s['url'] != 'W9' for c in axes['GROWTH'] for s in c['sources'])
 
 
 # ── 저장(write_plan_body): 원천 제목·연결 열·스냅샷·만료·보류 ────────────────────
@@ -393,6 +424,43 @@ def test_generate_outcome_issues_keys_calls_model_once_and_records_no_personal_v
     roadmap.write_plan_body(db, out, uid, {}, out['_asOf'])
     titles = {r['title'] for r in db.execute('SELECT title FROM dc.roadmap_item WHERE student_uid=%s', (uid,)).fetchall()}
     assert {'생성 비교과', '생성 전공 과목', '생성 수강 과목', '정보처리기사'} <= titles
+
+
+def growth_only(cells):
+    empty = {'headline': 'h', 'rationale': 'r'}
+    return ({'targetRole': '백엔드 개발자', 'targetCompany': '',
+             'iap': {**empty, 'open': [], 'upcoming': []},
+             'core': {**empty, 'enrolled': [], 'courses': [], 'eco': []},
+             'growth': {**empty, 'cells': [{'title': f'역량 {n}', 'why': '근거', 'priority': 'P1',
+                                            'importance': 'IMPORTANT', 'sources': []} for n in range(cells)]}},
+            {'promptTokens': 100, 'completionTokens': 50})
+
+
+@pytest.mark.parametrize('second_cells, ok', [(2, True), (0, False)])
+def test_rule_violation_is_asked_again_once(db, monkeypatch, second_cells, ok):
+    # 버려서 해결할 수 없는 위반(성장활동 0칸 등)이면 위반을 알려 한 번만 다시 묻는다. 둘째도 어기면 전체 실패(Q9).
+    uid = academic_student(db, grade='3')
+    person = db.execute('''SELECT s.*,p.alias,p.name FROM dc.student s JOIN dc.person p USING(intg_uid)
+      WHERE s.intg_uid=%s''', (uid,)).fetchone()
+    monkeypatch.setattr(generator, 'provider_name', lambda: 'openai-compatible')
+    monkeypatch.setattr(generator, 'available', lambda student: True)
+    monkeypatch.setattr(generator.roadmap_web, 'research_sync', lambda *args: RESEARCH)
+    calls = []
+
+    def model(provider, content, schema, timeout=generator.LLM_TIMEOUT):
+        calls.append(content)
+        return growth_only(0 if len(calls) == 1 else second_cells)    # 성장활동 0칸 = 1~5 위반
+    monkeypatch.setattr(generator, 'call_model', model)
+    if ok:
+        out = generator.generate_outcome(db, person, {'id': 'no-counsel', 'topic': '상담'}, '백엔드 개발자')
+        growth = next(a for a in out['axes'] if a['axis'] == 'GROWTH')
+        assert len(growth['cells']) == 2 and out['_source']['attempts'] == 2
+        assert out['_source']['promptTokens'] == 200, '두 번의 토큰을 더해 남긴다'
+    else:
+        with pytest.raises(HTTPException) as error:
+            generator.generate_outcome(db, person, {'id': 'no-counsel', 'topic': '상담'}, '백엔드 개발자')
+        assert error.value.status_code == 502
+    assert len(calls) == 2 and '[재요청]' not in calls[0] and '[재요청]' in calls[1]
 
 
 def test_web_failure_is_a_whole_generation_failure(db, monkeypatch):

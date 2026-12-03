@@ -215,6 +215,8 @@ ERD의 세부 보조·코드·권한·AI·파일 테이블은 아래 migration �
 |---|---|
 | 193 | 학사 사본 학생 범위 = 2014학번(입학일) 이후 + 재학·휴학. 규칙 함수 `academic.outside_student_cohort`(IMMUTABLE), 사람·수강·역량·전공 4표의 기존 행 정리(`dc.student` 보유 학생 보호, 재실행 0행, 동기화 advisory 잠금 480093 try-lock). 동기화가 같은 함수로 스테이징을 거른다 |
 | 194 | `dc.diagnosis_status` 재정의 — 원천을 `dc.student_list` 에서 `dc.student_login_source`(학사 학생 전체)로. 앞 15열 이름·순서·타입 불변 + `hofc_sta_cd`·`has_account` 추가. 재학 한정은 API 가 건다 |
+| 196 | 로드맵 칸 DB 실물 연결(0034·0035) — `dc.roadmap_item` 에 `link_kind`(PROGRAM·COURSE·ECO_PROGRAM, 코드표 `ROADMAP_LINK_KIND`)·`course_curi_num`·`course_term`·`course_state`·`eco_program_id`·`eco_topic_id`·`link_url`·`link_snapshot`·`source_refs`, 종류별 키 CHECK·축 CHECK, 학생별 실물 1회 부분 UNIQUE 3종. 확정 계획 모양 트리거 = 축별 BASE 칸 수 범위(IAP 0~5·CORE 0~8·GROWTH 1~5). 완료 출처 `COURSE_PASSED`·`ECO_COMPLETED`·`STUDENT_CHECK`. 동기화 사건은 actor NULL + 원인(ACADEMIC_SYNC·ECO_SYNC) 필수. `dc.roadmap_request` 선택형 요청 열(`change_op`·`change_link`). 개설강좌 학기 인덱스. 정합 함수 `dc.reconcile_roadmap_links`(소유자 실행). `dc_app` 읽기 뷰 8개 `dc.roadmap_*`(학사·이뤄드림, 성적·평점 비노출) |
+| 197 | 강의 후보 점조회 인덱스 — `academic.dc_v_subj_inf(curi_num)`·`dc_v_curri_inf(curri_year,curi_num,dept_cd)`. 학생 1명 강의 후보 2.6~3.4초 → 44~86ms |
 
 전체 구조·정규화 판단 및 적용 범위는 [2026-09-16 DB 리뷰](docs/DB_REVIEW_2026-09-16.md),
 테이블별 모든 컬럼·제약·인덱스·트리거·앱 권한과 뷰 정의는

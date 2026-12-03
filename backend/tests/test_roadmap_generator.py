@@ -236,8 +236,22 @@ def bad(kind):
     return edit
 
 
-@pytest.mark.parametrize('invalid', ['forged', 'upcoming3', 'enrolled3', 'eco4', 'core9', 'duplicate', 'role',
-                                     'growth0', 'timeout'])
+@pytest.mark.parametrize('invalid', ['forged', 'upcoming3', 'enrolled3', 'eco4', 'core9', 'duplicate'])
+def test_out_of_rule_cells_are_dropped_not_failed(client, provider, open_program, invalid):
+    # 2026-12-03 사용자 확정: 후보 밖·중복·한도 초과 칸은 그 칸만 버리고 생성은 성공한다(다시 묻지 않는다).
+    calls, result = provider
+    result['edit'] = bad(invalid)
+    response = generate(client, 'chaewon', 'Backend engineer')
+    assert response.status_code in (200, 201), response.text
+    cells = {a['axis']: a['cells'] for a in response.json()['axes']}
+    assert len(cells['IAP']) <= 5 and len(cells['CORE']) <= 8 and 1 <= len(cells['GROWTH']) <= 5
+    assert all(c['link'] and c['link']['kind'] == 'PROGRAM' for c in cells['IAP'])
+    ids = [c['link']['programId'] for c in cells['IAP']]
+    assert len(set(ids)) == len(ids)
+    assert len(calls) == 1
+
+
+@pytest.mark.parametrize('invalid', ['role', 'growth0', 'timeout'])
 def test_provider_failure_preserves_existing_plan(client, provider, open_program, invalid):
     calls, result = provider
     result['edit'] = httpx.ReadTimeout('test timeout') if invalid == 'timeout' else bad(invalid)
@@ -247,7 +261,10 @@ def test_provider_failure_preserves_existing_plan(client, provider, open_program
     after = client.get('/api/v1/students/chaewon/roadmap', headers=headers('career_kim')).json()['roadmap']
     assert (after or {}).get('version') == (before or {}).get('version')
     assert (after or {}).get('axes') == (before or {}).get('axes')
-    assert len(calls) == 1
+    # 규칙 위반은 위반을 알려 한 번 다시 묻는다(같은 위반이면 둘째도 거부 → 502). 시간 초과는 다시 묻지 않는다.
+    assert len(calls) == (1 if invalid == 'timeout' else 2)
+    if invalid != 'timeout':
+        assert '[재요청]' in calls[1]['messages'][1]['content']
 
 
 def test_all_web_queries_failing_is_a_whole_failure(client, provider, monkeypatch, open_program):

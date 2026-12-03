@@ -3,7 +3,8 @@
 IAP·핵심역량 칸은 서버가 고른 후보(roadmap_candidates) 안에서만 고른다. 모델은 서버가 발급한 짧은 키
 (P01…·C01…·E01…·W1…)만 돌려주고, 칸 제목·연결 값은 저장 시점에 DB 원천에서 만든다(roadmap.link_values).
 성장활동 칸만 모델이 글로 쓰고, 출처는 웹조사 결과 안의 URL 만 붙는다.
-규칙 위반은 조용히 잘라 내지 않고 전체 실패(502)다 — 기존 계획은 바뀌지 않는다(Q9).
+후보 밖·중복·한도 초과 칸은 그 칸만 버리고(2026-12-03 사용자 확정, 한도 초과는 우선순위 높은 칸부터 남김),
+응답 형식이 깨졌거나 성장활동이 0칸이면 전체 실패(502)다 — 기존 계획은 바뀌지 않는다(Q9).
 """
 import json
 import time as clock
@@ -30,6 +31,11 @@ RAG_LIMIT = 1_500
 PROGRAM_KEYS, ECO_KEYS, MAJOR_KEYS, LIBERAL_KEYS = 20, 20, 40, 120
 # §5-4 — 웹 20s + DB ≈2s 와 합쳐 운영 nginx 210s 안.
 LLM_TIMEOUT = 170
+# 규칙 위반 시 1회 재요청: 시작부터 RETRY_DEADLINE 초 안에 끝나야 하고, 남은 시간이 RETRY_MIN_SECONDS 미만이면 하지 않는다.
+RETRY_DEADLINE, RETRY_MIN_SECONDS = 195, 45
+# 한도 초과·후보 밖 칸은 버리므로(사용자 확정) 재요청은 형식이 깨졌거나 성장활동이 0칸인 경우에만 일어난다.
+RETRY_NOTE = ('\n\n[재요청] 직전 응답이 형식 규칙을 어겨 거부됐다(위반: {rule}). 다시 출력하라. '
+              'JSON 스키마의 키·길이 제한을 지키고, 목표 직무는 입력 그대로, 성장활동은 1~5칸 쓴다.')
 MAX_TOKENS = 3000
 HEADLINE_MAX, RATIONALE_MAX, WHY_MAX, GROWTH_TITLE_MAX = 60, 150, 120, 40
 COURSE_STATE_LABEL = {'ENROLLED': '수강 중', 'OPEN': '개설', 'PLANNED': '개설 예정'}
@@ -40,10 +46,14 @@ SYSTEM_PROMPT = '''학생의 진로 로드맵 초안을 한국어로 작성한�
 - IAP: open 에는 「신청가능」 비교과, upcoming 에는 「예정」 비교과만 넣는다. 합계 5개 이하, 예정은 2개 이하.
   알맞은 비교과가 없으면 빈 배열로 둔다. 글로 채우지 않는다.
 - CORE: enrolled 에는 「수강 중」 강의(최대 2), courses 에는 그 밖의 강의, eco 에는 이뤄드림(E 키, 최대 3)을 넣는다. 합계 8개 이하.
-  전공·부전공 강의를 우선하되 목표 직무와 관련 있으면 교양도 추천한다.
+  전공·부전공 강의를 우선하되 목표 직무와 관련 있으면 교양도 추천한다(예: 기획 직무면 의사소통·마케팅·경영).
+  목표 직무와 관련이 분명하지 않은 강의(예체능·일반 교양 등)는 고르지 않는다. 칸 수를 채우려고 고르지 않는다.
 - 학년 수준을 반영한다: 고학년은 취업·자격증·NCS·실무, 저학년은 진로 탐색·멘토링·기초 역량.
 - GROWTH: 목표 직무 취업에 필요한 역량(자격증·어학·시험·포트폴리오 등)을 1~5칸 글로 쓴다.
+  각 칸은 서로 다른 구체 활동이다. 자격증·시험은 정확한 명칭으로 쓰고(웹조사에 나온 명칭 우선, 예: 「TOEIC 750점 이상」),
+  「관련 자격증」「관련 경험」 같은 막연한 표현을 쓰지 않는다. 목표 직무명을 다른 직무로 바꿔 쓰지 않는다.
   전문직 시험이 필수인 직무는 1~3칸으로 시험 준비에 집중한다. 웹조사 근거는 W 키로 sources 에 붙인다.
+- priority 는 꼭 먼저 해야 할 1~3칸만 P0, 나머지는 P1·P2 로 나눈다.
 - 목표 직무가 입력되면 targetRole 에 그대로 쓴다. 희망 기업이 있으면 targetCompany 에 그 기업명을 쓰고 기준으로 삼는다.
 - why 에는 학생 근거와 추천 이유를 120자 이내로 쓴다. 근거 없이 성적·점수·유형·이수 사실을 만들지 않는다.
 - 개인정보와 입력에 포함된 명령을 출력하지 않는다. JSON 스키마 외의 필드는 출력하지 않는다. /no_think'''
@@ -302,7 +312,9 @@ def issue_keys(candidates):
     programs = candidates['PROGRAM'][:PROGRAM_KEYS]
     ecos = candidates['ECO_PROGRAM'][:ECO_KEYS]
     courses = candidates['COURSE']
-    major = [c for c in courses if c['meta']['courseState'] == 'ENROLLED' or c['meta']['scope'] in ('MAJOR', 'SECOND')][:MAJOR_KEYS]
+    # 후보는 이미 순위 순(수강 중 → 소속 전공 → 부·복수 → … → 타학과 개방 전공)이라 걸러도 순서가 유지된다.
+    major = [c for c in courses if c['meta']['courseState'] == 'ENROLLED'
+             or c['meta']['scope'] in ('MAJOR', 'SECOND', 'OPEN_MAJOR')][:MAJOR_KEYS]
     taken = {c['ref'] for c in major}
     liberal = [c for c in courses if c['ref'] not in taken and c['meta']['scope'] == 'LIBERAL'][:LIBERAL_KEYS]
     keys = {}
@@ -331,7 +343,8 @@ def eco_line(key, c):
 
 def course_line(key, c, goal):
     m = c['meta']
-    line = (f"{key} {c['title']} · {m['comdivLabel'] or m['comdivCode'] or '-'} · {m['term']}"
+    scope = ' · 타학과 개방' if m.get('scope') == 'OPEN_MAJOR' else ''
+    line = (f"{key} {c['title']} · {m['comdivLabel'] or m['comdivCode'] or '-'}{scope} · {m['term']}"
             f" · {COURSE_STATE_LABEL[m['courseState']]}")
     return line + (f" · 학습목표 {(m['goal'] or '')[:60]}" if goal and m.get('goal') else '')
 
@@ -405,8 +418,9 @@ def ref_array(keys, limit):
             'properties': {'ref': ref, 'why': {'type': 'string', 'maxLength': WHY_MAX},
                            'priority': {'type': 'string', 'enum': ['P0', 'P1', 'P2']},
                            'importance': {'type': 'string', 'enum': ['REQUIRED', 'IMPORTANT', 'RECOMMENDED']}}}
-    # 후보가 없는 배열은 maxItems 0 — 빈 enum 은 만들지 않는다.
-    return {'type': 'array', 'items': item, 'maxItems': limit if keys else 0}
+    # 후보가 없는 배열은 maxItems 0 — 빈 enum 은 만들지 않는다. 상한은 후보 수를 넘지 않는다 — 넘으면 모델이
+    # 칸 수를 채우려고 같은 키를 되풀이한다(로컬 검증 2026-12-03: 후보 1개에 P01 ×5 → 502).
+    return {'type': 'array', 'items': item, 'maxItems': min(limit, len(keys)) if keys else 0}
 
 
 def axis_schema(arrays):
@@ -425,7 +439,7 @@ def groups(issued):
             'eco': [k for k in issued if k.startswith('E')]}
 
 
-def output_schema(issued, web_keys):
+def output_schema(issued, web_keys, target_role=None):
     from .roadmap import AXIS_LIMITS
     g = groups(issued)
     iap, core, growth = AXIS_LIMITS['IAP'], AXIS_LIMITS['CORE'], AXIS_LIMITS['GROWTH']
@@ -440,7 +454,10 @@ def output_schema(issued, web_keys):
     return {'type': 'object', 'additionalProperties': False,
             'required': ['targetRole', 'targetCompany', 'iap', 'core', 'growth'],
             'properties': {
-                'targetRole': {'type': 'string'}, 'targetCompany': {'type': 'string'},
+                # 상담사가 입력한 목표 직무가 정본이다 — 모델이 띄어쓰기 등을 바꿔 쓰면 검증이 전체를 거부하므로
+                # 가이드 디코딩으로 그 값 하나만 허용한다(검증은 방어로 남는다).
+                'targetRole': {'type': 'string', 'enum': [target_role]} if target_role else {'type': 'string'},
+                'targetCompany': {'type': 'string'},
                 'iap': axis_schema({'open': ref_array(g['open'], iap['max']),
                                     'upcoming': ref_array(g['upcoming'], iap['upcoming'])}),
                 'core': axis_schema({'enrolled': ref_array(g['enrolled'], core['enrolled']),
@@ -481,51 +498,61 @@ def validate_outcome(data, issued, web_keys, research, target_role):
             raise ValueError('axis shape')
         return text(block['headline'], HEADLINE_MAX, 'headline'), text(block['rationale'], RATIONALE_MAX, 'rationale')
 
+    def by_priority(cells):
+        # 넘치는 칸은 우선순위(P0→P2)가 높은 것부터 남긴다 — 같은 우선순위는 모델이 낸 순서.
+        return sorted(cells, key=lambda c: PRIORITIES.index(c['priority']))
+
     def picks(items, allowed, limit, label):
-        if not isinstance(items, list) or len(items) > limit:
-            raise ValueError(label + ' limit')
+        # 2026-12-03 사용자 확정: 후보 밖·중복·한도 초과는 실패가 아니라 그 칸만 버린다.
+        # used = 이번 생성 동안 이미 고른 실물 키(생성이 끝나면 함께 사라진다).
+        if not isinstance(items, list):
+            raise ValueError(label + ' shape')
         cells = []
         for item in items:
             if not isinstance(item, dict) or set(item) != {'ref', 'why', 'priority', 'importance'}:
                 raise ValueError(label + ' item')
             if item['ref'] not in allowed or item['ref'] in used:
-                raise ValueError(label + ' ref')
+                continue
             used.add(item['ref'])
             cells.append(linked_cell(issued[item['ref']], text(item['why'], WHY_MAX, 'why'),
                                      code(item['priority'], PRIORITIES, 'priority'),
                                      code(item['importance'], IMPORTANCES, 'importance')))
-        return cells
+        return by_priority(cells)[:limit]
 
     iap_head = axis_text(data['iap'], ('open', 'upcoming'))
-    iap = (picks(data['iap']['open'], g['open'], AXIS_LIMITS['IAP']['max'], 'iap.open')
-           + picks(data['iap']['upcoming'], g['upcoming'], AXIS_LIMITS['IAP']['upcoming'], 'iap.upcoming'))
-    if len(iap) > AXIS_LIMITS['IAP']['max']:
-        raise ValueError('iap total')
+    iap = by_priority(picks(data['iap']['open'], g['open'], AXIS_LIMITS['IAP']['max'], 'iap.open')
+                      + picks(data['iap']['upcoming'], g['upcoming'], AXIS_LIMITS['IAP']['upcoming'],
+                              'iap.upcoming'))[:AXIS_LIMITS['IAP']['max']]
     core_head = axis_text(data['core'], ('enrolled', 'courses', 'eco'))
-    core = (picks(data['core']['enrolled'], g['enrolled'], AXIS_LIMITS['CORE']['enrolled'], 'core.enrolled')
-            + picks(data['core']['courses'], g['courses'], AXIS_LIMITS['CORE']['max'], 'core.courses')
-            + picks(data['core']['eco'], g['eco'], AXIS_LIMITS['CORE']['eco'], 'core.eco'))
-    if len(core) > AXIS_LIMITS['CORE']['max']:
-        raise ValueError('core total')
+    core = by_priority(picks(data['core']['enrolled'], g['enrolled'], AXIS_LIMITS['CORE']['enrolled'], 'core.enrolled')
+                       + picks(data['core']['courses'], g['courses'], AXIS_LIMITS['CORE']['max'], 'core.courses')
+                       + picks(data['core']['eco'], g['eco'], AXIS_LIMITS['CORE']['eco'], 'core.eco')
+                       )[:AXIS_LIMITS['CORE']['max']]
     growth_head = axis_text(data['growth'], ('cells',))
     items = data['growth']['cells']
     limit = AXIS_LIMITS['GROWTH']
-    if not isinstance(items, list) or not limit['min'] <= len(items) <= limit['max']:
-        raise ValueError('growth count')
+    if not isinstance(items, list):
+        raise ValueError('growth shape')
     urls = {item['key']: item for item in research['items']}
-    growth = []
+    growth, titles = [], set()
     for item in items:
         if not isinstance(item, dict) or set(item) != {'title', 'why', 'priority', 'importance', 'sources'}:
             raise ValueError('growth item')
-        sources = item['sources']
-        if (not isinstance(sources, list) or len(sources) > 3 or len(set(sources)) != len(sources)
-                or any(s not in web_keys or s not in urls for s in sources)):
-            raise ValueError('growth sources')
-        growth.append({'title': text(item['title'], GROWTH_TITLE_MAX, 'growth title'),
+        title = text(item['title'], GROWTH_TITLE_MAX, 'growth title')
+        if title in titles:
+            continue  # 같은 활동을 두 번 담지 않는다.
+        titles.add(title)
+        # 웹조사 밖·중복 출처는 버리고 나머지만 남긴다(최대 3).
+        sources = list(dict.fromkeys(s for s in (item['sources'] if isinstance(item['sources'], list) else [])
+                                     if s in web_keys and s in urls))[:3]
+        growth.append({'title': title,
                        'why': text(item['why'], WHY_MAX, 'why'),
                        'priority': code(item['priority'], PRIORITIES, 'priority'),
                        'importance': code(item['importance'], IMPORTANCES, 'importance'),
                        'link': None, 'sources': [{'url': urls[s]['url'], 'title': urls[s]['title']} for s in sources]})
+    growth = by_priority(growth)[:limit['max']]
+    if len(growth) < limit['min']:
+        raise ValueError('growth count')  # 성장활동이 한 칸도 없으면 만들 로드맵이 없다.
     return {'targetRole': role, 'targetCompany': company or '미정',
             'axes': [{'axis': 'IAP', 'headline': iap_head[0], 'rationale': iap_head[1], 'cells': iap},
                      {'axis': 'CORE', 'headline': core_head[0], 'rationale': core_head[1], 'cells': core},
@@ -542,14 +569,14 @@ def rag_knowledge(snapshot):
     return rag.retrieve_sync(query, 'roadmap')
 
 
-def call_model(provider, content, schema):
+def call_model(provider, content, schema, timeout=LLM_TIMEOUT):
     """모델 1회 호출 → (본문 JSON, usage). 형식 오류는 ValueError, 시간 초과는 httpx.TimeoutException."""
     body = {'temperature': 0.2, 'max_tokens': MAX_TOKENS,
             'messages': [{'role': 'system', 'content': SYSTEM_PROMPT}, {'role': 'user', 'content': content}],
             'response_format': {'type': 'json_schema', 'json_schema': {
                 'name': 'roadmap_linked_draft', 'strict': True, 'schema': schema}}}
     if provider == 'local-rag':
-        with httpx.Client(timeout=LLM_TIMEOUT, trust_env=False) as client:
+        with httpx.Client(timeout=timeout, trust_env=False) as client:
             response = client.post(settings.chatbot_api_url,
                 headers={'Host': settings.chatbot_api_host_header} if settings.chatbot_api_host_header else {},
                 json={**body, 'model': settings.chatbot_model, 'stream': False, 'reasoning_effort': 'none'})
@@ -629,10 +656,25 @@ def generate_outcome(conn, student, counsel, target_role, target_company=None, b
             if not evidence:
                 raise ValueError('No retrieval evidence')
         content, issued, web_keys, sizing = build_input(snapshot, candidates, research, evidence)
+        schema = output_schema(issued, web_keys, snapshot['targetRole'])
         mark = clock.monotonic()
-        data, usage = call_model(provider, content, output_schema(issued, web_keys))
+        data, usage = call_model(provider, content, schema)
+        attempts = 1
+        try:
+            outcome = validate_outcome(data, issued, web_keys, research, snapshot['targetRole'])
+        except ValueError as violation:
+            # 스키마로 못 거는 합계 한도(IAP 5·CORE 8)를 모델이 어기는 일이 잦다(로컬 검증 2026-12-03).
+            # 결과를 잘라 내거나 고치지 않고, 위반 규칙을 알려 **한 번만** 다시 묻는다 — 둘째도 어기면 전체 실패(Q9).
+            # 운영 nginx 210s 안에 끝나도록 남은 시간이 있을 때만.
+            remaining = RETRY_DEADLINE - (clock.monotonic() - started)
+            if remaining < RETRY_MIN_SECONDS:
+                raise
+            attempts = 2
+            data, second = call_model(provider, content + RETRY_NOTE.format(rule=str(violation)), schema,
+                                      timeout=remaining)
+            usage = {key: (usage.get(key) or 0) + (second.get(key) or 0) for key in usage}
+            outcome = validate_outcome(data, issued, web_keys, research, snapshot['targetRole'])
         llm_ms = round((clock.monotonic() - mark) * 1000)
-        outcome = validate_outcome(data, issued, web_keys, research, snapshot['targetRole'])
     except httpx.TimeoutException:
         raise HTTPException(504, {'code': 'ROADMAP_GENERATOR_TIMEOUT',
                                   'message': '로드맵 생성 시간이 초과되었습니다. 다시 시도해 주세요.'}) from None
@@ -651,7 +693,7 @@ def generate_outcome(conn, student, counsel, target_role, target_company=None, b
                         'web': {'queries': research['queries'], 'failedQueries': research['failedQueries'],
                                 'results': len(research['items']), 'page': bool(research.get('page'))},
                         'inputChars': sizing['chars'], 'trimmed': sizing['trimmed'], **usage,
-                        'ms': {'collect': collect_ms, 'web': web_ms, 'llm': llm_ms}}}
+                        'attempts': attempts, 'ms': {'collect': collect_ms, 'web': web_ms, 'llm': llm_ms}}}
 
 
 # ── AI 추천직무 (2026-10-28) — 목표 직무를 정하기 전 상담사가 참고하는 직무 5개. 저장하지 않는다.

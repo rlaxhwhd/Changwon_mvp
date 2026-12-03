@@ -160,11 +160,16 @@ COURSE_SQL = '''WITH lect AS (
    WHERE o.grad_div=%(gd)s AND COALESCE(o.open_stat,'')<>'03'
      AND ((o.year=%(cur_y)s AND o.smt=%(cur_s)s) OR (o.year=%(src_y)s AND o.smt=%(src_s)s))
 ), scoped AS (
+  -- 소속 전공(1) = 학생 학과가 연 과목이거나 학생 학과 교과과정에 있는 과목. 대상학과 목록으로만 맞는 다른 학과
+  -- 전공(4)은 범위가 넓어 무관한 과목(예: 성악 실기)이 섞이므로 따로 두고 교양 뒤로 보낸다(로컬 검증 2026-12-03).
   SELECT l.*, CASE
       WHEN l.comdiv_cd=ANY(%(major)s) AND (l.open_dept_cd=ANY(%(own)s)
-           OR string_to_array(replace(l.target_dept_cd,' ',''),',') && %(own)s::text[]) THEN 1
+           OR EXISTS(SELECT 1 FROM dc.roadmap_curriculum c WHERE c.curri_year=%(curri_year)s
+                      AND c.curi_num=l.curi_num AND c.dept_cd=ANY(%(own)s))) THEN 1
       WHEN l.comdiv_cd=ANY(%(second_comdiv)s) AND (l.open_dept_cd=ANY(%(second)s)
            OR string_to_array(replace(l.target_dept_cd,' ',''),',') && %(second)s::text[]) THEN 2
+      WHEN l.comdiv_cd=ANY(%(major)s)
+           AND string_to_array(replace(l.target_dept_cd,' ',''),',') && %(own)s::text[] THEN 4
       WHEN l.comdiv_cd ~ '^[0-9]+$' OR l.comdiv_cd=ANY(%(liberal)s) THEN 3 END AS grp
     FROM lect l
 ), enrolled AS (
@@ -211,6 +216,7 @@ SELECT * FROM ranked
  ORDER BY (state='ENROLLED') DESC, COALESCE(grp,9),
           CASE WHEN grp IN (1,2) THEN NOT (comdiv_cd=ANY(%(required)s) OR COALESCE(req,false)) END,
           CASE WHEN grp IN (1,2) THEN gap END NULLS LAST,
+          CASE WHEN grp=4 THEN open_dept_cd END,
           (grade_fit IS FALSE),
           CASE WHEN grp=3 THEN comdiv_cd END, curi_nm, curi_num'''
 
@@ -238,7 +244,7 @@ def course_candidates(conn, ctx, now, exclude_plan=False):
         'required': list(REQUIRED_COMDIV), 'excluded': list(EXCLUDED_COMDIV),
         'grade': grade, 'next_grade': None if grade is None else grade + (1 if upcoming[1] == 1 else 0),
         'curri_year': ctx['curriYear']}).fetchall()
-    scopes = {1: 'MAJOR', 2: 'SECOND', 3: 'LIBERAL'}
+    scopes = {1: 'MAJOR', 2: 'SECOND', 3: 'LIBERAL', 4: 'OPEN_MAJOR'}
     return [{'kind': 'COURSE', 'ref': r['curi_num'], 'title': r['curi_nm'] or r['curi_num'], 'rank': index,
              'meta': {'curiNum': r['curi_num'], 'term': r['term'], 'courseState': r['state'],
                       'scope': scopes.get(r['grp']), 'comdivCode': r['comdiv_cd'], 'comdivLabel': r['comdiv_label'],
