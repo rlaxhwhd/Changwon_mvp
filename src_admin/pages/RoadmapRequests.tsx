@@ -4,12 +4,15 @@ import { LuBan, LuBellRing, LuCircleCheck, LuHourglass, LuInbox, LuPencilRuler, 
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import {
+  ROADMAP_REQUEST_OP_LABEL,
   ROADMAP_REQUEST_STATUS_LABEL,
+  applyRoadmapRequest,
   countRoadmapRequests,
   getRoadmapRequests,
   loadRoadmapRequests,
   rejectRoadmapRequests,
 } from '../data/roadmapRequests'
+import { useAsyncAction } from '../../shared/useAsyncAction'
 import { useStore } from '../../shared/useRoadmapStore'
 import { ROADMAP_EVENT } from '../../shared/roadmapStore'
 import type { RoadmapChangeRequest, RoadmapRequestStatus } from '../data/roadmapRequests'
@@ -45,6 +48,8 @@ export default function RoadmapRequests() {
   const [version, setVersion] = useState(0)
   const [checked, setChecked] = useState<Set<string>>(new Set())
   const [error, setError] = useState('')
+  // 승인(반영)은 응답을 기다리고 실패를 그대로 보여 준다(마감·칸 소멸 = 409 STALE_REQUEST_TARGET).
+  const approval = useAsyncAction()
   const counselor = getActiveCounselor()
   // 서버가 정본이다 — 저장 뒤 스토어가 다시 읽어 발행하면 그때 갱신된다.
   const revision = useStore(ROADMAP_EVENT)
@@ -63,6 +68,23 @@ export default function RoadmapRequests() {
     if (!window.confirm(`${studentDisplayName(req.studentName, req.studentId)}(${req.studentNo}) 님의 요청을 반려합니다. 계속할까요?`)) return
     rejectRoadmapRequests([req])
       .catch(e => { setError(e instanceof Error ? e.message : '반려하지 못했습니다.'); loadRoadmapRequests() })
+  }
+
+  const onApprove = (req: RoadmapChangeRequest) => {
+    const who = `${studentDisplayName(req.studentName, req.studentId)}(${req.studentNo})`
+    const message = req.op === 'TEXT'
+      ? `${who} 님의 글 요청을 반영 완료로 표시합니다. 편집기에서 로드맵을 먼저 고치셨나요?`
+      : `${who} 님의 「${ROADMAP_REQUEST_OP_LABEL[req.op]}」 요청을 로드맵에 그대로 반영합니다. 계속할까요?`
+    if (!window.confirm(message)) return
+    setError('')
+    approval.run(async () => {
+      try {
+        await applyRoadmapRequest(req)
+      } catch (cause) {
+        await loadRoadmapRequests()
+        throw cause
+      }
+    })
   }
 
   const list = all
@@ -124,7 +146,7 @@ export default function RoadmapRequests() {
         ))}
       </div>
 
-      {error && <p role="alert" className="admin-form-hint-warn">{error}</p>}
+      {(error || approval.error) && <p role="alert" className="admin-form-hint-warn">{error || approval.error}</p>}
 
       <div className="admin-toolbar">
         <span className="admin-toolbar-count">{tab} {list.length}건</span>
@@ -176,6 +198,8 @@ export default function RoadmapRequests() {
                 nudgedAt={nudges.get(`${req.studentId}::${CCORE.testId}`)?.sentAt}
                 onNudge={onNudge}
                 onReject={onReject}
+                onApprove={onApprove}
+                approving={approval.saving}
               />
             ))}
           </div>
@@ -185,7 +209,7 @@ export default function RoadmapRequests() {
   )
 }
 
-function RequestRow({ req, no, checked, onToggle, nudgedAt, onNudge, onReject }: {
+function RequestRow({ req, no, checked, onToggle, nudgedAt, onNudge, onReject, onApprove, approving }: {
   req: RoadmapChangeRequest
   no: number
   checked: boolean
@@ -194,8 +218,12 @@ function RequestRow({ req, no, checked, onToggle, nudgedAt, onNudge, onReject }:
   nudgedAt?: string
   onNudge: (studentId: string) => void
   onReject: (req: RoadmapChangeRequest) => void
+  onApprove: (req: RoadmapChangeRequest) => void
+  approving: boolean
 }) {
   const waiting = req.status === 'REQ'
+  // 선택형(추가·교체·삭제)은 승인 = 서버가 그대로 실행. 글 요청은 편집기에서 고친 뒤 반영 표시만 한다.
+  const selection = req.op !== 'TEXT'
 
   return (
     <div className="admin-roster-row">
@@ -217,6 +245,7 @@ function RequestRow({ req, no, checked, onToggle, nudgedAt, onNudge, onReject }:
         <b>
           {req.title}
           {req.axis && <span className="admin-tag admin-tag-soft">{axisLabel(req.axis)}</span>}
+          <span className="admin-tag">{ROADMAP_REQUEST_OP_LABEL[req.op]}</span>
         </b>
         <small>{req.reason}</small>
       </span>
@@ -232,9 +261,23 @@ function RequestRow({ req, no, checked, onToggle, nudgedAt, onNudge, onReject }:
       <span className="admin-roster-cell admin-rmreq-actions">
         {waiting ? (
           <>
-            <Link to={`/roadmap/${req.studentId}`} className="admin-btn admin-btn-primary sm">
-              <LuPencilRuler /> 편집기 반영
-            </Link>
+            {selection ? (
+              <button type="button" className="admin-btn admin-btn-primary sm" disabled={approving}
+                      onClick={() => onApprove(req)}>
+                <LuCircleCheck /> 승인(반영)
+              </button>
+            ) : (
+              <>
+                <Link to={`/roadmap/${req.studentId}`} className="admin-btn admin-btn-primary sm">
+                  <LuPencilRuler /> 편집기 반영
+                </Link>
+                <button type="button" className="admin-icon-btn" disabled={approving}
+                        title="편집기에서 고친 뒤 반영 완료로 표시" aria-label="반영 완료로 표시"
+                        onClick={() => onApprove(req)}>
+                  <LuCircleCheck />
+                </button>
+              </>
+            )}
             {/* 로드맵을 고치기 전에 유형부터 다시 봐야 할 때 — 학생에게 C-CORE 재응시를 요청한다.
                 권유는 append-only 이벤트(dc_diag_nudges)로 쌓인다. */}
             <button

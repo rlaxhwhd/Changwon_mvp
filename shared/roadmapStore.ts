@@ -137,17 +137,23 @@ function send<T>(path: string, method: string, body: unknown): Promise<T> {
 
 // ── 쓰기 ────────────────────────────────────────────────────────────────
 
+/** 0035 — 후보 하나를 가리키는 키. 제목·연결 값은 서버가 후보 행에서 만든다. */
+export type RoadmapCandidateKind = 'PROGRAM' | 'COURSE' | 'ECO_PROGRAM'
+export interface RoadmapLinkRef { kind: RoadmapCandidateKind; ref: string }
+
 export interface EditOperation {
-  op: 'setAxis' | 'editItem' | 'reorderItems'
+  op: 'setAxis' | 'editItem' | 'reorderItems' | 'addItem' | 'removeItem' | 'replaceItem'
   axis?: RoadmapAxis
   headline?: string
   itemId?: string
   itemIds?: string[]
   expectedItemVersion?: number
   title?: string
+  why?: string
   priority?: string
   importance?: string
   editorNote?: string
+  link?: RoadmapLinkRef
 }
 
 export interface RequestRef { id: string; expectedVersion: number; note?: string }
@@ -279,7 +285,17 @@ export const ROADMAP_REQUEST_STATUS_LABEL: Record<RoadmapRequestStatus, string> 
   REQ: '대기', APPLIED: '반영완료', REJECTED: '반려',
 }
 
+/** 변경 요청 종류 — 코드표 ROADMAP_REQUEST_OP. 옛 요청은 TEXT 로 온다. */
+export type RoadmapRequestOp = 'ADD' | 'REPLACE' | 'REMOVE' | 'TEXT'
+
+export const ROADMAP_REQUEST_OP_LABEL: Record<RoadmapRequestOp, string> = {
+  ADD: '추가', REPLACE: '교체', REMOVE: '삭제', TEXT: '글 요청',
+}
+
 export interface RoadmapChangeRequest {
+  op: RoadmapRequestOp
+  /** 선택형 요청이 고른 후보(요청 시점 제목 포함). 반영 때 서버가 자격을 다시 본다. */
+  link: (RoadmapLinkRef & { title?: string }) | null
   id: string
   studentId: string | null
   studentName: string | null
@@ -350,8 +366,17 @@ export async function loadRoadmapRequests(): Promise<void> {
   publish(true)
 }
 
-export async function createRoadmapRequest(studentId: string,
-                                           input: { title: string; reason: string; axis?: RoadmapAxis }): Promise<void> {
+export interface NewRoadmapRequest {
+  /** 없으면 글 요청(TEXT). 선택형(ADD·REPLACE·REMOVE)은 제목을 비우면 서버가 원천 제목으로 짓는다. */
+  op?: RoadmapRequestOp
+  title?: string
+  reason: string
+  axis?: RoadmapAxis
+  targetItemId?: string
+  link?: RoadmapLinkRef
+}
+
+export async function createRoadmapRequest(studentId: string, input: NewRoadmapRequest): Promise<void> {
   await send(`/students/${encodeURIComponent(studentId)}/roadmap-requests`, 'POST',
     { ...input, ...versions(studentId) })
   await loadRoadmapRequests()
@@ -360,6 +385,40 @@ export async function createRoadmapRequest(studentId: string,
 export async function rejectRoadmapRequests(items: RequestRef[], reason: string): Promise<void> {
   await send('/roadmap-requests/reject', 'POST', { requests: items, reason })
   await loadRoadmapRequests()
+}
+
+/**
+ * 승인(반영) — 계획 편집 트랜잭션 안에서 요청을 처리한다. 선택형 요청은 서버가 그 op 를 실행하고
+ * (마감·칸 소멸이면 409 STALE_REQUEST_TARGET), 글 요청은 상담사가 편집기에서 고친 뒤 반영 표시만 한다.
+ * 계획 버전은 지금 서버 값으로 다시 읽어 쓴다.
+ */
+export async function applyRoadmapRequests(studentId: string, items: RequestRef[], note = ''): Promise<void> {
+  await refresh(studentId)
+  await editPlan(studentId, [], note, items)
+  await loadRoadmapRequests()
+}
+
+// ── 0035 선택 창 후보 ────────────────────────────────────────────────────
+
+export interface RoadmapCandidate {
+  kind: RoadmapCandidateKind
+  ref: string
+  title: string
+  rank: number
+  meta: Record<string, unknown>
+  /** 비교과: 신청 시작 전 */
+  upcoming?: boolean
+  /** 강의: 수강 중 · 개설 · 개설 예정 */
+  courseState?: 'ENROLLED' | 'OPEN' | 'PLANNED'
+  term?: string
+}
+
+/** 학생 조건에 맞고 지금 계획에 없는 후보 — 검색·페이지는 서버가 한다(pageSize ≤ 50). */
+export function queryRoadmapCandidates(studentId: string, query: {
+  kind: RoadmapCandidateKind; q?: string; page?: number; pageSize?: number
+}): Promise<Page<RoadmapCandidate>> {
+  return api<Page<RoadmapCandidate>>(`/students/${encodeURIComponent(studentId)}/roadmap/candidates?`
+    + queryString(query))
 }
 
 export interface RoadmapRequestEvent {

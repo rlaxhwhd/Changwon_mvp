@@ -1,0 +1,77 @@
+/* 로드맵 칸 선택 창(0035) — 학생(src_v2)·교직원(src_admin) 공용.
+   두 SPA 의 토큰 이름이 달라 학생 토큰 → 교직원 토큰 → 고정값 순으로 폴백한다(새 팔레트 없음, DESIGN.md). */
+.rcp { display: grid; gap: 12px; min-width: 0; }
+
+.rcp-kinds { display: flex; flex-wrap: wrap; gap: 6px; }
+.rcp-kind {
+  padding: 7px 14px; border-radius: 999px; cursor: pointer;
+  border: 1px solid var(--color-border, var(--border, #e2e6ec));
+  background: var(--color-bg, var(--bg-card, #fff));
+  font: inherit; font-size: 13px; font-weight: 700;
+  color: var(--color-text-sub, var(--text-sub, #5f6b7a));
+}
+.rcp-kind.is-on {
+  border-color: transparent; color: #fff;
+  background: var(--color-primary, var(--primary, #157a52));
+}
+
+.rcp-search { display: flex; gap: 8px; }
+.rcp-search input {
+  flex: 1; min-width: 0; height: 40px; padding: 0 12px;
+  border: 1px solid var(--color-border, var(--border, #e2e6ec)); border-radius: 8px;
+  font: inherit; font-size: 13.5px; color: var(--color-text, var(--text, #1d2433));
+  background: var(--color-bg, var(--bg-card, #fff));
+}
+.rcp-search input:focus { outline: none; border-color: var(--color-primary, var(--primary, #157a52)); }
+.rcp-search button, .rcp-pager button, .rcp-pick {
+  flex: none; height: 40px; padding: 0 14px; border-radius: 8px; cursor: pointer;
+  border: 1px solid var(--color-border, var(--border, #e2e6ec));
+  background: var(--color-bg, var(--bg-card, #fff));
+  font: inherit; font-size: 13px; font-weight: 700;
+  color: var(--color-text-sub, var(--text-sub, #5f6b7a));
+}
+.rcp-search button:hover, .rcp-pager button:hover:not(:disabled) {
+  border-color: var(--color-primary, var(--primary, #157a52));
+  color: var(--color-primary, var(--primary, #157a52));
+}
+.rcp-pager button:disabled { opacity: .5; cursor: not-allowed; }
+
+.rcp-hint, .rcp-empty {
+  margin: 0; font-size: 12.5px; font-weight: 600; line-height: 1.6;
+  color: var(--color-text-muted, var(--text-cap, #6e7787));
+}
+.rcp-empty { padding: 20px 0; text-align: center; }
+.rcp-error { margin: 0; font-size: 13px; font-weight: 700; color: var(--color-danger, var(--on-red, #c2332c)); }
+
+.rcp-list {
+  display: grid; margin: 0; padding: 0; list-style: none;
+  border: 1px solid var(--color-border, var(--border, #e2e6ec)); border-radius: 10px;
+  max-height: 46vh; overflow-y: auto;
+}
+.rcp-item {
+  display: flex; align-items: center; gap: 12px; padding: 11px 14px;
+  border-top: 1px solid var(--color-border, var(--divider, #f1f3f6));
+}
+.rcp-item:first-child { border-top: 0; }
+.rcp-item-body { display: grid; gap: 3px; flex: 1; min-width: 0; }
+.rcp-item-body strong {
+  font-size: 13.5px; font-weight: 700; word-break: keep-all; overflow-wrap: anywhere;
+  color: var(--color-text, var(--text, #1d2433));
+}
+.rcp-item-body small { font-size: 12px; font-weight: 600; color: var(--color-text-muted, var(--text-cap, #6e7787)); }
+.rcp-pick {
+  height: 34px; border-color: transparent; color: #fff;
+  background: var(--color-primary, var(--primary, #157a52));
+}
+.rcp-pick:hover { filter: brightness(1.06); }
+
+.rcp-pager {
+  display: flex; align-items: center; justify-content: center; gap: 12px;
+  font-size: 12.5px; font-weight: 700; color: var(--color-text-sub, var(--text-sub, #5f6b7a));
+}
+.rcp-pager button { height: 34px; }
+
+@media (max-width: 560px) {
+  .rcp-item { align-items: flex-start; flex-direction: column; gap: 8px; }
+  .rcp-pick { align-self: stretch; }
+}

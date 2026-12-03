@@ -1167,9 +1167,10 @@ input, textarea, select { font-family: var(--font); }
 /* 로드맵 변경 요청함 — 체크·번호·이름·학번·학과·신청사항·신청일·상태·처리 */
 .admin-rmreq-roster .admin-roster-head,
 .admin-rmreq-roster .admin-roster-row {
-  min-width: 1222px;
+  min-width: 1262px;
   gap: 10px;
-  grid-template-columns: 36px 48px 92px 104px 132px 1fr 150px 84px 190px;
+  /* 처리 열: 승인(반영)·편집기·진단 요청·반려 (0035) */
+  grid-template-columns: 36px 48px 92px 104px 132px 1fr 150px 84px 230px;
 }
 .admin-rmreq-roster .admin-roster-head { text-align: center; }
 .admin-rmreq-roster .admin-roster-cell { align-items: center; text-align: center; }

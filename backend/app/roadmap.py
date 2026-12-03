@@ -23,13 +23,15 @@ from zoneinfo import ZoneInfo
 from fastapi import APIRouter, Depends, Header, HTTPException, Query
 from fastapi.encoders import jsonable_encoder
 from psycopg.types.json import Jsonb
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, PrivateAttr, model_validator
 
 from .auth import principal, require_staff
 from .db import connection
 from .roadmap_generator import available, provider_name, generate_outcome, unavailable, recommend_jobs
 from .gates import is_care7_request, program_gate
 from .roadmap_candidates import PROGRAM_WINDOWS_SQL, eco_title, http_url
+# 0035 선택형 편집·요청 — 생성과 같은 후보 함수를 exclude_plan=True 로 쓴다(§6).
+from .roadmap_candidates import course_candidates, eco_candidates, program_candidates, student_context
 # 멱등 저장과 메뉴 권한 술어는 채용에서 이미 확정된 것을 그대로 쓴다(CLAUDE.md 12조).
 from .jobs import MENU_PREDICATE, idempotent, remember
 
@@ -571,6 +573,12 @@ def apply_requests(conn, user, uid, roadmap_version, requests, event_id, transac
             fail(409, 'INVALID_TRANSITION', '이미 처리된 변경 요청입니다.')
         if row['roadmap_version'] is not None and row['roadmap_version'] != roadmap_version:
             fail(409, 'STALE_REQUEST_TARGET', '지난 세대의 계획을 가리키는 요청입니다.')
+        # 0035 — 선택형 요청은 이 트랜잭션에서 그 요청의 op 가 실제로 실행됐을 때만 반영 처리한다
+        # (편집 승인 경로). 재생성 등 다른 경로에서 실행 없이 「반영」으로 바꾸지 않는다.
+        if row.get('change_op') in REQUEST_SELECTION_OPS and not conn.execute('''SELECT EXISTS(
+            SELECT 1 FROM dc.roadmap_item_event WHERE student_uid=%s AND transaction_id=%s
+              AND cause_kind='ROADMAP_REQUEST' AND cause_id=%s) AS ok''', (uid, transaction_id, entry.id)).fetchone()['ok']:
+            fail(409, 'SELECTION_REQUEST_NOT_EXECUTED', '선택형 변경 요청은 승인(반영)으로만 처리합니다.', requestId=entry.id)
         after = conn.execute('''UPDATE dc.roadmap_request SET status_code='APPLIED',handled_at=now(),
           handled_by=%s,handling_note=%s,applied_event_id=%s,version=version+1 WHERE id=%s RETURNING *''',
           (user['intg_uid'], entry.note, event_id, entry.id)).fetchone()
@@ -814,27 +822,55 @@ class RequestRef(BaseModel):
     note: str = Field(default='', max_length=2000)
 
 
+class LinkRef(BaseModel):
+    """0035 — 후보 하나를 가리키는 키뿐이다. 제목·연결 열은 서버가 후보 행에서 만든다(조건 2)."""
+    model_config = ConfigDict(extra='forbid', str_strip_whitespace=True)
+    kind: str = Field(pattern='^(PROGRAM|COURSE|ECO_PROGRAM)$')
+    ref: str = Field(min_length=1, max_length=200)
+
+
+# 연결 종류 → 들어갈 수 있는 축(196 roadmap_item_link_axis 와 같다).
+LINK_AXIS = {'PROGRAM': 'IAP', 'COURSE': 'CORE', 'ECO_PROGRAM': 'CORE'}
+STRUCTURAL_OPS = ('addItem', 'removeItem', 'replaceItem')
+
+
 class Operation(BaseModel):
     model_config = ConfigDict(extra='forbid', str_strip_whitespace=True)
-    op: str = Field(pattern='^(setAxis|editItem|reorderItems)$')
+    op: str = Field(pattern='^(setAxis|editItem|reorderItems|addItem|removeItem|replaceItem)$')
     axis: str | None = Field(default=None, pattern='^(IAP|CORE|GROWTH)$')
     headline: str | None = Field(default=None, max_length=300)
     itemId: str | None = Field(default=None, max_length=200)
     itemIds: list[str] = Field(default_factory=list, max_length=50)
     expectedItemVersion: int | None = Field(default=None, ge=1)
     title: str | None = Field(default=None, max_length=200)
+    why: str | None = Field(default=None, max_length=2000)
     priority: str | None = Field(default=None, pattern='^(P0|P1|P2)$')
     importance: str | None = Field(default=None, pattern='^(REQUIRED|IMPORTANT|RECOMMENDED)$')
     editorNote: str | None = Field(default=None, max_length=2000)
+    link: LinkRef | None = None
+    # 승인한 변경 요청에서 만든 op 만 갖는다 — 칸 사건의 원인(ROADMAP_REQUEST)으로 남긴다. 클라이언트는 못 보낸다.
+    _request_id: str | None = PrivateAttr(default=None)
 
     @model_validator(mode='after')
     def shape(self):
         if self.op == 'setAxis' and not self.axis:
             raise ValueError('축을 지정해 주세요.')
-        if self.op == 'editItem' and (not self.itemId or self.expectedItemVersion is None):
+        if self.op in ('editItem', 'removeItem', 'replaceItem') and (not self.itemId or self.expectedItemVersion is None):
             raise ValueError('칸과 버전을 지정해 주세요.')
         if self.op == 'reorderItems' and (not self.axis or not self.itemIds):
             raise ValueError('축과 칸 순서를 지정해 주세요.')
+        if self.op == 'addItem':
+            if not self.axis:
+                raise ValueError('칸을 넣을 축을 지정해 주세요.')
+            # 성장활동은 글 칸, IAP·핵심역량은 후보에서 고른 칸만 넣는다(Q11). 연결 칸 제목은 원천 값이다.
+            if self.axis == 'GROWTH' and (self.link or not self.title):
+                raise ValueError('성장활동 칸은 제목을 글로 씁니다.')
+            if self.axis != 'GROWTH' and (not self.link or self.title is not None):
+                raise ValueError('IAP·핵심역량 칸은 후보에서 골라 넣습니다.')
+        if self.op == 'replaceItem' and (not self.link or self.title is not None):
+            raise ValueError('교체할 후보를 골라 주세요.')
+        if self.op == 'removeItem' and self.link:
+            raise ValueError('삭제에는 후보를 보내지 않습니다.')
         return self
 
 
@@ -855,9 +891,133 @@ def get_item(conn, uid, item_id, lock=True):
     return row
 
 
+CANDIDATE_SOURCES = {'PROGRAM': program_candidates, 'COURSE': course_candidates, 'ECO_PROGRAM': eco_candidates}
+
+
+def selection_candidate(conn, uid, kind, ref, moment, pool):
+    """0035 — 학생 조건에 맞고 지금 계획에 없는 후보(exclude_plan=True) 중 ref 하나. 없으면 None(Q11 a).
+    pool 은 한 요청 안의 캐시다 — 강의 후보 조회(수십 ms)를 op 마다 다시 하지 않는다."""
+    if kind not in pool:
+        if '_ctx' not in pool:
+            pool['_ctx'] = student_context(conn, uid)
+        pool[kind] = {str(c['ref']): c for c in CANDIDATE_SOURCES[kind](conn, pool['_ctx'], moment, exclude_plan=True)}
+    return pool[kind].get(str(ref))
+
+
+def require_candidate(conn, uid, link, axis, moment, pool):
+    if LINK_AXIS[link.kind] != axis:
+        fail(422, 'INVALID_FIELD', '이 축에 넣을 수 없는 종류입니다.', kind=link.kind, axis=axis)
+    candidate = selection_candidate(conn, uid, link.kind, link.ref, moment, pool)
+    if not candidate:
+        fail(409, 'CANDIDATE_UNAVAILABLE', '학생 조건에 맞지 않거나 이미 로드맵에 있는 항목입니다. 후보를 다시 골라 주세요.',
+             kind=link.kind, ref=link.ref)
+    return candidate
+
+
+def lock_operation_parents(conn, uid, operations):
+    """조건 4 — 칸을 넣거나 지우기 전에 ops 가 가리키는 program 행(새 후보 + 바꾸거나 지울 칸의 program)을
+    id 순 FOR KEY SHARE 로 먼저 잠근다(program → 칸)."""
+    ids = {op.link.ref for op in operations if op.link and op.link.kind == 'PROGRAM'}
+    targets = [op.itemId for op in operations if op.op in ('removeItem', 'replaceItem')]
+    if targets:
+        ids |= {r['program_id'] for r in conn.execute('''SELECT program_id FROM dc.roadmap_item
+          WHERE student_uid=%s AND id=ANY(%s) AND program_id IS NOT NULL''', (uid, targets)).fetchall()}
+    lock_link_parents(conn, ids)
+
+
+LINK_COLUMNS = ('link_kind', 'program_id', 'course_curi_num', 'course_term', 'course_state', 'eco_program_id',
+                'eco_topic_id', 'link_url', 'link_snapshot', 'entry', 'expires_at')
+
+
+def column_value(name, value):
+    return Jsonb(value) if name == 'link_snapshot' and value is not None else value
+
+
+def selectable_item(conn, uid, op):
+    """삭제·교체 대상 칸. 개설 자동 편입 칸은 비교과가 정본이라 여기서 못 바꾼다(§6)."""
+    before = get_item(conn, uid, op.itemId)
+    if before['origin_code'] == 'AUTO_PROGRAM':
+        fail(409, 'INVALID_TRANSITION', '비교과 편입 칸은 프로그램에서만 바뀝니다.')
+    if before['version'] != op.expectedItemVersion:
+        fail(409, 'VERSION_CONFLICT', '칸이 변경됐습니다. 새로 조회한 뒤 수정하세요.', currentVersion=before['version'])
+    return before
+
+
+def request_cause(op):
+    return ('ROADMAP_REQUEST', op._request_id) if op._request_id else None
+
+
+def add_item(conn, user, uid, generation, op, transaction_id, moment, pool):
+    if not conn.execute('SELECT 1 FROM dc.roadmap_axis WHERE student_uid=%s AND axis=%s', (uid, op.axis)).fetchone():
+        fail(404, 'NOT_FOUND', '축을 찾을 수 없습니다.')
+    if op.axis == 'GROWTH':
+        values = dict.fromkeys(LINK_COLUMNS)
+        values.update(title=op.title, entry='NONE')
+    else:
+        candidate = require_candidate(conn, uid, op.link, op.axis, moment, pool)
+        values = link_values(conn, uid, candidate, moment)
+        pool[op.link.kind].pop(str(op.link.ref), None)              # 같은 묶음에서 두 번 넣지 않는다
+    item_id = 'rmi_' + uuid4().hex[:16]
+    # 번호는 끝에 임시로 두고, 묶음이 끝나면 renumber_axis 가 BASE 1..n → AUTO 로 다시 매긴다.
+    position = conn.execute('''SELECT COALESCE(max(position),0)+1 AS n FROM dc.roadmap_item
+      WHERE student_uid=%s AND axis=%s''', (uid, op.axis)).fetchone()['n']
+    columns = ('title',) + LINK_COLUMNS
+    row = conn.execute(f'''INSERT INTO dc.roadmap_item(student_uid,axis,id,position,priority,importance,why,status,
+      origin_code,created_at,{",".join(columns)}) VALUES(%s,%s,%s,%s,%s,%s,%s,'TODO','BASE',now(),
+      {",".join(["%s"] * len(columns))}) RETURNING *''',
+      (uid, op.axis, item_id, position, op.priority or 'P1', op.importance or 'IMPORTANT', op.why or '',
+       *(column_value(c, values[c]) for c in columns))).fetchone()
+    item_event(conn, user, uid, generation, item_id, 'CREATE', None, cell_dto(row), cause=request_cause(op),
+               transaction_id=transaction_id)
+    return item_id
+
+
+def remove_item(conn, user, uid, generation, op, transaction_id):
+    before = selectable_item(conn, uid, op)
+    conn.execute('DELETE FROM dc.roadmap_item WHERE student_uid=%s AND id=%s', (uid, op.itemId))
+    item_event(conn, user, uid, generation, op.itemId, 'REMOVE', cell_dto(before), {}, cause=request_cause(op),
+               transaction_id=transaction_id)
+    return before['axis']
+
+
+def replace_item(conn, user, uid, generation, op, transaction_id, moment, pool):
+    """같은 행을 다른 후보로 바꾼다 — id 유지, version+1(§6). 성장활동은 editItem 으로 글을 고친다."""
+    before = selectable_item(conn, uid, op)
+    if before['axis'] == 'GROWTH':
+        fail(422, 'INVALID_FIELD', '성장활동 칸은 글로 고칩니다.')
+    if before['status'] == 'DONE':
+        fail(409, 'INVALID_TRANSITION', '완료된 칸은 다른 항목으로 바꿀 수 없습니다.')
+    candidate = require_candidate(conn, uid, op.link, before['axis'], moment, pool)
+    values = link_values(conn, uid, candidate, moment)
+    pool[op.link.kind].pop(str(op.link.ref), None)
+    columns = ('title',) + LINK_COLUMNS
+    # 이유·AI 제안은 바뀐 항목의 것이 아니므로 비운다. 우선순위·중요도·상담 메모는 유지한다.
+    after = conn.execute(f'''UPDATE dc.roadmap_item SET {",".join(c + "=%s" for c in columns)},
+      why=%s,ai_suggestion_id=NULL,version=version+1 WHERE student_uid=%s AND id=%s RETURNING *''',
+      (*(column_value(c, values[c]) for c in columns), op.why or '', uid, op.itemId)).fetchone()
+    item_event(conn, user, uid, generation, op.itemId, 'REPLACE', cell_dto(before), cell_dto(after),
+               cause=request_cause(op), transaction_id=transaction_id)
+    return before['axis']
+
+
 def run_operations(conn, user, uid, generation, operations, transaction_id):
+    structural = any(op.op in STRUCTURAL_OPS for op in operations)
+    moment = as_of(conn) if structural else None
+    pool = {}
+    created, touched = [], set()
+    if structural:
+        lock_operation_parents(conn, uid, operations)
     for op in operations:
-        if op.op == 'setAxis':
+        if op.op == 'addItem':
+            created.append(add_item(conn, user, uid, generation, op, transaction_id, moment, pool))
+            touched.add(op.axis)
+        elif op.op == 'removeItem':
+            touched.add(remove_item(conn, user, uid, generation, op, transaction_id))
+            pool.clear()                     # 지운 실물은 다시 후보가 된다
+        elif op.op == 'replaceItem':
+            touched.add(replace_item(conn, user, uid, generation, op, transaction_id, moment, pool))
+            pool.clear()
+        elif op.op == 'setAxis':
             before = conn.execute('SELECT * FROM dc.roadmap_axis WHERE student_uid=%s AND axis=%s FOR UPDATE',
                                   (uid, op.axis)).fetchone()
             if not before:
@@ -877,10 +1037,10 @@ def run_operations(conn, user, uid, generation, operations, transaction_id):
             if before.get('link_kind') and op.title is not None and op.title != before['title']:
                 fail(409, 'LINKED_TITLE_LOCKED', '연결된 칸의 제목은 비교과·강의·이뤄드림 원천에서만 바뀝니다.')
             after = conn.execute('''UPDATE dc.roadmap_item SET title=COALESCE(%s,title),
-              priority=COALESCE(%s,priority),importance=COALESCE(%s,importance),
+              why=COALESCE(%s,why),priority=COALESCE(%s,priority),importance=COALESCE(%s,importance),
               editor_note=COALESCE(%s,editor_note),version=version+1
               WHERE student_uid=%s AND id=%s RETURNING *''',
-              (op.title, op.priority, op.importance, op.editorNote, uid, op.itemId)).fetchone()
+              (op.title, op.why, op.priority, op.importance, op.editorNote, uid, op.itemId)).fetchone()
             item_event(conn, user, uid, generation, op.itemId, 'EDIT', cell_dto(before), cell_dto(after),
                        transaction_id=transaction_id)
         else:
@@ -892,6 +1052,13 @@ def run_operations(conn, user, uid, generation, operations, transaction_id):
             for position, item_id in enumerate(op.itemIds, start=1):
                 conn.execute('UPDATE dc.roadmap_item SET position=%s WHERE student_uid=%s AND id=%s',
                              (position, uid, item_id))
+            touched.add(op.axis)
+    # 0035 §6 — 칸을 넣고 뺀 묶음은 축 규칙(범위·예정·수강 중·이뤄드림·새 칸 연결)을 통과해야 한다.
+    # 글만 고친 편집에는 걸지 않는다(옛 로드맵의 편집을 새 정책으로 막지 않는다, Q10).
+    if structural:
+        check_axis_rules(conn, uid, moment, created_ids=created)
+    for axis in sorted(touched):
+        renumber_axis(conn, uid, axis)
 
 
 @router.patch('/students/{identity}/roadmap')
@@ -912,7 +1079,9 @@ def edit_roadmap(identity: str, body: Patch, idempotency_key: str = Header(min_l
     transaction_id = uuid4()
     moment = as_of(conn)
     before = plan_dto(conn, uid, row, moment, {})
-    run_operations(conn, user, uid, row['version'], body.operations, transaction_id)
+    # 선택형 요청(추가·교체·삭제) 승인 = 요청의 op 를 같은 run_operations 로 실행한다(§6). 반영 표시는 아래 apply_requests.
+    operations = list(body.operations) + request_operations(conn, uid, row['version'], body.requests, moment)
+    run_operations(conn, user, uid, row['version'], operations, transaction_id)
     row = touch(conn, user, uid)
     after = plan_dto(conn, uid, row, moment, {})
     event_id = plan_event(conn, user, uid, row['version'], 'EDIT', after, before=before,
@@ -1117,6 +1286,12 @@ def restore_edit(identity: str, body: Restore, idempotency_key: str = Header(min
         fail(404, 'NOT_FOUND', '되돌릴 수정 이력을 찾을 수 없습니다.')
     if event['roadmap_version'] != row['version']:
         fail(409, 'STALE_REQUEST_TARGET', '지난 세대의 수정은 되돌릴 수 없습니다.')
+    # 0035 §6 한계 — 되돌리기는 기본 칸의 글(제목·우선순위·중요도·메모)만 되돌린다. 칸을 넣고 빼고 바꾼
+    # 수정은 일부만 되돌리면 계획이 어긋나므로 거부한다(조용히 일부만 되돌리지 않는다).
+    if conn.execute('''SELECT EXISTS(SELECT 1 FROM dc.roadmap_item_event WHERE student_uid=%s
+        AND transaction_id=%s AND action_code IN ('CREATE','REMOVE','REPLACE')) AS ok''',
+                    (uid, event['transaction_id'])).fetchone()['ok']:
+        fail(409, 'RESTORE_UNSUPPORTED', '칸을 추가·삭제·교체한 수정은 되돌릴 수 없습니다. 편집기에서 직접 고쳐 주세요.')
     transaction_id = uuid4()
     moment = as_of(conn)
     current = plan_dto(conn, uid, row, moment, {})
@@ -1225,14 +1400,34 @@ def event_plan(identity: str, event_id: str, user=Depends(principal, scope='func
 
 # ── 변경 요청 ────────────────────────────────────────────────────────────
 
+REQUEST_SELECTION_OPS = ('ADD', 'REPLACE', 'REMOVE')
+REQUEST_OPERATION = {'ADD': 'addItem', 'REPLACE': 'replaceItem', 'REMOVE': 'removeItem'}
+
+
 class NewRequest(BaseModel):
+    """0035 — 글 요청(TEXT, 기본)과 선택형 요청(ADD·REPLACE·REMOVE). 선택형은 후보 키만 받고
+    제목이 없으면 서버가 원천 제목으로 짓는다. 성장활동 요청은 글뿐이다(Q13)."""
     model_config = ConfigDict(extra='forbid', str_strip_whitespace=True)
-    title: str = Field(min_length=1, max_length=200)
+    op: str = Field(default='TEXT', pattern='^(ADD|REPLACE|REMOVE|TEXT)$')
+    title: str | None = Field(default=None, min_length=1, max_length=200)
     reason: str = Field(min_length=1, max_length=4000)
     axis: str | None = Field(default=None, pattern='^(IAP|CORE|GROWTH)$')
     targetItemId: str | None = Field(default=None, max_length=200)
+    link: LinkRef | None = None
     expectedRoadmapVersion: int = Field(ge=1)
     expectedVersion: int = Field(ge=1)
+
+    @model_validator(mode='after')
+    def shape(self):
+        if self.op == 'TEXT' and (not self.title or self.link):
+            raise ValueError('요청 제목을 입력해 주세요.')
+        if self.op == 'ADD' and (not self.link or not self.axis or self.targetItemId):
+            raise ValueError('추가할 축과 후보를 골라 주세요.')
+        if self.op == 'REPLACE' and (not self.link or not self.targetItemId):
+            raise ValueError('바꿀 칸과 후보를 골라 주세요.')
+        if self.op == 'REMOVE' and (not self.targetItemId or self.link):
+            raise ValueError('뺄 칸을 골라 주세요.')
+        return self
 
 
 def request_dto(row):
@@ -1242,7 +1437,49 @@ def request_dto(row):
             'status': row['status_code'], 'requestedAt': row['requested_at'],
             'handledAt': row['handled_at'], 'handlingNote': row['handling_note'],
             'roadmapVersion': row['roadmap_version'], 'targetItemId': row['target_item_id'],
-            'appliedEventId': row['applied_event_id'], 'version': row['version']}
+            'appliedEventId': row['applied_event_id'], 'version': row['version'],
+            # 0035: 기존 키는 그대로 두고 두 키만 더한다. 옛 요청(change_op NULL)은 글 요청이다.
+            'op': row.get('change_op') or 'TEXT', 'link': row.get('change_link')}
+
+
+def selection_target(conn, uid, item_id):
+    """선택형 요청이 가리키는 칸 — 개설 자동 편입 칸은 대상이 아니다."""
+    target = get_item(conn, uid, item_id, lock=False)
+    if target['origin_code'] == 'AUTO_PROGRAM':
+        fail(409, 'INVALID_TRANSITION', '비교과 편입 칸은 프로그램에서만 바뀝니다.')
+    return target
+
+
+def request_operations(conn, uid, roadmap_version, refs, moment):
+    """승인할 선택형 요청을 op 로 바꾼다. 승인 시점에 대상 칸이 남아 있고 후보 자격(마감·학년·미신청·
+    계획에 없음)이 그대로인지 다시 본다 — 아니면 409 STALE_REQUEST_TARGET(상담사는 반려할 수 있다).
+    상태·버전 검사와 반영 표시는 apply_requests 가 한다. 연결 값은 실행 때 link_values 로만 만든다."""
+    operations, pool = [], {}
+    for entry in refs or []:
+        row = conn.execute('SELECT * FROM dc.roadmap_request WHERE id=%s FOR UPDATE', (entry.id,)).fetchone()
+        if not row or row['student_uid'] != uid:
+            fail(404, 'NOT_FOUND', '변경 요청을 찾을 수 없습니다.')
+        if row.get('change_op') not in REQUEST_SELECTION_OPS or row['status_code'] != 'REQ':
+            continue
+        stale = lambda message: fail(409, 'STALE_REQUEST_TARGET', message, requestId=row['id'])
+        if row['roadmap_version'] is not None and row['roadmap_version'] != roadmap_version:
+            stale('지난 세대의 계획을 가리키는 요청입니다.')
+        target = None
+        if row['target_item_id']:
+            target = conn.execute('SELECT * FROM dc.roadmap_item WHERE student_uid=%s AND id=%s',
+                                  (uid, row['target_item_id'])).fetchone()
+            if not target or target['origin_code'] != 'BASE':
+                stale('요청한 칸이 더 이상 로드맵에 없습니다.')
+        link = LinkRef(**{k: row['change_link'][k] for k in ('kind', 'ref')}) if row['change_link'] else None
+        if link and not selection_candidate(conn, uid, link.kind, link.ref, moment, pool):
+            stale('요청한 항목이 마감됐거나 더 이상 학생 조건에 맞지 않습니다.')
+        op = Operation(op=REQUEST_OPERATION[row['change_op']], link=link,
+                       axis=row['axis'] if row['change_op'] == 'ADD' else None,
+                       itemId=target['id'] if target else None,
+                       expectedItemVersion=target['version'] if target else None)
+        op._request_id = row['id']
+        operations.append(op)
+    return operations
 
 
 REQUEST_SELECT = '''SELECT r.*,p.alias,p.name AS student_name,s.student_no,s.major_label
@@ -1267,13 +1504,34 @@ def create_request(identity: str, body: NewRequest, idempotency_key: str = Heade
     if not program_gate(conn, uid)['eligible']:
         fail(403, 'ANNUAL_CARE7_REQUIRED', '올해 CARE 7+ 과정을 완료한 뒤 변경을 요청해 주세요.')
     check_versions(row, body.expectedRoadmapVersion, body.expectedVersion)
-    if body.targetItemId:
-        get_item(conn, uid, body.targetItemId, lock=False)
+    axis, title, change_link = body.axis, body.title, None
+    if body.op == 'TEXT':
+        if body.targetItemId:
+            get_item(conn, uid, body.targetItemId, lock=False)
+    else:
+        # 선택형: 대상 칸·후보 자격을 지금 검증한다(학생 조건에 맞는 것만, Q11 a·Q13). 승인 때 다시 본다.
+        target = selection_target(conn, uid, body.targetItemId) if body.targetItemId else None
+        if target:
+            if axis and axis != target['axis']:
+                fail(422, 'INVALID_FIELD', '고른 칸의 축과 요청 축이 다릅니다.')
+            axis = target['axis']
+            if body.op == 'REPLACE' and target['status'] == 'DONE':
+                fail(409, 'INVALID_TRANSITION', '완료된 칸은 다른 항목으로 바꿀 수 없습니다.')
+        if axis == 'GROWTH':
+            fail(422, 'TEXT_ONLY_AXIS', '성장활동 변경은 글로 요청해 주세요.')
+        candidate = require_candidate(conn, uid, body.link, axis, as_of(conn), {}) if body.link else None
+        if candidate:
+            change_link = {'kind': candidate['kind'], 'ref': str(candidate['ref']), 'title': candidate['title']}
+        if not title:
+            title = {'ADD': lambda: f"추가: {candidate['title']}",
+                     'REPLACE': lambda: f"교체: {target['title']} → {candidate['title']}",
+                     'REMOVE': lambda: f"빼기: {target['title']}"}[body.op]()[:200]
     request_id = 'rmreq_' + uuid4().hex[:16]
     conn.execute('''INSERT INTO dc.roadmap_request(id,student_uid,axis,title,reason,status_code,requested_at,
-      payload,roadmap_version,target_item_id) VALUES(%s,%s,%s,%s,%s,'REQ',now(),%s,%s,%s)''',
-      (request_id, uid, body.axis, body.title, body.reason, Jsonb(jsonable_encoder(body.model_dump())),
-       row['version'], body.targetItemId))
+      payload,roadmap_version,target_item_id,change_op,change_link)
+      VALUES(%s,%s,%s,%s,%s,'REQ',now(),%s,%s,%s,%s,%s)''',
+      (request_id, uid, axis, title, body.reason, Jsonb(jsonable_encoder(body.model_dump())),
+       row['version'], body.targetItemId, body.op, Jsonb(change_link) if change_link else None))
     conn.execute('''INSERT INTO dc.roadmap_request_event(request_id,student_uid,action,status_after,
       version_after,actor_uid,transaction_id) VALUES(%s,%s,'CREATE','REQ',1,%s,%s)''',
       (request_id, uid, user['intg_uid'], uuid4()))

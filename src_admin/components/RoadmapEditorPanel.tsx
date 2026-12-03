@@ -1,14 +1,16 @@
-import { LuCheck, LuChevronDown, LuFrown, LuHistory, LuInfo, LuLock, LuPencilRuler, LuPlus, LuRotateCcw, LuTrash2 } from 'react-icons/lu'
+import { LuArrowRightLeft, LuCheck, LuChevronDown, LuFrown, LuHistory, LuInfo, LuLock, LuPencilRuler, LuPlus, LuRotateCcw, LuTrash2 } from 'react-icons/lu'
 import { useEffect, useMemo, useState } from 'react'
 import { getActiveCounselor } from '../data/counselors'
 import { STUDENTS } from '../../src_v2/data/students'
 import { ROADMAP_AXES, axisLabel, planProgress } from '../../src_v2/data/schema/roadmap'
-import type { RoadmapAxis, RoadmapAxisPlan, RoadmapCell } from '../../src_v2/data/schema/roadmap'
+import type { RoadmapAxis, RoadmapAxisPlan, RoadmapCellLink } from '../../src_v2/data/schema/roadmap'
 import { getMergedRoadmap, saveRoadmapOverride, resetRoadmapOverride } from '../data/roadmapOverrides'
+import type { DraftCell } from '../data/roadmapOverrides'
 import { getStudentRoadmap } from '../data/roadmap'
 import { useRoadmap } from '../../shared/useRoadmapStore'
 import { loadRoadmapEventPlan } from '../../shared/roadmapStore'
-import type { RoadmapEventPlan } from '../../shared/roadmapStore'
+import type { RoadmapCandidate, RoadmapCandidateKind, RoadmapEventPlan } from '../../shared/roadmapStore'
+import RoadmapCandidatePicker from '../../shared/RoadmapCandidatePicker'
 import type { RoadmapHistoryEntry } from '../data/schema/roadmapEdit'
 import { useAsyncAction } from '../../shared/useAsyncAction'
 import RoadmapAxisBoard from '../../src_v2/components/RoadmapAxisBoard'
@@ -90,22 +92,50 @@ function HistoryItem({ studentId, entry }: { studentId: string; entry: RoadmapHi
 }
 
 let cellSeq = 0
-/** 새 칸 기본값 — 우선순위·중요도는 화면에서 다루지 않는다(스키마 기본값만 채운다) */
-function blankCell(axis: RoadmapAxis): RoadmapCell {
+/** 새 성장활동 글 칸 기본값 — 우선순위·중요도는 화면에서 다루지 않는다(스키마 기본값만 채운다) */
+function blankCell(axis: RoadmapAxis): DraftCell {
   return { id: `${axis.toLowerCase()}-new-${(cellSeq += 1)}`, title: '', priority: 'P1', importance: 'IMPORTANT', why: '', status: 'TODO' }
 }
 
-/** 새 축 기본값 (base 에 해당 축이 없을 때 추가용) */
-function blankAxis(axis: RoadmapAxis): RoadmapAxisPlan {
-  return { axis, headline: '', rationale: '', cells: [] }
+/** 선택 창에서 고른 후보 → 보드에 보일 초안 칸. 저장 때는 키(pick)만 보내고 서버가 원천에서 칸을 만든다. */
+function pickedLink(candidate: RoadmapCandidate): RoadmapCellLink {
+  const meta = candidate.meta
+  return {
+    kind: candidate.kind, url: typeof meta.url === 'string' ? meta.url : null, snapshot: meta,
+    ...(candidate.kind === 'PROGRAM' ? { programId: candidate.ref } : {}),
+    ...(candidate.kind === 'COURSE' ? { curiNum: candidate.ref, term: candidate.term, courseState: candidate.courseState } : {}),
+    ...(candidate.kind === 'ECO_PROGRAM'
+      ? { ecoProgramId: Number(meta.programId), ecoTopicId: Number(meta.topicId) } : {}),
+  }
+}
+
+/** 축마다 고를 수 있는 후보 종류(0034 §3-4) — 성장활동은 글 칸이라 후보가 없다. */
+const AXIS_KINDS: Partial<Record<RoadmapAxis, RoadmapCandidateKind[]>> = {
+  IAP: ['PROGRAM'], CORE: ['COURSE', 'ECO_PROGRAM'],
+}
+
+/** 축별 기본 칸 최대 수 — 서버 AXIS_LIMITS 와 같다. 버튼을 미리 막는 안내용이고 최종 판정은 서버(422)다. */
+const AXIS_MAX: Record<RoadmapAxis, number> = { IAP: 5, CORE: 8, GROWTH: 5 }
+
+/** 선택 창이 열린 이유 — 축에 새 칸을 넣거나, 기존 칸을 다른 후보로 바꾸거나. */
+type PickerTarget = { axis: RoadmapAxis; replaceId?: string }
+
+/** 칸이 가리키는 실물 키 — 초안에서 같은 후보를 두 번 고르지 않게 한다. */
+function linkKey(cell: DraftCell): string | null {
+  if (cell.pick) return `${cell.pick.kind}:${cell.pick.ref}`
+  const link = cell.link
+  if (!link) return null
+  if (link.kind === 'PROGRAM') return `PROGRAM:${link.programId}`
+  if (link.kind === 'COURSE') return `COURSE:${link.curiNum}`
+  return `ECO_PROGRAM:${link.ecoProgramId}:${link.ecoTopicId}`
 }
 
 type Draft = Partial<Record<RoadmapAxis, RoadmapAxisPlan>>
 
-/** 편집 대상 축을 깊은 복사해 draft 로 만든다 */
+/** 편집 대상 축을 깊은 복사해 draft 로 만든다. 프로그램 편입(AUTO) 칸은 비교과가 정본이라 빼고 따로 그린다. */
 function cloneAxes(src: RoadmapAxisPlan[]): Draft {
   const out: Draft = {}
-  for (const a of src) out[a.axis] = { ...a, cells: a.cells.map(c => ({ ...c })) }
+  for (const a of src) out[a.axis] = { ...a, cells: a.cells.filter(c => c.origin !== 'AUTO_PROGRAM').map(c => ({ ...c })) }
   return out
 }
 
@@ -145,8 +175,9 @@ export default function RoadmapEditorPanel({ studentId, showGoalSummary = true, 
   const merged = useMemo(() => getMergedRoadmap(studentId), [studentId, revision])
   const composed = useMemo(() => getStudentRoadmap(studentId), [studentId, revision])
   // 프로그램에서 붙은 IAP 칸 — 읽기 전용(결정 1-a). 정본은 프로그램 쪽이라 override 에 넣지 않는다.
+  // 0035: 선택으로 넣은 비교과(BASE)도 programId 를 가지므로 편입(AUTO) 여부로 가른다.
   const lockedCells = composed?.axes.find(axis => axis.axis === 'IAP')
-    ?.cells.filter(cell => cell.programId) ?? []
+    ?.cells.filter(cell => cell.origin === 'AUTO_PROGRAM') ?? []
 
   // draft 초기값 = 병합 결과(base ⊕ 기존 override) 깊은 복사
   const [draft, setDraft] = useState<Draft>(() => cloneAxes(getMergedRoadmap(studentId)?.axes ?? []))
@@ -157,6 +188,7 @@ export default function RoadmapEditorPanel({ studentId, showGoalSummary = true, 
   const { run, saving, error } = useAsyncAction()
   const [editing, setEditing] = useState<CellRef | null>(null)
   const [editingAxis, setEditingAxis] = useState<RoadmapAxis | null>(null)
+  const [picker, setPicker] = useState<PickerTarget | null>(null)
 
   if (!student || !merged) {
     return <EmptyState icon={LuFrown} message="해당 학생의 로드맵을 찾을 수 없습니다." />
@@ -176,23 +208,42 @@ export default function RoadmapEditorPanel({ studentId, showGoalSummary = true, 
       return { ...prev, [axis]: { ...cur, ...patch } }
     })
 
-  const addAxis = (axis: RoadmapAxis) =>
-    setDraft(prev => ({ ...prev, [axis]: blankAxis(axis) }))
-
-  const updateCell = (axis: RoadmapAxis, id: string, patch: Partial<RoadmapCell>) =>
+  const updateCell = (axis: RoadmapAxis, id: string, patch: Partial<DraftCell>) =>
     setDraft(prev => {
       const cur = prev[axis]
       if (!cur) return prev
       return { ...prev, [axis]: { ...cur, cells: cur.cells.map(c => (c.id === id ? { ...c, ...patch } : c)) } }
     })
 
+  // 성장활동 = 글 칸, IAP·핵심역량 = 선택 창에서 고른 후보만(0035 Q11).
   const addCell = (axis: RoadmapAxis) => {
+    if (AXIS_KINDS[axis]) { setPicker({ axis }); return }
     const cell = blankCell(axis)
     setDraft(prev => {
-      const cur = prev[axis] ?? blankAxis(axis)
+      const cur = prev[axis]
+      if (!cur) return prev
       return { ...prev, [axis]: { ...cur, cells: [...cur.cells, cell] } }
     })
     setEditing({ axis, id: cell.id })
+  }
+
+  /** 고른 후보를 초안에 넣는다. 제목은 후보 제목을 보여 주기만 하고, 저장 때 서버가 원천에서 다시 만든다. */
+  const applyPick = (candidate: RoadmapCandidate) => {
+    if (!picker) return
+    const patch: Partial<DraftCell> = {
+      title: candidate.title, why: '', pick: { kind: candidate.kind, ref: candidate.ref }, link: pickedLink(candidate),
+    }
+    if (picker.replaceId) {
+      updateCell(picker.axis, picker.replaceId, patch)
+    } else {
+      const cell = { ...blankCell(picker.axis), ...patch }
+      setDraft(prev => {
+        const cur = prev[picker.axis]
+        if (!cur) return prev
+        return { ...prev, [picker.axis]: { ...cur, cells: [...cur.cells, cell] } }
+      })
+    }
+    setPicker(null)
   }
 
   const removeCell = (axis: RoadmapAxis, id: string) =>
@@ -230,17 +281,25 @@ export default function RoadmapEditorPanel({ studentId, showGoalSummary = true, 
 
   // 보드에 넘길 축 목록 — draft(편집 대상) + 프로그램 편입 칸(읽기 전용)을 합쳐 그린다.
   // 프로그램 칸을 빼고 그리면 상담사가 보는 로드맵과 학생이 보는 로드맵이 달라진다.
+  // 보드는 programId 가 있는 칸을 누를 수 없게 한다(편입 칸 보호). 선택으로 넣은 비교과(BASE) 칸은
+  // 교체·삭제할 수 있어야 하므로 보드에 넘기는 사본에서만 programId 를 뺀다 — 초안·저장 값은 그대로다.
   const boardAxes: RoadmapAxisPlan[] = ROADMAP_AXES
     .map(meta => draft[meta.code])
     .filter((a): a is RoadmapAxisPlan => !!a)
+    .map(a => ({ ...a, cells: a.cells.map(c => (c.programId ? { ...c, programId: undefined } : c)) }))
     .map(a => (a.axis === 'IAP' && lockedCells.length > 0
       ? { ...a, cells: [...a.cells, ...lockedCells] }
       : a))
 
-  const missingAxes = ROADMAP_AXES.filter(meta => !draft[meta.code])
   const progress = planProgress(boardAxes)
-  const editingCell = editing ? draft[editing.axis]?.cells.find(c => c.id === editing.id) : undefined
+  const editingCell = editing
+    ? (draft[editing.axis]?.cells as DraftCell[] | undefined)?.find(c => c.id === editing.id) : undefined
   const editingPlan = editingAxis ? draft[editingAxis] : undefined
+  const editingKinds = editing ? AXIS_KINDS[editing.axis] : undefined
+  // 초안에 이미 있는 실물(저장 전에 고른 것 포함) — 선택 창에서 다시 보이지 않게 한다.
+  const draftRefs = new Set((Object.values(draft) as RoadmapAxisPlan[])
+    .flatMap(a => (a.cells as DraftCell[]).map(linkKey))
+    .filter((key): key is string => !!key))
 
   return (
     <>
@@ -273,10 +332,15 @@ export default function RoadmapEditorPanel({ studentId, showGoalSummary = true, 
         axes={boardAxes}
         origin={merged.origin}
         onCellClick={(cell, axis) => setEditing({ axis: axis.axis, id: cell.id })}
-        axisFooter={axis => (
+        axisFooter={axis => {
+          const baseCount = draft[axis.axis]?.cells.length ?? 0
+          const full = baseCount >= AXIS_MAX[axis.axis]
+          return (
           <>
-            <button type="button" className="admin-btn admin-btn-ghost sm" onClick={() => addCell(axis.axis)}>
-              <LuPlus /> 칸 추가
+            <button type="button" className="admin-btn admin-btn-ghost sm" disabled={full}
+                    title={full ? `${axisLabel(axis.axis)}은 최대 ${AXIS_MAX[axis.axis]}칸입니다` : undefined}
+                    onClick={() => addCell(axis.axis)}>
+              <LuPlus /> {AXIS_KINDS[axis.axis] ? '후보에서 추가' : '칸 추가'}
             </button>
             <button type="button" className="admin-btn admin-btn-ghost sm" onClick={() => setEditingAxis(axis.axis)}>
               <LuPencilRuler /> 축 문구
@@ -287,20 +351,9 @@ export default function RoadmapEditorPanel({ studentId, showGoalSummary = true, 
               </span>
             )}
           </>
-        )}
+          )
+        }}
       />
-
-      {missingAxes.length > 0 && (
-        <div className="admin-editor-hint">
-          <LuInfo />
-          계획이 없는 축:
-          {missingAxes.map(meta => (
-            <button key={meta.code} type="button" className="admin-btn admin-btn-ghost sm" onClick={() => addAxis(meta.code)}>
-              <LuPlus /> {meta.label} 추가
-            </button>
-          ))}
-        </div>
-      )}
 
       {/* 확정 */}
       <section className="admin-card">
@@ -374,16 +427,12 @@ export default function RoadmapEditorPanel({ studentId, showGoalSummary = true, 
               placeholder="학생 화면 칸 아래에 그대로 보입니다"
             />
           </label>
-          <label className="admin-field">
-            <span>수행 여부</span>
-            <select
-              value={editingCell.status}
-              onChange={e => updateCell(editing.axis, editing.id, { status: e.target.value as RoadmapCell['status'] })}
-            >
-              <option value="TODO">예정</option>
-              <option value="DONE">완료</option>
-            </select>
-          </label>
+          {/* 완료는 연결 칸 = 수료·이수 자동, 성장활동 = 학생 본인 체크다(0034 Q12) — 여기서 바꾸지 않는다. */}
+          <p className="admin-field-hint">
+            {editingCell.link
+              ? '제목은 비교과·강의·이뤄드림 원천 값입니다. 완료는 수료·이수 기록으로 자동 반영됩니다.'
+              : editing.axis === 'GROWTH' ? '완료는 학생이 직접 체크합니다.' : '이 칸은 후보에 연결되지 않은 옛 글 칸입니다.'}
+          </p>
           <div className="admin-form-actions">
             <button
               type="button"
@@ -392,6 +441,12 @@ export default function RoadmapEditorPanel({ studentId, showGoalSummary = true, 
             >
               <LuTrash2 /> 칸 삭제
             </button>
+            {editingKinds && editingCell.status !== 'DONE' && (
+              <button type="button" className="admin-btn admin-btn-ghost"
+                      onClick={() => { setPicker({ axis: editing.axis, replaceId: editing.id }); setEditing(null) }}>
+                <LuArrowRightLeft /> 다른 항목으로 교체
+              </button>
+            )}
             <button type="button" className="admin-btn admin-btn-primary" onClick={() => setEditing(null)}>
               <LuCheck /> 닫기
             </button>
@@ -411,20 +466,24 @@ export default function RoadmapEditorPanel({ studentId, showGoalSummary = true, 
               placeholder="이 축의 핵심 목표 한 줄 — 보드 칸 위에 보입니다"
             />
           </label>
-          <label className="admin-field">
-            <span>근거(rationale)</span>
-            <textarea
-              rows={3}
-              value={editingPlan.rationale}
-              onChange={e => updateAxis(editingAxis, { rationale: e.target.value })}
-              placeholder="왜 이 축에 이 칸들을 배치했는지 (내부 기록)"
-            />
-          </label>
           <div className="admin-form-actions">
             <button type="button" className="admin-btn admin-btn-primary" onClick={() => setEditingAxis(null)}>
               <LuCheck /> 닫기
             </button>
           </div>
+        </AdminModal>
+      )}
+
+      {picker && AXIS_KINDS[picker.axis] && (
+        <AdminModal title={`${axisLabel(picker.axis)} — ${picker.replaceId ? '교체할 항목 고르기' : '추가할 항목 고르기'}`}
+                    size="lg" onClose={() => setPicker(null)}>
+          <RoadmapCandidatePicker
+            studentId={student.id}
+            kinds={AXIS_KINDS[picker.axis]!}
+            excludeRefs={draftRefs}
+            pickLabel={picker.replaceId ? '이 항목으로 교체' : '추가'}
+            onPick={applyPick}
+          />
         </AdminModal>
       )}
     </>

@@ -94,6 +94,43 @@
 .rr-btn-primary:hover { filter: brightness(1.05); }
 .rr-btn-primary:disabled { opacity: .5; cursor: not-allowed; filter: none; }
 
+/* ── 요청 종류(0035) — 바꾸기·추가·빼기·글로 요청 ── */
+.rr-modes {
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px;
+  margin-bottom: 16px; padding: 4px;
+  border: 1px solid var(--color-border); border-radius: var(--radius-md);
+  background: var(--color-surface);
+}
+.rr-mode {
+  height: 40px; border: 0; border-radius: var(--radius-sm); background: transparent;
+  font-family: inherit; font-size: 14px; font-weight: 700; color: var(--color-text-sub);
+  cursor: pointer;
+}
+.rr-mode:hover { color: var(--color-primary); }
+.rr-mode.is-on { background: var(--color-bg); color: var(--color-primary); font-weight: 800; box-shadow: 0 1px 2px rgba(15, 23, 42, .08); }
+
+.rr-notice {
+  margin: 0 0 12px; padding: 10px 12px; border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  font-size: 13px; font-weight: 700; color: var(--color-text-sub);
+}
+.rr-picker { margin-top: 16px; }
+
+.rr-summary { display: grid; gap: 10px; margin: 0 0 14px; }
+.rr-summary > div {
+  padding: 11px 13px; border: 1px solid var(--color-border); border-radius: var(--radius-sm);
+}
+.rr-summary dt { font-size: 12.5px; font-weight: 800; color: var(--color-text-sub); }
+.rr-summary dd { display: grid; gap: 3px; margin: 5px 0 0; font-size: 13.5px; font-weight: 700; color: var(--color-navy); }
+.rr-summary dd em { font-style: normal; font-weight: 600; color: var(--color-text-muted); }
+.rr-summary dd small { font-size: 12px; font-weight: 600; color: var(--color-text-muted); }
+.rr-kind {
+  display: inline-block; margin-right: 2px; padding: 1px 7px; border-radius: 999px;
+  background: var(--color-primary-bg); color: var(--color-primary);
+  font-size: 11.5px; font-weight: 800;
+}
+.rr-error { margin: 0 0 12px; font-size: 13px; font-weight: 700; color: var(--color-danger); }
+
 /* ── 완료 · 잠금 ── */
 .rr-done, .rr-locked {
   display: grid; justify-items: center; gap: 12px;
@@ -120,4 +157,9 @@
 @media (max-width: 1180px) {
   .rr-body { grid-template-columns: minmax(0, 1fr); }
   .rr-side { position: static; }
+}
+@media (max-width: 560px) {
+  .rr-modes { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .rr-sec { padding: 16px; }
+  .rr-done-actions { flex-direction: column; align-self: stretch; }
 }
