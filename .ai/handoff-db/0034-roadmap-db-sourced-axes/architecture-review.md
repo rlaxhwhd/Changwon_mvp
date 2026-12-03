@@ -134,3 +134,66 @@ work-order rev2 §9 가 정본이다. 요약:
 - 학생 목록 「맞춤」 필터(`programs.py:274`)는 학년을 `dc.student.grade`(첫 로그인 시점 값)로 본다. 후보 함수는 학사 `stu_schgr` 를 쓰므로 두 화면의 학년 판정이 어긋날 수 있다 — 공통 SQL 상수로 뽑을 때 학년 원천도 학사로 맞추는 정리를 권한다(0034 범위 밖이면 별도).
 - `apply()` 는 프로그램의 `target_grades`·`target_statuses` 를 검사하지 않는다(후보·맞춤 목록만 거른다). 조건 밖 학생도 직접 신청할 수 있다 — 업무 의도 확인 권고.
 - `DB_SCHEMA.md` 는 지금 고치지 않았다 — 이 문서의 항목은 「구현·적용 상태」를 함께 적는 형식이라, 196 구현·로컬 적용 후 팀장이 추가한다(work-order §7 문서).
+
+## 10. 후속 리뷰 (196 구현 편차) — 2026-12-03
+
+대상: 커밋 `1647a8e`·`c61e7ad`, `implementation.md` §4-1·§7. 196 파일은 고치지 않았다(아래 지시를 팀장이 반영).
+
+**판정: 편차 ① 승인 · 편차 ② 승인 + 교정 1건(필수, 성능) — 새 마이그레이션 197 로.**
+
+### 10-0. 확인한 사실
+
+- **로컬 `dreamcatch` 에는 196 이 이미 적용돼 있다**(`dc.schema_migration` 196 행, 2026-12-03 02:40 UTC, checksum = 지금 파일의 SHA-256 `abe80c79…`). 지시문의 「미적용」은 낡은 정보다. 그래서 **196 본문을 지금 고치면 로컬 `migrate.py` 가 `Applied migration changed` 로 멈춘다** — 교정은 새 번호(197)로 한다. 서버는 아직 196 미적용.
+- `migrate.py` 는 **밀린 마이그레이션 전부를 한 트랜잭션**으로 실행한다(파일마다 커밋하지 않음). 서버는 193~196(+197) 이 한 트랜잭션이다.
+- 세 제약 모두 `DEFERRABLE INITIALLY DEFERRED`(shape 제약 트리거 = `AFTER INSERT OR DELETE OR UPDATE … FOR EACH ROW`, 열 목록 없음 / slot UNIQUE / entry_event FK). 이름은 `dc` 스키마에서 `roadmap_item` 에만 있다. 185~195 중 `roadmap_item` 행을 바꾸는 파일은 없다.
+- 로컬 실측(dc_app 직접 접속, 읽기만, 학생 값은 출력하지 않고 `<uid>` 로 가림, 수강 행이 가장 많은 재학생 1명): 학생 문맥 0.6ms · 다음 학기 존재 확인 0.2ms(⑦ 인덱스) · **강의 후보 2.6~3.4초** · 이뤄드림 후보 18~27ms. 원천 규모: 수강 120만 · 개설 16만 · 교과목 3.4만 · 교육과정 5.4만 · 이뤄드림 토픽 348 · 신청 2만.
+
+### 10-1. 편차 ① backfill 주변 `SET CONSTRAINTS … IMMEDIATE/DEFERRED` — 승인
+
+근거:
+1. **원인 진단이 맞다.** shape 제약 트리거는 열 목록이 없어 모든 UPDATE 에 지연 이벤트를 쌓는다. slot UNIQUE 는 ③ 의 생성 열 추가로 표가 재작성된 직후라 UPDATE 가 HOT 이 아니게 되면 재검사 이벤트를 쌓는다. 이 대기 이벤트가 이후 `ALTER TABLE`(그리고 ④ `CREATE INDEX`)의 `CheckTableNotInUse` 에 걸린다. FK 는 키가 안 바뀌어 실제로는 이벤트가 쌓이지 않지만 목록에 있어도 해가 없다.
+2. **트랜잭션의 다른 지연 제약에 영향 없음.** 이름으로 지정한 세 개만 바뀐다(`dc.roadmap_shape`·`roadmap_axis_shape`·`roadmap_request_applied_fk`·집단상담·채용 제약은 그대로 지연). 세 개 모두 원래 `INITIALLY DEFERRED` 라 `SET … DEFERRED` 복원은 기본값과 같다 — 한 트랜잭션으로 이어지는 뒤 마이그레이션(197 이후)에도 동작 차이가 없다.
+3. **검사 내용·비용이 같다.** 지연이든 즉시든 shape 함수는 행마다 같은 일을 한다(학생당 인덱스 조회 3회). 즉시 모드도 AFTER ROW 라 **문장 끝**에 실행되어 중간 상태를 보지 않는다. ② 에서 새 범위 함수로 먼저 바꿨고 옛 확정 계획은 5/5/5 라 범위 안이다. 서버 규모: 대상은 `program_id` 가 있는 칸(지금 = AUTO 편입 칸)뿐이라 수천 행이어도 1초 미만. ③ 의 표 재작성이 더 크다.
+4. **이 앞에 쌓인 이벤트는 없다.** 같은 트랜잭션에서 그 전에 `roadmap_item` 이벤트가 있었다면 ③ `ALTER TABLE` 이 먼저 실패했을 것이다.
+5. **더 나은 순서는 없다.** UPDATE 를 DDL 뒤로 미루면 `roadmap_item_link_keys` 가 기존 칸을 거부하고, `NOT VALID` + `VALIDATE` 도 `ALTER TABLE` 이라 같은 오류가 난다. `ALTER COLUMN … TYPE … USING` 으로 트리거 없이 채우는 방법도 있지만 읽기 어렵고 얻는 것이 없다. 지금 방식(가장 좁은 범위로 즉시 → 복원)이 가장 명시적이다. 로컬 적용(program 칸 3행)과 회귀 DB 사본에서 실제로 통과했다.
+
+비차단: 196 에 `SET LOCAL lock_timeout`(187 선례)이 없다. 480093 try-lock 은 쓰기만 막고 읽기(GET 로드맵)는 막지 않아, 서버에서 긴 읽기가 있으면 `ACCESS EXCLUSIVE` 대기 뒤로 로드맵 읽기가 줄을 선다. 196 본문은 고치지 말고(로컬 checksum) **서버 적용을 한가한 시간에** 하거나, 197 첫 줄의 `SET LOCAL lock_timeout='5s'` 이 같은 트랜잭션의 196 에는 앞서지 못한다는 점을 알고 배포 시각으로 관리한다.
+
+### 10-2. 편차 ② `dc_app` 읽기 뷰 8개 + `GRANT SELECT` — 승인 (+ 10-3 교정)
+
+근거:
+1. **선례와 같은 구조다.** 176·179·183·187 처럼 소유자 뷰, `security_invoker` 없음, `dc_app` 에 SELECT 만, 스키마 USAGE 미부여(186 경계 유지). 로컬 ACL = `{postgres=…, dc_app=r}` 이고 `PUBLIC` 권한·기본 권한(`\ddp`)이 없다 — 183·187 의 `REVOKE ALL … FROM PUBLIC` 이 없어도 노출은 같다(넣어도 무방, 필수 아님).
+2. **행 범위는 기존 학생 뷰와 같은 수준이다.** 뷰에 행 필터가 없고 앱이 `resolve_student` 로 학생 범위를 거르는 것은 `dc.student_login_source`·`dc.academic_student_details`(평점·휴대전화·이메일까지 `dc_app` 에 노출)와 같은 구조다. 새 뷰들은 그보다 덜 민감하다.
+3. **열 최소화 적절.** 수강 뷰는 성적·평점 원값 없이 `passed` 만 준다(F·U 여부가 간접적으로 드러나지만 이수 판정에 필요한 최소치). 이뤄드림 신청 뷰에 역량 점수·신청서 본문 없음. 정합 함수는 소유자 실행이라 원천을 직접 읽는 것이 맞다.
+4. **뷰 경유가 인덱스를 그대로 탄다(실측).** 뷰는 단순 투영이라 평탄화된다: `roadmap_lecture_open` → `ix_dc_v_lect_open_inf_term` Bitmap(두 학기 BitmapOr), `roadmap_student_course` → `ix_dc_v_stu_sugang_inf_intg_uid`, `roadmap_comdiv_code` → `ix_dc_v_code_inf_code`, 계획 제외 조건 → `roadmap_item_course_once`·`eco_once` Index Only. `passed` 식은 학생 점조회 뒤 필터로만 쓰인다.
+5. 비차단: `dc.roadmap_student_academic`(intg_uid·hakbu_cd·major_cd)은 이미 `dc_app` 에 열린 `dc.academic_people` 과 겹친다(같은 점조회 0.05ms, 학과·부서 LEFT JOIN 은 제거됨). 규칙 12 상 재사용이 낫지만 196 이 로컬에 적용됐고 다른 작업이 그 위에 있으므로 **그대로 둔다**. 다음에 이 뷰를 고칠 일이 생기면 `academic_people` 로 합친다.
+
+### 10-3. 교정 (필수) — 강의 후보 2.6~3.4초: 교과목·교육과정 점조회 인덱스 없음
+
+원인은 뷰가 아니라 원천 표 인덱스 부재다. 강의 후보 SQL 의 `ranked` 단계가 후보 과목마다(실측 277회)
+`dc.roadmap_subject` → `academic.dc_v_subj_inf` **Seq Scan**(3.4만 행, 회당 2.8ms)과
+`dc.roadmap_curriculum` → `academic.dc_v_curri_inf` **Seq Scan**(5.4만 행, 회당 5.9ms)을 한다.
+이 함수는 생성(Phase 1-A)과 0035 선택 창(Phase 1-B, 페이지마다)에서 불리므로 그대로 두면 선택 창 한 번에 3초다.
+§4 대응표의 「후보 조회」 줄이 개설 표만 다루고 이 두 점조회를 빠뜨린 내 누락이다.
+
+**지시 — 새 마이그레이션 `197_roadmap_candidate_lookup_indexes.sql`**(번호가 이미 쓰였으면 다음 빈 번호. 196 본문은 건드리지 않는다):
+
+```sql
+-- 0034 후보 조회: 과목마다 교과목명·교육과정 점조회(architecture-review §10-3). 추가 전용.
+-- 0028 동기화는 표를 다시 만들지 않고 바뀐 행만 공개하므로 인덱스가 유지된다(187·196 ⑦ 과 같은 전제).
+-- 롤백: DROP INDEX academic.ix_dc_v_subj_inf_curi_num; DROP INDEX academic.ix_dc_v_curri_inf_course;
+SET LOCAL lock_timeout = '5s';
+CREATE INDEX ix_dc_v_subj_inf_curi_num ON academic.dc_v_subj_inf (curi_num);
+CREATE INDEX ix_dc_v_curri_inf_course ON academic.dc_v_curri_inf (curri_year, curi_num, dept_cd);
+```
+
+검증 근거(로컬 `dreamcatch`, 롤백한 트랜잭션에서 같은 두 인덱스를 만들어 `SET LOCAL ROLE dc_app` 으로 뷰 경유 측정, 커밋 없음·남은 인덱스 0 확인): 과목 300개 점조회 **2,546ms → 7.9ms**.
+
+같이 할 것:
+- `test_roadmap_links_schema.py` 에 두 인덱스 존재 단정 1개. 197 은 `academic` 표 DDL 이라 동기화 사본 재구성 경로가 있다면 인덱스가 따라가는지 `test_source_sync_migrations.py` 기준으로 확인한다(187 의 `ix_dc_v_lect_cap_inf_course`·196 ⑦ 과 같은 처리면 충분).
+- 적용 후 같은 학생으로 `course_candidates` 를 다시 재서 `implementation.md` 에 전후값을 남긴다(기대: 수십 ms 이하; `scoped` CTE 가 두 번 참조되어 물리화되고 수강 중 과목마다 CTE 를 훑는 부분 5×37ms 가 남으면 그다음 개선 대상이다 — 지금은 비차단).
+- 비차단: 이뤄드림 신청 사본에는 `student_id` 선두 인덱스가 없어 `(application_id, student_id)` UNIQUE 를 전체 훑는다(회당 1.6ms, 후보 전체 18~27ms). 정합 함수의 (학생·프로그램·토픽) 조회도 같다. 규모가 커지면 같은 197 에 `CREATE INDEX ix_vw_eco_roadmap_application_student ON eco.vw_eco_roadmap_application (student_id, program_id, topic_id);` 를 더한다(업체 사본 재적재 방식이 인덱스를 보존하는지 186 기준으로 먼저 확인).
+
+### 10-4. 남은 조건
+
+§3 필수 조건은 그대로 유효하다. 이 절로 바뀌는 것은 **Phase 1 착수 전에 197 을 넣는다**는 한 가지다. 197 이 들어가면 Phase 0 은 `ASTRA_APPROVED(조건부)` 유지.
