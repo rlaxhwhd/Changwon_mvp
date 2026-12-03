@@ -105,12 +105,12 @@ export default function SystemManagement({ tab }: { tab: SystemTab }) {
         </select></label></>}
         {group === 'QUEST_SEMESTER' && <p>학년도별 1학기·2학기 운영 기간을 등록합니다. 퀘스트 관리 → 학기 편성에서 등록한 학기를 고르면 그 기간에 학생에게 표시되고 XP가 지급됩니다. 일일 퀘스트 XP도 방학을 포함해 학기 종료일까지 지급됩니다.</p>}
         <>
-        <p>{group === 'QUEST_XP_REWARD' ? '일일·월간·학기 퀘스트의 지급 XP를 수정할 수 있습니다. 변경 전 지급 이력은 유지됩니다.' : definition?.managed_by === 'STRUCTURAL' ? '상태 전이에 사용하는 구조 코드입니다. 조회만 가능합니다.' : definition?.fixed_codes ? '코드값은 고정입니다. 명칭과 정렬을 수정할 수 있습니다.' : '항목을 추가하거나 수정할 수 있습니다. 폐지한 항목은 이력 보존을 위해 비활성 상태로 남습니다.'}</p>
+        <p>{group === 'ROADMAP_CELL_LIMIT' ? 'AI 로드맵 생성이 축·항목별로 추천하는 칸 수의 최소·최대입니다. IAP는 최대 5칸, 핵심역량은 최대 8칸을 넘을 수 없고, 세부 항목 최소의 합은 전체 최대 이하여야 합니다.' : group === 'QUEST_XP_REWARD' ? '일일·월간·학기 퀘스트의 지급 XP를 수정할 수 있습니다. 변경 전 지급 이력은 유지됩니다.' :definition?.managed_by === 'STRUCTURAL' ? '상태 전이에 사용하는 구조 코드입니다. 조회만 가능합니다.' : definition?.fixed_codes ? '코드값은 고정입니다. 명칭과 정렬을 수정할 수 있습니다.' : '항목을 추가하거나 수정할 수 있습니다. 폐지한 항목은 이력 보존을 위해 비활성 상태로 남습니다.'}</p>
         {definition?.managed_by === 'OPERATIONAL' && !definition.fixed_codes && <button className="btn btn-primary" onClick={() => edit(group === 'QUEST_SEMESTER'
           ? { group_code: group, ...semesterIdentity(new Date().getFullYear(), 1), sort_order: 0, is_active: true, payload: { startDate: '', endDate: '' }, version: 0 }
           : { group_code: group, code: '', label: '', sort_order: 0, is_active: true, payload: group === 'COUNSEL_TOPIC' ? {type:'T1',goal:''} : {}, version: 0 })}>항목 추가</button>}
-        <table className="dc-list-table data-table"><thead><tr><th>코드</th>{parentGroup && <th>상위</th>}<th>명칭</th><th>정렬</th><th>사용</th><th>관리</th></tr></thead><tbody>
-          {(data.items as Item[]).map(item => <tr key={item.code}><td>{item.code}</td>{parentGroup && <td>{parentLabel(item.up_code)}</td>}<td>{item.label}</td><td>{item.sort_order}</td><td>{item.is_active ? '사용' : '비활성'}</td><td>
+        <table className="dc-list-table data-table"><thead><tr><th>코드</th>{parentGroup && <th>상위</th>}<th>명칭</th>{group === 'ROADMAP_CELL_LIMIT' && <th>최소~최대</th>}<th>정렬</th><th>사용</th><th>관리</th></tr></thead><tbody>
+          {(data.items as Item[]).map(item => <tr key={item.code}><td>{item.code}</td>{parentGroup && <td>{parentLabel(item.up_code)}</td>}<td>{item.label}</td>{group === 'ROADMAP_CELL_LIMIT' && <td>{String(item.payload.min)}~{String(item.payload.max)}칸</td>}<td>{item.sort_order}</td><td>{item.is_active ? '사용' : '비활성'}</td><td>
             <button className="btn btn-secondary" disabled={definition?.managed_by === 'STRUCTURAL'} onClick={() => edit(item)}>수정</button>{' '}
             <button className="btn btn-secondary" onClick={() => { void api<Page<Record<string, unknown>>>(`/system/code-groups/${group}/items/${item.code}/events`).then(result => setHistory(result.items)).catch(e => setError(e.message)) }}>최근 변경 이력</button>
           </td></tr>)}
@@ -138,6 +138,11 @@ export default function SystemManagement({ tab }: { tab: SystemTab }) {
               {group === 'GROWTH_CERT_OPTION' && <label>분야 <input required maxLength={100} placeholder="예: IT·데이터, 사무·회계·금융" value={String(JSON.parse(payload).category ?? '')} onChange={e => setPayload(JSON.stringify({category:e.target.value}))} /></label>}
               {group === 'GROWTH_LANGUAGE_OPTION' && <label>언어 <input required maxLength={100} placeholder="예: 영어, 일본어" value={String(JSON.parse(payload).language ?? '')} onChange={e => setPayload(JSON.stringify({language:e.target.value}))} /></label>}
               {group === 'QUEST_XP_REWARD' && <label>완료 시 지급 XP <input type="number" required min={0} max={100000} step={1} value={Number(JSON.parse(payload).xp ?? 0)} onChange={e => setPayload(JSON.stringify({...JSON.parse(payload),xp:Number(e.target.value)}))} /><small>변경 후 완료한 활동에 적용됩니다. 기존 지급 XP는 유지됩니다.</small></label>}
+              {group === 'ROADMAP_CELL_LIMIT' && <>
+                <label>최소 <input type="number" required min={0} max={code.startsWith('IAP') ? 5 : 8} step={1} value={Number(JSON.parse(payload).min ?? 0)} onChange={e => setPayload(JSON.stringify({...JSON.parse(payload),min:Number(e.target.value)}))} /></label>{' '}
+                <label>최대 <input type="number" required min={0} max={code.startsWith('IAP') ? 5 : 8} step={1} value={Number(JSON.parse(payload).max ?? 0)} onChange={e => setPayload(JSON.stringify({...JSON.parse(payload),max:Number(e.target.value)}))} /></label>
+                <small>새 로드맵 생성·재생성부터 적용됩니다. 후보가 최소보다 적으면 있는 만큼만 추천합니다.</small>
+              </>}
               {group === 'QUEST_SEMESTER' && <SemesterRangePicker key={semester?.year} startDate={String(JSON.parse(payload).startDate ?? '')} endDate={String(JSON.parse(payload).endDate ?? '')}
                 year={semester?.year ?? new Date().getFullYear()} onChange={(startDate, endDate) => setPayload(JSON.stringify({ startDate, endDate }))} />}
               {group === 'COUNSEL_TOPIC' && <>

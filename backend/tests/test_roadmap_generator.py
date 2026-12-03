@@ -46,7 +46,7 @@ def answer(schema, role='Backend engineer'):
     return {'targetRole': role, 'targetCompany': '',
             'iap': {'headline': 'IAP', 'rationale': '근거', 'open': refs('iap', 'open', 2), 'upcoming': refs('iap', 'upcoming', 1)},
             'core': {'headline': 'CORE', 'rationale': '근거', 'enrolled': refs('core', 'enrolled', 2),
-                     'courses': refs('core', 'courses', 2), 'eco': refs('core', 'eco', 1)},
+                     'major': refs('core', 'major', 2), 'liberal': refs('core', 'liberal', 0), 'eco': refs('core', 'eco', 1)},
             'growth': {'headline': 'GROWTH', 'rationale': '근거', 'cells': [
                 {'title': '정보처리기사 취득', 'why': '직무 필수 자격', 'priority': 'P0', 'importance': 'REQUIRED',
                  'sources': sources[:1]}]}}
@@ -210,7 +210,7 @@ def test_live_provider_creates_without_fixture_and_records_actual_inputs(client,
         run = conn.execute('SELECT * FROM dc.ai_run WHERE id=%s', (plan['aiRunId'],)).fetchone()
     assert uid not in content
     assert run['model'] == 'test-model' and run['source_ref']['kind'] == 'LLM'
-    assert run['source_ref']['promptVersion'] == 'roadmap-v3-db-linked' and run['source_ref']['promptTokens'] == 1000
+    assert run['source_ref']['promptVersion'] == 'roadmap-v4-cell-limits' and run['source_ref']['promptTokens'] == 1000
     assert set(run['source_ref']['ms']) == {'collect', 'web', 'llm'} and run['source_ref']['web']['results'] == 1
     sent = run['input_snapshot']
     assert sent['keys']['P01']['kind'] == 'PROGRAM' and sent['webSources'][0]['key'] == 'W1'
@@ -229,7 +229,7 @@ def bad(kind):
         if kind == 'upcoming3': content['iap']['upcoming'] = [item(f'P{90 + i}') for i in range(3)]
         if kind == 'enrolled3': content['core']['enrolled'] = [item(f'C{90 + i}') for i in range(3)]
         if kind == 'eco4': content['core']['eco'] = [item(f'E{90 + i}') for i in range(4)]
-        if kind == 'core9': content['core']['courses'] = [item(f'C{80 + i}') for i in range(9)]
+        if kind == 'core9': content['core']['major'] = [item(f'C{80 + i}') for i in range(9)]
         if kind == 'duplicate': content['iap']['open'] = [item(enum('iap', 'open')[0])] * 2
         if kind == 'role': content['targetRole'] = 'Unrequested role'
         if kind == 'growth0': content['growth']['cells'] = []

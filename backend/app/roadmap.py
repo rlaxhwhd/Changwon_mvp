@@ -50,6 +50,27 @@ AXIS_LIMITS = {
     'CORE': {'min': 0, 'max': 8, 'enrolled': 2, 'eco': 3},
     'GROWTH': {'min': 1, 'max': 5},
 }
+# 시스템관리 → 코드관리 「로드맵 추천 칸 수」(ROADMAP_CELL_LIMIT, 마이그레이션 198) — AI 생성이 고르는 칸 수의
+# 최소·최대. 상한(cap)은 DB 트리거 범위(IAP 5·CORE 8)라 넘길 수 없다. 코드가 없거나 비활성이면 기본값.
+CELL_LIMIT_DEFAULTS = {'IAP_TOTAL': (0, 5), 'IAP_UPCOMING': (0, 2), 'CORE_TOTAL': (0, 8),
+                       'CORE_MAJOR': (0, 8), 'CORE_LIBERAL': (0, 8), 'CORE_ECO': (0, 3)}
+CELL_LIMIT_CAPS = {code: AXIS_LIMITS[code.split('_')[0]]['max'] for code in CELL_LIMIT_DEFAULTS}
+CELL_LIMIT_PARTS = {'IAP_TOTAL': ('IAP_UPCOMING',), 'CORE_TOTAL': ('CORE_MAJOR', 'CORE_LIBERAL', 'CORE_ECO')}
+
+
+def default_cell_limits():
+    return {code: {'min': lo, 'max': hi} for code, (lo, hi) in CELL_LIMIT_DEFAULTS.items()}
+
+
+def cell_limits(conn):
+    limits = default_cell_limits()
+    for row in conn.execute('''SELECT code,payload FROM dc.code_item
+      WHERE group_code='ROADMAP_CELL_LIMIT' AND is_active''').fetchall():
+        if row['code'] in limits:
+            limits[row['code']] = {'min': int(row['payload']['min']), 'max': int(row['payload']['max'])}
+    return limits
+
+
 PRIORITIES = ('P0', 'P1', 'P2')
 IMPORTANCES = ('REQUIRED', 'IMPORTANT', 'RECOMMENDED')
 # 시드 산출물의 한글 중요도 → 코드. 판정이 아니라 표기 변환이다.
@@ -1717,8 +1738,14 @@ def check_axis_rules(conn, uid, moment, created_ids=()):
       WHERE a.student_uid=%s GROUP BY a.axis''', (uid,)).fetchall()
     if len(counts) != 3 or {c['axis'] for c in counts} != set(AXES):
         fail(422, 'INVALID_AXIS_COUNT', '로드맵은 3축이어야 합니다.')
+    # 편집 한도 = 기본값과 코드관리 최대값 중 큰 쪽. 코드관리에서 줄여도 이미 만든 계획의 편집은 막지 않고,
+    # 늘리면 그만큼 생성된 계획을 편집할 수 있다. 축 합계는 DB 트리거 범위 그대로다.
+    managed = cell_limits(conn)
+    widened = {'IAP': {**AXIS_LIMITS['IAP'], 'upcoming': max(AXIS_LIMITS['IAP']['upcoming'], managed['IAP_UPCOMING']['max'])},
+               'CORE': {**AXIS_LIMITS['CORE'], 'eco': max(AXIS_LIMITS['CORE']['eco'], managed['CORE_ECO']['max'])},
+               'GROWTH': AXIS_LIMITS['GROWTH']}
     for c in counts:
-        limit = AXIS_LIMITS[c['axis']]
+        limit = widened[c['axis']]
         if not limit['min'] <= c['n'] <= limit['max']:
             fail(422, 'INVALID_AXIS_COUNT', f"{c['axis']} 축의 기본 칸은 {limit['min']}~{limit['max']}칸이어야 합니다.",
                  axis=c['axis'], count=c['n'])
@@ -1730,8 +1757,8 @@ def check_axis_rules(conn, uid, moment, created_ids=()):
       CROSS JOIN {PROGRAM_WINDOWS_SQL.format(p='p', now='%(now)s')}
       WHERE i.student_uid=%(uid)s AND i.axis='IAP' AND i.origin_code='BASE' AND i.status='TODO'
         AND NOT w.open_now AND w.active_start > %(now)s''', {'uid': uid, 'now': moment}).fetchone()['n']
-    if upcoming > AXIS_LIMITS['IAP']['upcoming']:
-        fail(422, 'AXIS_LIMIT_EXCEEDED', f"신청 시작 전(예정) 비교과는 {AXIS_LIMITS['IAP']['upcoming']}칸까지입니다.",
+    if upcoming > widened['IAP']['upcoming']:
+        fail(422, 'AXIS_LIMIT_EXCEEDED', f"신청 시작 전(예정) 비교과는 {widened['IAP']['upcoming']}칸까지입니다.",
              axis='IAP', rule='upcoming', count=upcoming)
     if created_ids:
         for row in conn.execute('''SELECT id,axis,link_kind FROM dc.roadmap_item

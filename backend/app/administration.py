@@ -112,6 +112,16 @@ def save_item(group: str, code: str, data: CodeChange,
                 or type(xp) is not int or not 0 <= xp <= 100000
                 or any(data.payload.get(key) != before['payload'].get(key) for key in ('quota','cyclesPerSemester'))):
             raise HTTPException(422, 'XP는 0~100,000 사이 정수로 입력하세요. 퀘스트 개수와 운영 횟수는 변경할 수 없습니다.')
+    elif group=='ROADMAP_CELL_LIMIT':
+        from .roadmap import CELL_LIMIT_CAPS, CELL_LIMIT_PARTS, cell_limits
+        lo, hi, cap = data.payload.get('min'), data.payload.get('max'), CELL_LIMIT_CAPS.get(code)
+        if (not before or cap is None or set(data.payload) != {'min','max'}
+                or type(lo) is not int or type(hi) is not int or not 0 <= lo <= hi <= cap):
+            raise HTTPException(422, f'최소·최대는 0~{cap or 0} 사이 정수이고, 최소는 최대보다 클 수 없습니다.')
+        limits = {**cell_limits(conn), code: {'min':lo,'max':hi}}
+        for total, parts in CELL_LIMIT_PARTS.items():
+            if sum(limits[p]['min'] for p in parts) > limits[total]['max']:
+                raise HTTPException(422, '세부 항목 최소의 합이 전체 최대보다 클 수 없습니다.')
     elif group in ('GROWTH_SKILL_OPTION','GROWTH_CERT_OPTION','GROWTH_LANGUAGE_OPTION','GROWTH_ACTIVITY_EXAMPLE'):
         field = {'GROWTH_SKILL_OPTION':'categoryCode','GROWTH_CERT_OPTION':'category',
                  'GROWTH_LANGUAGE_OPTION':'language','GROWTH_ACTIVITY_EXAMPLE':'categoryCode'}[group]

@@ -88,7 +88,7 @@ def good_answer(issued, web_keys, role='백엔드 개발자'):
     return {'targetRole': role, 'targetCompany': '',
             'iap': {'headline': 'IAP', 'rationale': '근거', 'open': pick(g['open'], 2), 'upcoming': pick(g['upcoming'], 2)},
             'core': {'headline': 'CORE', 'rationale': '근거', 'enrolled': pick(g['enrolled'], 2),
-                     'courses': pick(g['courses'], 3), 'eco': pick(g['eco'], 3)},
+                     'major': pick(g['major'], 3), 'liberal': [], 'eco': pick(g['eco'], 3)},
             'growth': {'headline': 'GROWTH', 'rationale': '근거', 'cells': [
                 {'title': '정보처리기사 취득', 'why': '직무 필수 자격', 'priority': 'P0', 'importance': 'REQUIRED',
                  'sources': web_keys[:1]},
@@ -143,15 +143,15 @@ def test_schema_allows_only_issued_keys():
     cap = lambda block, name, limit: min(limit, len(ref(block, name)['items']['properties']['ref']['enum']))
     assert (ref('iap', 'open')['maxItems'], ref('iap', 'upcoming')['maxItems']) == (2, 2)
     assert ref('core', 'enrolled')['items']['properties']['ref']['enum'] == ['C01', 'C02', 'C03']
-    assert (ref('core', 'enrolled')['maxItems'], ref('core', 'courses')['maxItems'], ref('core', 'eco')['maxItems']) == \
-        (2, cap('core', 'courses', 8), cap('core', 'eco', 3))
+    assert (ref('core', 'enrolled')['maxItems'], ref('core', 'major')['maxItems'], ref('core', 'liberal')['maxItems'],
+            ref('core', 'eco')['maxItems']) == (2, cap('core', 'major', 8), cap('core', 'liberal', 8), cap('core', 'eco', 3))
     cells = ref('growth', 'cells')
     assert (cells['minItems'], cells['maxItems']) == (1, 5)
     assert cells['items']['properties']['sources']['items']['enum'] == ['W1', 'W2']
     assert schema['additionalProperties'] is False and 'title' not in ref('iap', 'open')['items']['properties']
     # 후보가 없는 배열은 maxItems 0 — 빈 enum 은 만들지 않는다.
     empty = generator.output_schema({}, [])
-    for block, name in (('iap', 'open'), ('iap', 'upcoming'), ('core', 'enrolled'), ('core', 'courses'), ('core', 'eco')):
+    for block, name in (('iap', 'open'), ('iap', 'upcoming'), ('core', 'enrolled'), ('core', 'major'), ('core', 'liberal'), ('core', 'eco')):
         assert empty['properties'][block]['properties'][name]['maxItems'] == 0
         assert 'enum' not in empty['properties'][block]['properties'][name]['items']['properties']['ref']
     assert empty['properties']['growth']['properties']['cells']['items']['properties']['sources']['maxItems'] == 0
@@ -176,8 +176,8 @@ def mutate(kind, answer, issued):
     if kind == 'upcoming3': answer['iap']['upcoming'] = pick(g['upcoming'], 3)
     if kind == 'enrolled3': answer['core']['enrolled'] = pick(g['enrolled'], 3)
     if kind == 'eco4': answer['core']['eco'] = pick(g['eco'], 4)
-    if kind == 'courses9': answer['core']['courses'] = pick(g['courses'], 9)
-    if kind == 'core9': answer['core'].update(enrolled=pick(g['enrolled'], 2), courses=pick(g['courses'], 4),
+    if kind == 'courses9': answer['core']['major'] = pick(g['major'], 9)
+    if kind == 'core9': answer['core'].update(enrolled=pick(g['enrolled'], 2), major=pick(g['major'], 4),
                                               eco=pick(g['eco'], 3))
     if kind == 'duplicate': answer['iap']['open'] = pick(g['open'], 1) * 2
     if kind == 'cross': answer['iap']['open'] = pick(g['upcoming'], 1)
@@ -389,7 +389,7 @@ def test_generate_outcome_issues_keys_calls_model_once_and_records_no_personal_v
         calls.append((content, schema))
         props = schema['properties']
         refs = lambda block, name: props[block]['properties'][name]['items']['properties']['ref'].get('enum', [])
-        issued = dict(open=refs('iap', 'open'), enrolled=refs('core', 'enrolled'), courses=refs('core', 'courses'),
+        issued = dict(open=refs('iap', 'open'), enrolled=refs('core', 'enrolled'), major=refs('core', 'major'),
                       eco=refs('core', 'eco'))
         names = ('생성 전공 과목', '생성 수강 과목', '생성 비교과', f'이뤄드림 {eco_id}')
         mine = {line.split(' ', 1)[0] for line in content.splitlines() if any(name in line for name in names)}
@@ -397,7 +397,7 @@ def test_generate_outcome_issues_keys_calls_model_once_and_records_no_personal_v
                  'iap': {'headline': 'h', 'rationale': 'r', 'upcoming': [],
                          'open': pick([k for k in issued['open'] if k in mine], 1)},
                  'core': {'headline': 'h', 'rationale': 'r', 'enrolled': pick([k for k in issued['enrolled'] if k in mine], 1),
-                          'courses': pick([k for k in issued['courses'] if k in mine], 1),
+                          'major': pick([k for k in issued['major'] if k in mine], 1), 'liberal': [],
                           'eco': pick([k for k in issued['eco'] if k in mine], 1)},
                  'growth': {'headline': 'h', 'rationale': 'r', 'cells': [
                      {'title': '정보처리기사', 'why': '필수', 'priority': 'P0', 'importance': 'REQUIRED', 'sources': ['W1']}]}},
@@ -412,7 +412,7 @@ def test_generate_outcome_issues_keys_calls_model_once_and_records_no_personal_v
         '수강 이력에 과목별 성적·평점이 없다'
     picked = {c['link']['ref'] if c['link'] else c['title'] for a in out['axes'] for c in a['cells']}
     assert picked == {pid, tag + 'A', tag + 'E', f'{eco_id}:0', '정보처리기사'}
-    assert out['_source']['promptVersion'] == 'roadmap-v3-db-linked' and out['_source']['webUsed'] is True
+    assert out['_source']['promptVersion'] == 'roadmap-v4-cell-limits' and out['_source']['webUsed'] is True
     assert set(out['_source']['ms']) == {'collect', 'web', 'llm'} and out['_source']['promptTokens'] == 1200
     assert out['_source']['candidates']['PROGRAM'] >= 1
     assert out['_input']['keys'] and all(set(v) == {'kind', 'ref'} for v in out['_input']['keys'].values())
@@ -430,7 +430,7 @@ def growth_only(cells):
     empty = {'headline': 'h', 'rationale': 'r'}
     return ({'targetRole': '백엔드 개발자', 'targetCompany': '',
              'iap': {**empty, 'open': [], 'upcoming': []},
-             'core': {**empty, 'enrolled': [], 'courses': [], 'eco': []},
+             'core': {**empty, 'enrolled': [], 'major': [], 'liberal': [], 'eco': []},
              'growth': {**empty, 'cells': [{'title': f'역량 {n}', 'why': '근거', 'priority': 'P1',
                                             'importance': 'IMPORTANT', 'sources': []} for n in range(cells)]}},
             {'promptTokens': 100, 'completionTokens': 50})
