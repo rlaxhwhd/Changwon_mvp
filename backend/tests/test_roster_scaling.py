@@ -5,6 +5,7 @@ from app.main import app
 from app.staff import public_professors
 from test_api import headers
 from test_psych_referrals import db  # noqa: F401
+from academic_test_support import add_academic_user
 
 
 def test_six_thousand_students_are_counted_but_only_one_page_is_returned(client):
@@ -47,6 +48,10 @@ def test_advisor_server_filters_and_counsel_counts(client, db):
       SELECT (SELECT intg_uid FROM dc.person WHERE alias='asst_kim'),intg_uid,'test:advisor-roster'
       FROM dc.person WHERE alias='chaewon'
       ON CONFLICT DO NOTHING''')
+    # 0033: 배정 목록 모집단은 학사 학생이다 — fixture 학생에게 학사 재학 행을 준다(로컬 DB 의 local_usr_inf 와 같은 형태).
+    student = db.execute("SELECT intg_uid,grade FROM dc.student_list WHERE alias='chaewon'").fetchone()
+    add_academic_user(db, student['intg_uid'], local=True, usr_nm='Roster Test', hofc_sta_cd='0001',
+                      stu_schgr=str(student['grade']) if student['grade'] else None)
     head = headers('asst_kim')
     all_rows = client.get('/api/v1/advisor-assignments/roster', headers=head, params={'pageSize': 1})
     assert all_rows.status_code == 200, all_rows.text

@@ -13,6 +13,7 @@ from .counsel import get_request, visibility
 from .db import connection
 from .counsel_template import CounselTemplate, validate_template_scope, validate_completed_template, template_storage
 from .psych_journal import PsychJournal, psych_storage, validate_completed_psych, validate_psych_scope
+from .student_login import ensure_student
 
 router=APIRouter()
 
@@ -145,14 +146,14 @@ def professor_record(body:ProfessorRecord,idempotency_key:str=Header(alias='Idem
     require_staff(user)
     if user['profile'].get('role')!='professor':
         raise HTTPException(403,'교수만 지도학생 상담기록을 남길 수 있습니다.')
-    student=conn.execute('''SELECT s.*,p.alias,p.name FROM dc.student s JOIN dc.person p USING(intg_uid)
-      WHERE (p.alias=%s OR s.intg_uid=%s) AND EXISTS(SELECT 1 FROM dc.staff_student_scope g WHERE g.staff_uid=%s AND g.student_uid=s.intg_uid)''',
-      (body.studentId,body.studentId,user['intg_uid'])).fetchone()
-    if not student:
-        raise HTTPException(404,'지도학생을 찾을 수 없습니다.')
+    # 입력 검증을 학생 행 생성보다 먼저(0033).
     category=conn.execute("SELECT code,label FROM dc.code_item WHERE group_code='PROF_COUNSEL_TYPE' AND code=%s AND is_active",(body.categoryCode,)).fetchone()
     if not category:
         raise HTTPException(422,'상담 분류 코드가 올바르지 않습니다.')
+    # 0033: 범위 안 학사 재학·휴학생은 첫 로그인 전이어도 서비스 행을 만들어 기록한다.
+    student=ensure_student(conn,body.studentId,user['intg_uid'])
+    if not student:
+        raise HTTPException(404,'지도학생을 찾을 수 없습니다.')
     return direct_record(conn,user,'counsel-records/professor',idempotency_key,student,type_code='PROF',legacy_type='교수',
                          topic=category['label'],topic_code=category['code'],method=body.method,day=body.date,summary=body.summary,origin='PROF_RECORD',
                          title=body.title.strip(),start=body.start,end=body.end,place=body.place.strip(),file_ids=body.fileIds,

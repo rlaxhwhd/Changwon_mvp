@@ -272,7 +272,7 @@ const router = createBrowserRouter(
               element: <RequireRole roles={['assistant']} />,
               children: [
                 { path: '/assistant/students', element: <AssistantStudents /> },
-                { path: '/assistant/advisor', loader: staffPageLoader(['assistant'], 'roster', 'advisorAssigns', 'professorGroups', 'departments'), element: <AssistantAdvisor /> },
+                { path: '/assistant/advisor', loader: staffPageLoader(['assistant'], 'advisorAssigns', 'professorGroups', 'departments'), element: <AssistantAdvisor /> },
                 { path: '/assistant/advisor/records', loader: staffPageLoader(['assistant'], 'roster', 'advisorAssigns', 'professorStats'), element: <AssistantAdvisorRecords /> },
                 { path: '/assistant/companies', element: <NotReady title="학과 추천기업 관리" /> },
               ],

@@ -98,7 +98,7 @@ export default function ProfessorReportEditor({ channel, report, onSaved, onCanc
       <button type="button" className="admin-btn admin-btn-ghost" disabled={saving || uploading} onClick={onCancel}>{report ? '목록' : '닫기'}</button>
       <button type="button" className="admin-btn admin-btn-primary" disabled={saving || uploading || !studentId} onClick={save}>{uploading ? '파일 업로드 중…' : saving ? '저장 중…' : '저장'}</button>
     </div>
-    {picking && <StudentPicker onClose={() => setPicking(false)} onPick={async picked => {
+    {picking && <StudentPicker source="academic" onClose={() => setPicking(false)} onPick={async picked => {
       setStudent(picked); setPicking(false); setBasic({ phone: picked.phone ?? '', email: '', sex: picked.sex ?? '' })
       try { setBasic(await api(`/professor-counsel/students/${encodeURIComponent(picked.id)}`)) }
       catch (reason) { setError(reason instanceof Error ? reason.message : '인적사항을 조회하지 못했습니다.') }

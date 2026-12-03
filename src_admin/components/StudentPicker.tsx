@@ -7,6 +7,7 @@ import EmptyState from './EmptyState'
 import { totalPages, type Paginated } from '../data/query'
 import { STUDENT_TYPE_MAP, typeLabel, type StudentType } from '../../src_v2/data/careerProcess'
 import { enrollStatusClass, fetchRosterMetadata, queryStudentRoster } from '../data/studentRoster'
+import { fetchAcademicStudentMetadata, queryAcademicStudents } from '../data/academicStudents'
 import type { RosterMetadata } from '../data/studentRoster'
 import type { RosterStudent } from '../data/studentRoster'
 import { useListData } from '../hooks/useListData'
@@ -15,13 +16,18 @@ const ALL = '전체'
 const PAGE_SIZE = 8
 const TYPE_CODES = Object.keys(STUDENT_TYPE_MAP) as StudentType[]
 const NO_RESULT: Paginated<RosterStudent> = { items: [], totalCount: 0, page: 1, pageSize: PAGE_SIZE }
+type PickerSource = 'service' | 'academic'
 /** active 가 아니면 서버를 부르지 않는다(검색 전용 모드의 빈 첫 화면). */
-function pickerRoster({ active, ...params }: Parameters<typeof queryStudentRoster>[0] & { active: boolean }) {
-  return active ? queryStudentRoster(params) : Promise.resolve(NO_RESULT)
+function pickerRoster({ active, source, departments, professorId, ...params }: Parameters<typeof queryStudentRoster>[0] & { active: boolean; source: PickerSource }) {
+  if (!active) return Promise.resolve(NO_RESULT)
+  // 학사 원천은 서버가 교직원 범위로 거른다 — 학과·교수 범위 인자를 보내지 않는다.
+  return source === 'academic' ? queryAcademicStudents(params) : queryStudentRoster({ ...params, departments, professorId })
 }
 
 interface StudentPickerProps {
   title?: string
+  /** 조회 원천 — service(기본) = 서비스 학생(/students), academic = 범위 안 학사 학생(/academic-students, 첫 로그인 전 포함). */
+  source?: PickerSource
   /** 담당 학과 범위. 빈 배열이면 전체. */
   departments?: string[]
   professorId?: string
@@ -43,7 +49,7 @@ interface StudentPickerProps {
  * 단독 화면인 학생 목록(`/students`)과 달리 **다른 화면에서 학생을 고를 때** 쓰는 모달이다.
  * 조회는 학생 로스터 단일소스(queryStudentRoster)를 그대로 쓴다.
  */
-export default function StudentPicker({ title = '학생 검색', departments = [], professorId, excludeIds = [], enrolledOnly = true, pickLabel = '추가', pickOnRowClick = false, searchOnly = false, onPick, onClose }: StudentPickerProps) {
+export default function StudentPicker({ title = '학생 검색', source = 'service', departments = [], professorId, excludeIds = [], enrolledOnly = true, pickLabel = '추가', pickOnRowClick = false, searchOnly = false, onPick, onClose }: StudentPickerProps) {
   const [query, setQuery] = useState('')
   // 검색 전용 모드에서 입력 중인 검색어 — 제출해야 query 로 적용된다.
   const [draft, setDraft] = useState('')
@@ -55,10 +61,11 @@ export default function StudentPicker({ title = '학생 검색', departments = [
   const [page, setPage] = useState(1)
   const [options, setOptions] = useState<RosterMetadata['options']>({ majors: [], grades: [], types: [], tiers: [], statuses: [] })
   const [metadataError, setMetadataError] = useState('')
-  const scopeKey = JSON.stringify([departments, professorId])
+  const scopeKey = JSON.stringify([source, departments, professorId])
   useEffect(() => {
     let cancelled = false
-    fetchRosterMetadata(departments, undefined, professorId).then(data => { if (!cancelled) setOptions(data.options) })
+    const metadata = source === 'academic' ? fetchAcademicStudentMetadata() : fetchRosterMetadata(departments, undefined, professorId)
+    metadata.then(data => { if (!cancelled) setOptions(data.options) })
       .catch(e => { if (!cancelled) setMetadataError(e.message) })
     return () => { cancelled = true }
   }, [scopeKey])
@@ -73,6 +80,7 @@ export default function StudentPicker({ title = '학생 검색', departments = [
     departments,
     professorId,
     active,
+    source,
     filters: {
       major: major === ALL ? undefined : major,
       grade: grade === ALL ? undefined : grade,

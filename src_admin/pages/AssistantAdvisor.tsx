@@ -16,6 +16,7 @@ import AdminModal from '../components/AdminModal'
 import EmptyState from '../components/EmptyState'
 import {
   assignAdvisor,
+  getAdvisorFilterOptions,
   getAdvisorTabCounts,
   getAssignYearOptions,
   queryAdvisorRoster,
@@ -27,7 +28,6 @@ import { getActiveUser } from '../data/staff'
 import {
   collegeOf,
   enrollStatusClass,
-  getRosterFilterOptions,
 } from '../data/studentRoster'
 import { useListData } from '../hooks/useListData'
 
@@ -49,7 +49,7 @@ export default function AssistantAdvisor() {
   const [page, setPage] = useState(1)
   const [selected, setSelected] = useState<AdvisorRosterRow | null>(null)
   const [error, setError] = useState('')
-  const options = getRosterFilterOptions(departments)
+  const options = getAdvisorFilterOptions(departments)
   const grades = [...new Set([1, ...options.grades])].sort((a, b) => a - b)
   const statuses = [...new Set(['재학', '휴학', '졸업', ...options.statuses])]
   const years = getAssignYearOptions(departments)

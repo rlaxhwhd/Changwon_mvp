@@ -8,11 +8,14 @@ import type { AdvisorAssign } from './schema/advisorAssign'
 import { loadProfessorCounselStats } from './profCounselRecords'
 
 export const ADVISOR_EVENT = 'dc:advisor-updated'
+/** 배정 목록 선택지 — 같은 학사 모집단(재학·휴학 ∪ 활성 배정)에서 서버가 뽑는다(0033). */
+export interface AdvisorFilterOptions { majors: string[]; grades: number[]; statuses: string[] }
 interface AdvisorSummary {
   all: number; assigned: number; unassigned: number; years: string[]
   professors: { id: string; name: string; count: number }[]
+  options: AdvisorFilterOptions
 }
-const empty: AdvisorSummary = { all: 0, assigned: 0, unassigned: 0, years: [], professors: [] }
+const empty: AdvisorSummary = { all: 0, assigned: 0, unassigned: 0, years: [], professors: [], options: { majors: [], grades: [], statuses: [] } }
 const summaries = new Map<string, AdvisorSummary>()
 let loadedDepartments: string[] = []
 
@@ -38,6 +41,9 @@ export async function assignAdvisor(input: { studentId: string; professorId: str
 }
 export function getAssignYearOptions(departments: string[]): string[] {
   return (summaries.get(rosterScopeKey(departments)) ?? empty).years
+}
+export function getAdvisorFilterOptions(departments: string[]): AdvisorFilterOptions {
+  return (summaries.get(rosterScopeKey(departments)) ?? empty).options ?? empty.options
 }
 export interface AdvisorRosterRow extends RosterStudent {
   advisor?: { professorId: string; professorName: string; assignedAt: string } | null

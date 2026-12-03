@@ -93,7 +93,8 @@ def academic_date(value):
 def academic_contact(conn, uid):
     """학사 연락처·주소(0023) + 졸업예정·입학일·이수학기·생년월일·집전화·다전공(0024)을 한 문장으로 읽는다.
 
-    호출처는 학생 본인 GET(/growth/profile·/portfolio)과 범위 검사 뒤의 학사 상세(academic_students.detail)뿐이다.
+    호출처는 학생 본인 GET(/growth/profile·/portfolio)과 범위 검사 뒤의 학사 상세(academic_students.detail),
+    교수 범위 검사 뒤의 인적사항(professor_counsel_manage.student_basic, 0033)뿐이다.
     두 뷰를 한 스냅샷으로 읽어 sync 공개와 엇갈린 조합이 나오지 않는다. 학사 행이 없으면 None.
     0025: 증명사진은 내부 키 hasPhoto(불리언)만 싣는다 — 파일명은 dict 에도 넣지 않고, URL 은 각 DTO 가 조립한다.
     """

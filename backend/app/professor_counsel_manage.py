@@ -10,10 +10,12 @@ from psycopg.types.json import Jsonb
 from pydantic import Field
 
 from . import files
-from .auth import principal, require_staff, student_access
+from .auth import principal, require_staff, staff_may_read
 from .counsel import Action, get_request, act
 from .counsel_records import ProfessorRecord
 from .db import connection
+from .growth import academic_contact
+from .student_contact import ACADEMIC_GRADE, ENROLLED, SEX_LABEL
 
 router = APIRouter(prefix='/professor-counsel')
 
@@ -141,11 +143,13 @@ def home(user=Depends(principal,scope='function'),conn=Depends(connection,scope=
     monday=today-timedelta(days=today.weekday())
     # 학과학생 = 학과 배정(조직·학과담당)으로 열람 범위에 든 재학생. 다른 학과의 지도학생은 빼고,
     # 전담 여부는 담당 교수와 무관하게 활성 전담교수 배정이 있는지로 센다.
-    grades=conn.execute('''SELECT v.grade,count(a.id) AS assigned,count(*)-count(a.id) AS unassigned
-      FROM dc.student_list v LEFT JOIN dc.advisor_assignment a ON a.student_uid=v.intg_uid AND a.released_at IS NULL
-      WHERE v.status='재학' AND EXISTS(SELECT 1 FROM dc.staff_student_scope g
-        WHERE g.staff_uid=%s AND g.student_uid=v.intg_uid AND g.source<>'advisor_assignment')
-      GROUP BY v.grade ORDER BY v.grade''',(user['intg_uid'],)).fetchall()
+    # 0033: 모집단은 학사 재학생(ENROLLED) — 첫 로그인 전 학생도 센다.
+    grades=conn.execute(f'''SELECT {ACADEMIC_GRADE} AS grade,count(aa.id) AS assigned,count(*)-count(aa.id) AS unassigned
+      FROM dc.student_login_source a
+      LEFT JOIN dc.advisor_assignment aa ON aa.student_uid=a.intg_uid AND aa.released_at IS NULL
+      WHERE a.hofc_sta_cd=%s AND EXISTS(SELECT 1 FROM dc.staff_student_scope g
+        WHERE g.staff_uid=%s AND g.student_uid=a.intg_uid AND g.source<>'advisor_assignment')
+      GROUP BY 1 ORDER BY 1''',(ENROLLED,user['intg_uid'])).fetchall()
     counts=conn.execute('''SELECT
       count(*) FILTER(WHERE r.method_code='ONLINE' AND r.status_code IN ('REQ','CONFIRMED')) AS unanswered,
       count(*) FILTER(WHERE r.method_code='OFFLINE' AND r.status_code IN ('REQ','CONFIRMED','DONE')
@@ -180,10 +184,25 @@ def owned_request(conn,user,request_id,lock=False):
 @router.get('/students/{identity}')
 def student_basic(identity:str,user=Depends(principal,scope='function'),conn=Depends(connection,scope='function')):
     professor(user)
-    student=student_access(conn,user,identity)
-    basic=conn.execute('SELECT profile FROM dc.person WHERE intg_uid=%s',(student['intg_uid'],)).fetchone()
-    data={**(basic['profile'] or {}),**(student['detail'] or {})}
-    return dict(phone=data.get('phone',''),email=data.get('email',''),sex=data.get('sex',data.get('gender','')))
+    # 0033: 교수 피커가 첫 로그인 전 학사 학생(id=intg_uid)도 고른다. 읽기라 서비스 행을 만들지 않고,
+    # 서비스 값이 비면 학사 연락처·성별로 채운다(같은 교수가 학사 상세에서 이미 보는 값).
+    person=conn.execute("SELECT intg_uid,profile FROM dc.person WHERE kind='STUDENT' AND (alias=%s OR intg_uid=%s) LIMIT 1",
+                        (identity,identity)).fetchone()
+    uid=person['intg_uid'] if person else identity
+    if not staff_may_read(conn,user,uid):
+        raise HTTPException(404,'학생을 찾을 수 없습니다.')
+    service=conn.execute('SELECT detail FROM dc.student WHERE intg_uid=%s',(uid,)).fetchone()
+    academic=academic_contact(conn,uid)
+    if not service and academic is None:
+        raise HTTPException(404,'학생을 찾을 수 없습니다.')
+    data={**((person or {}).get('profile') or {}),**((service or {}).get('detail') or {})}
+    academic=academic or {}
+    sex=data.get('sex',data.get('gender',''))
+    if not sex:
+        row=conn.execute(f'SELECT {SEX_LABEL} AS sex FROM dc.academic_student_details x WHERE x.intg_uid=%s',(uid,)).fetchone()
+        sex=row['sex'] if row and row['sex']!='없음' else ''
+    return dict(phone=data.get('phone') or academic.get('mobile') or '',
+                email=data.get('email') or academic.get('email') or '',sex=sex or '')
 
 
 @router.get('/{request_id}')

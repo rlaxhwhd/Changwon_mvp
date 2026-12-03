@@ -8,6 +8,8 @@ from psycopg.types.json import Jsonb
 
 from .auth import principal, require_staff
 from .db import connection
+from .student_contact import ACADEMIC_GRADE, ACADEMIC_STATUS, STUDENT_ENROLLED
+from .student_login import ensure_student
 from .students import roster, scope
 
 router=APIRouter(prefix='/advisor-assignments')
@@ -55,55 +57,96 @@ def assignments(professorId:str|None=None,studentId:str|None=None,active:bool=Tr
     return {'items':[dto(x) for x in rows],'totalCount':count,'page':page,'pageSize':pageSize}
 
 
+# 0033: 목록·집계 모집단 = 범위 안 학사 학생 중 재학·휴학(규칙 8) 또는 활성 배정이 있는 학생.
+# 배정 뒤 졸업·제적한 학생도 해제할 수 있도록 활성 배정은 학적과 무관하게 남긴다.
+# 자리표시자 = 교직원 uid, 학적 집합(STUDENT_ENROLLED).
+ROSTER_CTE=f'''WITH roster AS MATERIALIZED (
+  SELECT a.intg_uid, COALESCE(p.alias, a.intg_uid) AS id, a.student_no, a.name,
+    COALESCE(NULLIF(a.dept_name,''),'소속 미등록') AS major_label, a.college_name,
+    {ACADEMIC_GRADE} AS grade, {ACADEMIC_STATUS} AS status,
+    aa.id AS assignment_id, aa.assigned_on, aa.professor_uid
+  FROM dc.student_login_source a
+  LEFT JOIN dc.person p ON p.intg_uid=a.intg_uid AND p.kind='STUDENT'
+  LEFT JOIN dc.advisor_assignment aa ON aa.student_uid=a.intg_uid AND aa.released_at IS NULL
+  WHERE EXISTS(SELECT 1 FROM dc.staff_student_scope g WHERE g.staff_uid=%s AND g.student_uid=a.intg_uid)
+    AND (a.hofc_sta_cd = ANY(%s) OR aa.id IS NOT NULL)
+)'''
+# 서비스 행이 없는 학사 학생의 서비스 지표 기본값 — 키 집합은 students.roster() 그대로.
+SERVICE_DEFAULTS={'detail':None,'star':False,'student_type':None,'tier':None,'gpa':None,'progress':0,
+                  'program_count':0,'counsel_count':0,'has_roadmap':False}
+
+
+def roster_filter(request,user,conn,professorId,tab='all',year=None,q=''):
+    role=staff_role(conn,user)
+    # 학사 원천에서 상담사의 전체 범위는 재학·휴학 전원이 된다 — 화면 진입점(조교·교수)만 연다.
+    if role not in ('assistant','professor'):
+        fail(403,'OUT_OF_SCOPE','교수·조교만 전담교수 배정 현황을 조회할 수 있습니다.')
+    if role=='professor': professorId=user['intg_uid']
+    where=['true']; values=[user['intg_uid'],list(STUDENT_ENROLLED)]
+    if professorId:
+        where.append('(professor_uid=%s OR professor_uid IN (SELECT intg_uid FROM dc.person WHERE alias=%s))')
+        values += [professorId,professorId]
+    if tab=='assigned': where.append('assignment_id IS NOT NULL')
+    elif tab=='unassigned': where.append('assignment_id IS NULL')
+    elif tab!='all': fail(400,'INVALID_TAB','지원하지 않는 탭입니다.')
+    year_filter=request.query_params.get('filters.year') or year
+    if year_filter: where.append('extract(year from assigned_on)::text=%s'); values.append(str(year_filter))
+    for field,column in {'major':'major_label','grade':'grade::text','status':'status'}.items():
+        value=request.query_params.get(f'filters.{field}')
+        if value: where.append(f'{column}=%s'); values.append(value)
+    # 학과명 비교는 기존 부채(규칙 7) 그대로 — dc.student.major_label 도 같은 학사 dept_name 출신이다.
+    departments=request.query_params.getlist('departments')
+    if departments: where.append('major_label=ANY(%s)'); values.append(departments)
+    if q.strip():
+        where.append("concat_ws(' ',name,student_no) ILIKE %s")
+        values.append('%'+q.strip().replace('%','\\%').replace('_','\\_')+'%')
+    return ' AND '.join(f'({x})' for x in where),values
+
+
 @router.get('/roster')
 def advisor_roster(request:Request,tab:str='all',professorId:str|None=None,year:int|None=None,
                    q:str=Query('',max_length=200),
                    page:int=Query(1,ge=1),pageSize:int=Query(20,ge=1,le=100),
                    user=Depends(principal,scope='function'),conn=Depends(connection,scope='function')):
-    role=staff_role(conn,user)
-    if role=='professor': professorId=user['intg_uid']
-    where,values=scope(request,user)
-    join='''LEFT JOIN dc.advisor_assignment a ON a.student_uid=v.intg_uid AND a.released_at IS NULL
-      LEFT JOIN dc.person pp ON pp.intg_uid=a.professor_uid'''
-    if professorId: where.append('(pp.alias=%s OR a.professor_uid=%s)'); values += [professorId,professorId]
-    if tab=='assigned': where.append('a.id IS NOT NULL')
-    elif tab=='unassigned': where.append('a.id IS NULL')
-    elif tab!='all': fail(400,'INVALID_TAB','지원하지 않는 탭입니다.')
-    year_filter=request.query_params.get('filters.year') or year
-    if year_filter: where.append('extract(year from a.assigned_on)::text=%s'); values.append(str(year_filter))
-    for field,column in {'major':'v.major_label','grade':'v.grade::text','status':'v.status'}.items():
-        value=request.query_params.get(f'filters.{field}')
-        if value: where.append(f'{column}=%s'); values.append(value)
-    if q.strip():
-        where.append("concat_ws(' ',v.name,v.student_no) ILIKE %s")
-        values.append('%'+q.strip().replace('%','\\%').replace('_','\\_')+'%')
-    condition=' AND '.join(f'({x})' for x in where)
-    count=conn.execute(f'SELECT count(*) n FROM dc.student_list v {join} WHERE {condition}',values).fetchone()['n']
-    rows=conn.execute(f'''SELECT v.*,a.assigned_on,pp.alias professor_alias,pp.name professor_name
-      FROM dc.student_list v {join} WHERE {condition}
-      ORDER BY (a.id IS NOT NULL),a.assigned_on DESC NULLS LAST,v.student_no LIMIT %s OFFSET %s''',values+[pageSize,(page-1)*pageSize]).fetchall()
+    condition,values=roster_filter(request,user,conn,professorId,tab,year,q)
+    order='(r.assignment_id IS NOT NULL),r.assigned_on DESC NULLS LAST,r.student_no,r.intg_uid'
+    # count 와 페이지는 한 문장(같은 스냅샷). 서비스 지표·교수 이름은 페이지 행에만 붙인다.
+    result=conn.execute(ROSTER_CTE+f''', filtered AS MATERIALIZED (SELECT * FROM roster WHERE {condition}
+    ), paged AS MATERIALIZED (SELECT * FROM filtered r ORDER BY {order} LIMIT %s OFFSET %s)
+    SELECT (SELECT count(*) FROM filtered) AS total,
+      COALESCE((SELECT jsonb_agg(jsonb_build_object('a',to_jsonb(r),'v',to_jsonb(v),
+        'professor_alias',pp.alias,'professor_name',pp.name) ORDER BY {order})
+        FROM paged r LEFT JOIN dc.student_list v ON v.intg_uid=r.intg_uid
+        LEFT JOIN dc.person pp ON pp.intg_uid=r.professor_uid),'[]'::jsonb) AS items''',
+      values+[pageSize,(page-1)*pageSize]).fetchone()
     items=[]
-    for row in rows:
-        item=roster(row); item['advisor']=({'professorId':row['professor_alias'],'professorName':row['professor_name'],
-          'assignedAt':row['assigned_on'].isoformat()} if row['assigned_on'] else None); items.append(item)
-    return {'items':items,'totalCount':count,'page':page,'pageSize':pageSize}
+    for entry in result['items']:
+        a=entry['a']
+        item=roster({**SERVICE_DEFAULTS,**(entry['v'] or {}),'alias':a['id'],'student_no':a['student_no'],'name':a['name'],
+                     'major_label':a['major_label'],'grade':a['grade'],'status':a['status'],'college_name':a['college_name']})
+        item['advisor']=({'professorId':entry['professor_alias'],'professorName':entry['professor_name'],
+          'assignedAt':a['assigned_on']} if a['assigned_on'] else None)
+        items.append(item)
+    return {'items':items,'totalCount':result['total'],'page':page,'pageSize':pageSize}
 
 
 @router.get('/summary')
 def advisor_summary(request:Request,professorId:str|None=None,user=Depends(principal,scope='function'),conn=Depends(connection,scope='function')):
-    role=staff_role(conn,user)
-    if role=='professor': professorId=user['intg_uid']
-    where,values=scope(request,user)
-    join='LEFT JOIN dc.advisor_assignment a ON a.student_uid=v.intg_uid AND a.released_at IS NULL LEFT JOIN dc.person pp ON pp.intg_uid=a.professor_uid'
-    if professorId: where.append('(pp.alias=%s OR a.professor_uid=%s)'); values += [professorId,professorId]
-    condition=' AND '.join(f'({x})' for x in where)
-    row=conn.execute(f'''SELECT count(*) "all",count(a.id) assigned,count(*)-count(a.id) unassigned,
-      array_agg(DISTINCT extract(year from a.assigned_on)::text) FILTER(WHERE a.id IS NOT NULL) years
-      FROM dc.student_list v {join} WHERE {condition}''',values).fetchone()
-    professors=conn.execute(f'''SELECT pp.alias id,pp.name,count(*) count FROM dc.student_list v {join}
-      WHERE {condition} AND a.id IS NOT NULL GROUP BY pp.alias,pp.name ORDER BY pp.name''',values).fetchall()
+    condition,values=roster_filter(request,user,conn,professorId)
+    row=conn.execute(ROSTER_CTE+f''', filtered AS MATERIALIZED (SELECT * FROM roster WHERE {condition})
+    SELECT count(*) "all",count(assignment_id) assigned,count(*)-count(assignment_id) unassigned,
+      array_agg(DISTINCT extract(year from assigned_on)::text) FILTER(WHERE assignment_id IS NOT NULL) years,
+      array_agg(DISTINCT major_label) FILTER(WHERE major_label IS NOT NULL) majors,
+      array_agg(DISTINCT grade) FILTER(WHERE grade IS NOT NULL) grades,
+      array_agg(DISTINCT status) FILTER(WHERE status IS NOT NULL) statuses,
+      (SELECT COALESCE(jsonb_agg(jsonb_build_object('id',pp.alias,'name',pp.name,'count',c.n) ORDER BY pp.name,pp.alias),'[]'::jsonb)
+        FROM (SELECT professor_uid,count(*) n FROM filtered WHERE assignment_id IS NOT NULL GROUP BY professor_uid) c
+        JOIN dc.person pp ON pp.intg_uid=c.professor_uid) professors
+    FROM filtered''',values).fetchone()
+    # options(0033) — 학과·학년·학적 선택지를 같은 모집단에서. 나머지 키는 그대로.
     return {'all':row['all'],'assigned':row['assigned'],'unassigned':row['unassigned'],
-            'years':sorted(row['years'] or [],reverse=True),'professors':[dict(x) for x in professors]}
+            'years':sorted(row['years'] or [],reverse=True),'professors':row['professors'],
+            'options':{'majors':row['majors'] or [],'grades':row['grades'] or [],'statuses':row['statuses'] or []}}
 
 
 def counsel_base(request,user,conn):
@@ -114,11 +157,18 @@ def counsel_base(request,user,conn):
     if role=='professor':
         where.append('a.professor_uid=%s'); values.append(user['intg_uid'])
     condition=' AND '.join(f'({part})' for part in where)
+    # 0033: 학년·학적·학과·단대 표시와 필터는 학사 값 — dc.student 는 첫 행 생성 값에서 멈추고 학적이 늘 「재학」이다.
     return f'''WITH assigned AS (
-      SELECT v.intg_uid,v.alias,v.student_no,v.name,v.major_label,v.grade,v.status,v.college_name,
+      SELECT v.intg_uid,v.alias,v.student_no,v.name,COALESCE(ac.academic_major,v.major_label) major_label,
+        COALESCE(ac.academic_grade,v.grade) grade,COALESCE(ac.academic_status,v.status) status,
+        COALESCE(ac.academic_college,v.college_name) college_name,
         a.professor_uid,pp.alias professor_id,pp.name professor_name
       FROM dc.student_list v JOIN dc.advisor_assignment a ON a.student_uid=v.intg_uid AND a.released_at IS NULL
-      JOIN dc.person pp ON pp.intg_uid=a.professor_uid WHERE {condition}
+      JOIN dc.person pp ON pp.intg_uid=a.professor_uid
+      LEFT JOIN LATERAL (SELECT NULLIF(a.dept_name,'') academic_major,{ACADEMIC_GRADE} academic_grade,
+        {ACADEMIC_STATUS} academic_status,a.college_name academic_college
+        FROM dc.student_login_source a WHERE a.intg_uid=v.intg_uid LIMIT 1) ac ON true
+      WHERE {condition}
     ), records AS (
       SELECT r.student_uid,c.counselor_uid,count(*) record_count,
         count(*) FILTER(WHERE r.method_code='ONLINE') online_count,
@@ -182,19 +232,24 @@ class AssignBody(BaseModel):
 def assign(body:AssignBody,idempotency_key:str=Header(alias='Idempotency-Key',min_length=1,max_length=200),
            user=Depends(principal,scope='function'),conn=Depends(connection,scope='function')):
     if staff_role(conn,user)!='assistant': fail(403,'OUT_OF_SCOPE','조교만 배정할 수 있습니다.')
-    student=conn.execute('''SELECT s.*,p.alias,p.name FROM dc.student s JOIN dc.person p USING(intg_uid)
-      WHERE p.alias=%s OR s.intg_uid=%s''',(body.studentId,body.studentId)).fetchone()
-    if not student or not conn.execute('SELECT 1 FROM dc.staff_student_scope WHERE staff_uid=%s AND student_uid=%s',(user['intg_uid'],student['intg_uid'])).fetchone():
-        fail(403,'OUT_OF_SCOPE','담당 학과 학생만 배정할 수 있습니다.')
+    # 입력 검증을 학생 행 생성보다 먼저 — 실패해도 같은 트랜잭션이라 만든 행은 롤백되지만 의도를 드러낸다.
     professor=conn.execute('''SELECT s.intg_uid,p.alias,p.name FROM dc.staff s JOIN dc.person p USING(intg_uid)
       WHERE (p.alias=%s OR s.intg_uid=%s) AND s.role_code='professor' ''',(body.professorId,body.professorId)).fetchone()
     if not professor:
         fail(422,'INVALID_PROFESSOR','등록된 교수만 배정할 수 있습니다.')
+    # 0033: 범위 안 학사 재학·휴학생은 첫 로그인 전이어도 서비스 행을 만들어 배정한다.
+    student=ensure_student(conn,body.studentId,user['intg_uid'])
+    if not student:
+        fail(403,'OUT_OF_SCOPE','담당 학과 학생만 배정할 수 있습니다.')
     conn.execute("SELECT pg_advisory_xact_lock(hashtextextended('advisor:'||%s,0))",(student['intg_uid'],))
     existing=conn.execute("SELECT a.*,sp.alias student_alias,pp.alias professor_alias,pp.name professor_name,bp.alias by_alias FROM dc.advisor_assignment a JOIN dc.person sp ON sp.intg_uid=a.student_uid JOIN dc.person pp ON pp.intg_uid=a.professor_uid JOIN dc.person bp ON bp.intg_uid=a.assigned_by_uid WHERE a.id=md5('advisor-request:'||%s)::uuid",(idempotency_key,)).fetchone()
     if existing: return dto(existing)
+    # 학적은 학사 값 — 휴학생이 「재학」으로 박제되지 않게. 학사 행이 없을 때만 서비스 값.
+    academic=conn.execute(f'SELECT {ACADEMIC_STATUS} AS status FROM dc.student_login_source a WHERE a.intg_uid=%s LIMIT 1',
+                          (student['intg_uid'],)).fetchone()
     snapshot={'studentNo':student['student_no'],'name':student['name'],'major':student['major_label'],
-              'grade':student['grade'],'status':(student['detail'] or {}).get('enrollmentStatus','재학'),'professorName':professor['name']}
+              'grade':student['grade'],'status':academic['status'] if academic else (student['detail'] or {}).get('enrollmentStatus','재학'),
+              'professorName':professor['name']}
     try:
         row=conn.execute('''INSERT INTO dc.advisor_assignment(id,student_uid,professor_uid,assigned_by_uid,assigned_on,snapshot)
           VALUES(md5('advisor-request:'||%s)::uuid,%s,%s,%s,%s,%s) RETURNING *''',

@@ -8,6 +8,7 @@ from pydantic import BaseModel, Field, SecretStr
 from .auth import principal, validate_development_token
 from .db import connection
 from .settings import settings
+from .student_contact import STUDENT_ENROLLED
 
 router = APIRouter()
 COOKIE = 'dc_student_session'
@@ -44,6 +45,28 @@ def enroll_student(conn, source):
     return conn.execute('''SELECT p.alias AS id,p.name,s.student_no AS "studentNo",
       s.major_label AS major,s.grade FROM dc.student s JOIN dc.person p USING(intg_uid)
       WHERE s.intg_uid=%s''', (uid,)).fetchone()
+
+
+# 교직원 쓰기 전용(0033): 범위 안 학사 재학·휴학생이면 로그인과 같은 enroll_student 로 서비스 행을 만든다.
+# 범위 밖·학사 없음·재학/휴학 아님 → None(호출부가 기존 403/404 로 바꾼다). GET 에서 부르지 않는다.
+SERVICE_STUDENT = 'SELECT s.*,p.alias,p.name FROM dc.student s JOIN dc.person p USING(intg_uid) WHERE '
+
+
+def ensure_student(conn, identity, staff_uid):
+    row = conn.execute(SERVICE_STUDENT + 'p.alias=%s OR s.intg_uid=%s', (identity, identity)).fetchone()
+    uid = row['intg_uid'] if row else identity
+    # 범위 → 학사 → 생성 순서. 범위 밖이면 학사 존재 여부도 묻지 않는다(존재 비노출).
+    if not conn.execute('SELECT 1 FROM dc.staff_student_scope WHERE staff_uid=%s AND student_uid=%s',
+                        (staff_uid, uid)).fetchone():
+        return None
+    if row:
+        return row
+    sources = conn.execute('''SELECT * FROM dc.student_login_source
+      WHERE intg_uid=%s AND hofc_sta_cd = ANY(%s) LIMIT 2''', (uid, list(STUDENT_ENROLLED))).fetchall()
+    if len(sources) != 1:
+        return None
+    enroll_student(conn, sources[0])
+    return conn.execute(SERVICE_STUDENT + 's.intg_uid=%s', (uid,)).fetchone()
 
 
 @router.post('/auth/student/login')

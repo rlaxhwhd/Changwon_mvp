@@ -95,6 +95,8 @@
 
 **같은 날 admin 모집단 = 재학생(0032 B·C):** 전체통계(`/stats/overview` `scope=all`)와 진단현황(`/diagnosis/status`·`/summary`, migration 194 로 `dc.diagnosis_status` 를 학사 학생 위로 재정의)의 모집단은 KPI 와 같은 **학사 재학생(`hofc_sta_cd='0001'`, 로그인 여부 무관)** 이다. 상수 `ENROLLED`·`GRADUATED` 는 `app/student_contact.py`. 개인통계(`scope=mine`)는 그대로 로그인 학생 범위. 진단현황 행에 `hasAccount` — 첫 로그인 전 학생은 `dc.person` 이 없어 검사 권유를 쓸 수 없고(권유 API 404, FK) 화면은 「첫 로그인 전」 안내를 보인다.
 
+**전담교수 배정·교수 상담 = 학사 학생(0033, 2026-12-02, 마이그레이션 없음):** 배정 목록·집계(`/advisor-assignments/roster`·`/summary`)의 모집단은 교직원 범위(`staff_student_scope`) 안 학사 학생 중 재학·휴학(`STUDENT_ENROLLED`) ∪ 활성 배정이고, 조교·교수만 조회한다. 교수 홈 학년별 배정 수는 학사 재학생, 지도학생 상담현황의 학년·학적은 학사 값이다. `dc.student(intg_uid)` 를 FK 로 거는 표가 50개가 넘어 FK 를 옮기지 않고, **쓰기 시점**(조교 배정·교수 상담기록)에 `student_login.ensure_student` 가 범위 → 학사 재학·휴학 1행 → `enroll_student`(로그인과 같은 함수) 순으로 서비스 행을 만든다. 그래서 `dc.student` 의 의미는 「로그인했거나 교직원이 배정·교수 상담기록을 남긴 학생」이 된다 — 상담사 학생 목록·부팅 데이터·개인통계 `mine`·진단현황 `hasAccount` 가 이 학생을 로그인 학생처럼 다룬다(실제 로그인 표지는 없다). 정본은 `.ai/handoff-db/0033-advisor-professor-academic-students/`.
+
 초기 복제 원천은 기존 `DREAMCATCH`의 학사 미러다. `V_BRDB` 링크는 학사DB가 아니라 같은 서버의 12c 중계 인스턴스로 가며, 진짜 `BRDB`로 가는 경로는 우리 계정에 없다(`CURRENT.md` §4-2 정정 2026-09-22). 수강·개설처럼 중계에 없는 데이터는 전산원이 12c로 밀어 줘야 받을 수 있다. 현재 적재는 테이블별 SELECT 시점이며 전체 테이블의 동일 시점 스냅샷은 보장하지 않는다. 초기 복제와 `dc` 서비스 반영은 별도 단계다. 구현·실행·복구 절차는 [ACADEMIC_SYNC.md](docs/ACADEMIC_SYNC.md)를 참조한다.
 
 ### 3-4. 학사 유래와 자체 발급 인원을 섞지 않는다
