@@ -281,12 +281,10 @@ export default function RoadmapEditorPanel({ studentId, showGoalSummary = true, 
 
   // 보드에 넘길 축 목록 — draft(편집 대상) + 프로그램 편입 칸(읽기 전용)을 합쳐 그린다.
   // 프로그램 칸을 빼고 그리면 상담사가 보는 로드맵과 학생이 보는 로드맵이 달라진다.
-  // 보드는 programId 가 있는 칸을 누를 수 없게 한다(편입 칸 보호). 선택으로 넣은 비교과(BASE) 칸은
-  // 교체·삭제할 수 있어야 하므로 보드에 넘기는 사본에서만 programId 를 뺀다 — 초안·저장 값은 그대로다.
+  // 보드는 AUTO_PROGRAM(편입) 칸만 누를 수 없게 한다 — 선택·생성으로 넣은 비교과(BASE) 칸은 교체·삭제할 수 있다.
   const boardAxes: RoadmapAxisPlan[] = ROADMAP_AXES
     .map(meta => draft[meta.code])
     .filter((a): a is RoadmapAxisPlan => !!a)
-    .map(a => ({ ...a, cells: a.cells.map(c => (c.programId ? { ...c, programId: undefined } : c)) }))
     .map(a => (a.axis === 'IAP' && lockedCells.length > 0
       ? { ...a, cells: [...a.cells, ...lockedCells] }
       : a))
