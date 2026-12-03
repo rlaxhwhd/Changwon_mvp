@@ -213,6 +213,15 @@ def test_candidate_term_index_exists(db):
     assert row and '(year, smt, grad_div)' in row['indexdef']
 
 
+def test_candidate_lookup_indexes_exist(db):
+    # 197 — 후보 과목마다 교과목명·교육과정을 점조회한다(architecture-review §10-3).
+    rows = {r['indexname']: r['indexdef'] for r in db.execute(
+        "SELECT indexname,indexdef FROM pg_indexes WHERE indexname IN "
+        "('ix_dc_v_subj_inf_curi_num','ix_dc_v_curri_inf_course')").fetchall()}
+    assert '(curi_num)' in rows.get('ix_dc_v_subj_inf_curi_num', '')
+    assert '(curri_year, curi_num, dept_cd)' in rows.get('ix_dc_v_curri_inf_course', '')
+
+
 # ── 정합 함수(§5-1) ───────────────────────────────────────────────────────
 
 def item(db, uid, cid):
@@ -376,7 +385,8 @@ def test_196_applies_over_existing_program_cells_and_reruns_noop():
             pid = new_program(conn, roadmap_entry='REQUIRED', care_types=['T1'])
             cell(conn, uid, 'IAP', 'auto-' + pid, 6, program_id=pid, entry='REQUIRED', origin_code='AUTO_PROGRAM')
         out = run_migrate(db)
-        assert out.strip() == 'Applied 196_roadmap_linked_cells.sql'
+        # 196 뒤 번호(197 인덱스 등)도 같은 실행에서 적용된다 — 196 이 들어갔는지만 본다.
+        assert out.strip().splitlines()[0] == 'Applied 196_roadmap_linked_cells.sql'
         with psycopg.connect(row_factory=dict_row, **db) as conn:
             rows = conn.execute('SELECT program_id,link_kind FROM dc.roadmap_item WHERE program_id IS NOT NULL').fetchall()
             assert rows == [{'program_id': pid, 'link_kind': 'PROGRAM'}]
