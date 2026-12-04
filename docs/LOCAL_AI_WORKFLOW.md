@@ -1,5 +1,13 @@
 # 로컬 개발과 CentOS 배포
 
+## 2026-12-04 로드맵 생성 재료·진단 재응시 거절 서버 배포 완료
+
+- 사용자 요청으로 직전 배포 이후 원격3커밋 `6f2c948`·`94311bf`·`f6983ac`을 확인하고 깨끗한 `f6983ac85b4a5ee7957d06460fcaddc5d94a5137` 아카이브에서 API·웹을 `roadmap-evidence-20261204`로 배포했다. 로드맵 축5칸 초과 스크롤·퀘스트 누적 그래프·재응시 대기 요청 거절·실제 수강/성장 기록 생성 재료 표시를 포함한다. source 생성기와 화면은 기존 `academic_courses` 및 성장 projection을 공유한다.
+- Astra가199의 CHECK 확장과 관련 API SQL/배포 절차를 승인했다. migration199 SHA256 `a2f512ad62d423624d518c0d9d0e4c4310636cac5c887ea2175f8136a99f1ee0`. 운영198 full backup을 별도 `dc_roadmap_evidence_20261204_test`에 복원해199 적용·runner 재실행 no-op·전체 업무표 count/multiset hash 보존을 확인했다. 변경은 diagnosis_retake_check와 원장199 추가뿐이며 기존198 체크섬·owner/ACL/index/metadata revision은 그대로다. 취소 이력이 생긴 뒤149 CHECK로 축소하거나 가짜 승인시각을 넣어 복구하지 않는다. 앱 복구는 직전 `growth-ui-20261204`와 확장된 DB199를 유지한다.
+- 사용자 테스트 생략 지시 전에 격리 관련56시험(재응시/퀘스트27+생성연계29)이 통과했고, rollback 전용 제약 시험에서 미승인 COUNSELOR 취소와 completed_attempt가 있는 취소 거부·미승인 STUDENT 거절 허용을 확인했다. 타입/Vite/API 빌드와 로컬 Docker 백업·199 적용·기동도 완료했다. 로컬 수강 근거 응답16과목/57ms/1843bytes, 복원본 dc_app API55과목/503.1ms/8830bytes에서 공용 생성기 결과 일치·익명401/학생403/다른 상담종류404를 확인했다. 복원본에서 인위적 DB read-only를 강제한 최초 호출은 기존 진단조회→연간자격 INSERT로 실패했으며, 테스트 DB의 정상 트랜잭션으로 확인했다. 원천/AI 생성 호출은 하지 않았다.
+- 운영은 nightly host flock→API drain→직전 full backup/restore-list→199→전표 hash/구조/원장 보존 확인→API·웹 healthy 기동 순서로 반영했다. 최종 서버 API84파일·199 SQL 체크섬·원장·전체8구역 구조가 로컬 릴리스와 일치했다. 복원본과 원본의 PostgreSQL 표현 차이는 이전 승인 `compare_release.py`의 제한된 비교 규칙만 사용했으며 새 예외를 추가하지 않았다. 사용자의 추가 테스트 생략 지시 후에는 운영 기능·화면 시험을 하지 않고 배포 기동/설정/로그/구조만 확인했다.
+- API·웹·DB·RAG·LLM healthy, nginx 정상, 새 API Traceback/ERROR/HTTP5xx0. sync `test-students-20261204`, runner/env/학생 registry/03:30KST·일요일 수강 포함 cron은 원본 바이트 그대로이며 crond active·host flock 해제를 확인했다. 서버 종료/이미지 정리/업무 데이터 재수집은 하지 않았다. 백업·승인·산출물·보존 결과·manifest는 `/opt/dreamcatch/ai/roadmap-evidence-20261204/`. Atlas 도구 미제공으로 공유 기억 조회·저장은 미수행이다.
+
 ## 2026-12-04 성장·퀘스트 및 누적 UI 서버 배포 완료
 
 - 사용자 요청으로 `ac70426` 이후 원격 `dev`의6커밋(`bf2a6f8`~`54abf07`)을 확인해 깨끗한 `54abf076442f0c62ab7a85a6154c3853f2de95ef` Git 아카이브에서 API·웹을 빌드하고 `growth-ui-20261204`로 배포했다. 상담기록 미리보기/모달 portal·선택 상자, 관리자 학생상세 성장·퀘스트 실데이터/기간 탭/그래프, 비교과 신청 대기 취소, 포트폴리오 공용 역량 패널을 포함한다. 다른 세션의 미추적 파일은 포함하지 않았다.
