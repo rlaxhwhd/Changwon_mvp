@@ -1,5 +1,13 @@
 # 로컬 개발과 CentOS 배포
 
+## 2026-12-04 수강 재료 무한 로딩 수정 서버 배포 완료
+
+- 사용자가 다른 세션의 완료된 변경 그대로 커밋·푸시·서버 배포를 지시하여 `a78df1305a08adea53ab8118231209841f09ba01`을 깨끗한 Git 아카이브에서 빌드하고 API·웹 `course-material-20261204`로 배포했다. 생성 패널의 수강 자료를 별도 `/ai/roadmap-courses/{identity}`에서 읽는다. 원인은 DB 지연이 아니라 근거 상담을 선택하지 못하면 기존 effect가 종료되어 요청 자체가 없는데 수강 로딩 표시가 유지되는 것이었다. 수정 전 EgoLite에서 portfolio 요청15ms만 있고 수강 요청0·목록0·로딩 유지 상태를 확인했다.
+- 새 조회는 require_staff/student_access 후 기존 생성기 `academic_courses`를 사용한다. 진단 상태·상담·AI 코멘트 조회를 거치지 않으며 생성/추천 권한은 바꾸지 않는다. 학생별 응답 키와 AbortController로 학생 전환/닫기 후 늦은 응답을 차단하고 로딩/빈 목록/오류를 구분한다. 기존 evidence 기본 응답의 courses는 유지하며 새 화면만 includeCourses=false로 중복 조회를 피한다.
+- 추가 작업 중단 지시 전에 관련 격리5시험이 통과했다(상담 없는 조회·접근 범위·빈 목록·기존 응답 호환/중복 조회 방지·공용 수강 필터). 첫 시험 과목번호의 길이 초과는 합성 키 길이만 수정했다. 이후 사용자 지시대로 추가 기능/화면 시험을 수행하지 않았다. 배포용 타입/Vite/API 빌드, 로컬 Docker 백업·199 no-op·기동과 서버 기동/설정/로그 확인만 수행했다. 운영 수정 후 수강 표시 시간은 측정하지 않았으므로 수치 개선을 주장하지 않는다.
+- 신규 migration/schema/원천 수집/학생 이관은 없다. 서버 직전 전체 DB dump/restore-list와 compose를 보관하고 API·웹만 교체했다. API84파일·199 원장/SQL 체크섬·구조는 릴리스와 일치한다. API·웹·DB·RAG·LLM healthy, nginx 정상, 새 API Traceback/ERROR/HTTP5xx0. sync test-students-20261204·registry·runner/env·03:30KST/일요일 수강 포함 cron은 원본 그대로이고 crond active다.
+- 산출물·백업·manifest는 `/opt/dreamcatch/ai/course-material-20261204/`. 복구는 보관 compose와 API·웹 직전 roadmap-evidence-20261204를 사용하며 DB199/테스트 학생 보존 설정은 유지한다. 서버 종료·이미지 정리는 하지 않았다. Atlas 도구 미제공으로 공유 기억 조회·저장은 수행하지 못했다.
+
 ## 2026-12-04 로드맵 생성 재료·진단 재응시 거절 서버 배포 완료
 
 - 사용자 요청으로 직전 배포 이후 원격3커밋 `6f2c948`·`94311bf`·`f6983ac`을 확인하고 깨끗한 `f6983ac85b4a5ee7957d06460fcaddc5d94a5137` 아카이브에서 API·웹을 `roadmap-evidence-20261204`로 배포했다. 로드맵 축5칸 초과 스크롤·퀘스트 누적 그래프·재응시 대기 요청 거절·실제 수강/성장 기록 생성 재료 표시를 포함한다. source 생성기와 화면은 기존 `academic_courses` 및 성장 projection을 공유한다.
