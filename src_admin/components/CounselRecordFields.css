@@ -58,9 +58,16 @@
 .psych-journal-gap { margin-top: 16px !important; }
 .psych-journal-summary dl > .is-wide { grid-column: 1 / -1; }
 .psych-journal-summary dd { white-space: pre-wrap; overflow-wrap: anywhere; }
-.counsel-record-preview-block { margin-top: 20px; }
-.counsel-record-preview-block h3 { font-size: 14px; }
-.counsel-record-preview-block p { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 13px; line-height: 1.7; }
+/* 미리보기 — 입력 화면의 카드(.counsel-template-card)와 같은 모양으로 섹션을 나눈다 */
+.counsel-record-preview { max-height: min(calc(100vh - 120px), 760px); }
+.counsel-record-preview .admin-modal-body { display: grid; gap: 14px; background: #f7f9fc; }
+.counsel-record-preview .admin-field-hint { margin: 0; }
+.counsel-template-summary { display: grid; gap: 14px; }
+.counsel-template-summary dl { margin: 0; background: #fff; }
+.counsel-template-summary > section, .counsel-record-preview-block { border: 1px solid #dfe5ee; border-radius: 9px; padding: 16px 18px; background: #fff; }
+.counsel-template-summary > section > dl { padding: 0; border: 0; }
+.counsel-template-summary > section h3, .counsel-record-preview-block h3 { margin: 0 0 10px; font-size: 14px; font-weight: 700; color: var(--color-title, #243247); }
+.counsel-template-summary > section p, .counsel-record-preview-block p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 13px; line-height: 1.7; }
 @container (max-width: 560px) {
   .counsel-template-meta, .counsel-template-type, .counsel-template-notes, .counsel-template-ratings, .counsel-template-content { grid-template-columns: 1fr; }
   .counsel-template-ratings { gap: 10px; }

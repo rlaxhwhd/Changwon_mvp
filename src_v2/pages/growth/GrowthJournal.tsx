@@ -367,14 +367,6 @@ export default function GrowthJournal() {
           </div>
         </div>
       </div>
-
-      {/* Floating Help */}
-      <div className="gj-float">
-        <span className="gj-float-label">도움이 필요하세요?</span>
-        <button className="gj-float-btn">
-          1:1 상담 신청하기 <i className="fa-solid fa-chevron-right" />
-        </button>
-      </div>
     </div>
   )
 }

@@ -1,5 +1,6 @@
 import { LuX } from 'react-icons/lu'
 import { useEffect } from 'react'
+import { createPortal } from 'react-dom'
 import type { ReactNode } from 'react'
 
 type AdminModalProps = {
@@ -19,7 +20,8 @@ export default function AdminModal({ children, title, onClose, size = 'lg', clas
     return () => window.removeEventListener('keydown', handleKeyDown)
   }, [onClose])
 
-  return (
+  // body 로 띄운다 — 부모에 container-type·transform 이 있으면 fixed 가 그 상자 기준이 되어 모달 머리가 잘린다
+  return createPortal(
     <div className="admin-modal-overlay" role="presentation" onMouseDown={onClose}>
       <section
         className={`admin-modal admin-modal-${size} ${className}`}
@@ -36,6 +38,7 @@ export default function AdminModal({ children, title, onClose, size = 'lg', clas
         </header>
         <div className="admin-modal-body">{children}</div>
       </section>
-    </div>
+    </div>,
+    document.body,
   )
 }

@@ -193,7 +193,7 @@ export default function CounselReserveModal({
 
       {!readOnly && topicOptions && <div className="crm-section">
         <label htmlFor="crm-topic" className="crm-section-title">상담 주제</label>
-        <select id="crm-topic" className="crm-textarea" value={topicCode} onChange={e => setTopicCode(e.target.value)} disabled={saving}>
+        <select id="crm-topic" className="crm-textarea crm-input" value={topicCode} onChange={e => setTopicCode(e.target.value)} disabled={saving}>
           <option value="">상담 주제를 선택하세요</option>
           {topicOptions.map(topic => <option key={topic.code} value={topic.code}>{topic.label}</option>)}
         </select>

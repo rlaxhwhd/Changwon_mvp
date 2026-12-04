@@ -16,7 +16,7 @@ export default function CounselRecordPreview({ template, psychJournal, summary, 
   const [open, setOpen] = useState(false)
   return <>
     <button type="button" className="admin-btn admin-btn-ghost" disabled={disabled} onClick={() => setOpen(true)}>상담일지 미리보기</button>
-    {open && <AdminModal title="상담일지 미리보기" onClose={() => setOpen(false)}>
+    {open && <AdminModal title="상담일지 미리보기" className="counsel-record-preview" onClose={() => setOpen(false)}>
       <p className="admin-field-hint">현재 입력한 내용입니다. 아직 저장되지 않은 변경사항이 포함될 수 있습니다.</p>
       <CounselTemplateSummary template={template} />
       <PsychJournalSummary journal={psychJournal} />
