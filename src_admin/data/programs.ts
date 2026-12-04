@@ -364,6 +364,12 @@ export async function applyToProgram(
   await refreshProgram(programId)
 }
 
+/** 학생 본인 신청 취소 — 선발된 신청은 서버가 409 로 거절한다(담당자에게 요청). 신청 행은 지우지 않고 취소로 남는다. */
+export async function cancelMyProgramApplication(programId: string): Promise<void> {
+  await api(`/programs/${encodeURIComponent(programId)}/applications/mine`, { method: 'DELETE' })
+  await refreshProgram(programId)
+}
+
 /**
  * 신청자 출석 상태 변경. 노쇼로 바뀌면 벌점을 부여하고 해제하면 되돌린다 —
  * 판정과 기록은 서버가 한 트랜잭션에서 처리한다.

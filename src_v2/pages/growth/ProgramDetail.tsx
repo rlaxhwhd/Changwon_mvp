@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { useParams } from 'react-router-dom'
 import ProgramApplyModal from '../../components/ProgramApplyModal'
 import {
-  applyToProgram, getProgramById, isProgramClosed, isProgramUpcoming, isRoundClosed, isRoundFull, isRoundUpcoming, programRounds,
+  applyToProgram, cancelMyProgramApplication, getProgramById, isProgramClosed, isProgramUpcoming, isRoundClosed, isRoundFull, isRoundUpcoming, programRounds,
 } from '../../../src_admin/data/programs'
 import type { ProgramRound } from '../../../src_admin/data/schema/program'
 import ProgramNotice from './ProgramNotice'
@@ -84,6 +84,17 @@ export default function ProgramDetail() {
       .finally(() => setSaving(false))
   }
 
+  // 신청 취소 — 내가 신청했고 아직 선발 대기인 신청에만 보인다. 선발·탈락·취소된 신청에는 없다.
+  const cancellable = !!participation && !participation.cancelledAt && participation.selection === 'PENDING'
+  const handleCancel = () => {
+    if (saving || !program || !window.confirm(`«${program.title}» 신청을 취소할까요?`)) return
+    setSaving(true)
+    cancelMyProgramApplication(programId)
+      .catch((error: unknown) =>
+        window.alert(error instanceof Error ? error.message : '신청을 취소하지 못했습니다.'))
+      .finally(() => setSaving(false))
+  }
+
   if (!program) return (
     <div role={loadError ? 'alert' : 'status'}>
       <p>{loadError || '프로그램을 불러오는 중…'}</p>
@@ -112,6 +123,11 @@ export default function ProgramDetail() {
             >
               {loading ? '신청 상태 확인 중…' : closed ? '신청 마감' : upcoming ? '접수 예정' : saving ? '신청 중…' : multi ? '회차 선택 후 신청' : '신청하기'}
             </button>}
+            {!loadError && !loading && cancellable && (
+              <button type="button" className="jd-apply-btn jd-apply-btn-ghost" disabled={saving} onClick={handleCancel}>
+                {saving ? '취소 중…' : '신청 취소'}
+              </button>
+            )}
             {applied && (
               <p className="pn-applied-toast" role="status">신청이 완료되었습니다.</p>
             )}
