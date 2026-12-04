@@ -13,6 +13,7 @@ import { roadmapEnvelope } from '../../shared/roadmapStore'
 import { useStore } from '../../shared/useRoadmapStore'
 import { api, queryString } from '../../shared/api'
 import AiProgressModal from '../../shared/AiProgressModal'
+import '../../src_v2/components/RoadmapAxisBoard.css'
 import './RoadmapCreatePanel.css'
 
 // ─────────────────────────────────────────────────────────────────────────
@@ -32,16 +33,6 @@ import './RoadmapCreatePanel.css'
 interface EvidenceCourse { name: string | null; term: string; comdiv: string | null; state: 'PASSED' | 'ENROLLED' }
 
 interface RoadmapEvidence { aiJournal: string; diagnosisComments: string[] }
-
-/** 이수구분(학사 원값 「균형교양-사회와문화」 등) → 태그 색·짧은 라벨. 새 색을 만들지 않고 시안의 4종에 매핑한다. */
-function comdivTag(label: string | null): { cls: string; text: string } {
-  if (!label) return { cls: 'is-etc', text: '기타' }
-  const text = label.split('-')[0]
-  if (label.startsWith('전공필수')) return { cls: 'is-req', text }
-  if (label.startsWith('전공')) return { cls: 'is-sel', text }
-  if (label.includes('교양')) return { cls: 'is-lib', text }
-  return { cls: 'is-etc', text }
-}
 
 /** 성장 기록 칸 — 3건까지 보이고 나머지는 건수로 줄인다. */
 function SpecValues({ items, empty }: { items: { key: string; text: string }[] | null; empty: string }) {
@@ -82,14 +73,23 @@ function AirIcon({ name, className = '' }: { name: keyof typeof ICON_PATHS; clas
   )
 }
 
+/** 로드맵 핵심역량 칸(RoadmapAxisBoard 의 rab-cell)과 같은 모양 — 추론 근거(why) 줄은 없다. 이수는 완료 칸처럼 체크된다. */
 function CourseLine({ row }: { row: EvidenceCourse }) {
-  const tag = comdivTag(row.comdiv)
+  const passed = row.state === 'PASSED'
   return (
-    <div className="air-course">
-      <span className="air-course-code">{row.term}</span>
-      <span className="air-course-name" title={row.name ?? ''}>{row.name ?? '과목명 없음'}</span>
-      <span className={`air-tag ${tag.cls}`} title={row.comdiv ?? ''}>{tag.text}</span>
-      <span className={`air-course-cr${row.state === 'ENROLLED' ? ' is-now' : ''}`}>{row.state === 'ENROLLED' ? '수강 중' : '이수'}</span>
+    <div className={`rab-cell${passed ? ' is-done' : ''}`}>
+      <span className="rab-cell-box" aria-hidden="true" />
+      <span className="rab-cell-copy">
+        <b title={row.name ?? ''}>{row.name ?? '과목명 없음'}</b>
+        <span className="rab-cell-meta">
+          <span className="rab-kind">강의</span>
+          <span>{row.term.replace('-', '년 ')}학기</span>
+          {row.comdiv && <span>{row.comdiv}</span>}
+        </span>
+      </span>
+      <span className="rab-cell-side">
+        <span className={`rab-cell-status${passed ? '' : ' is-planned'}`}>{passed ? '이수' : '수강 중'}</span>
+      </span>
     </div>
   )
 }
