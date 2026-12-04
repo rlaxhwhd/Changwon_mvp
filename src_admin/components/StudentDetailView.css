@@ -1511,17 +1511,41 @@
 }
 .sdv .sdv-id-photo img { display: block; width: 100%; height: 100%; object-fit: cover; }
 
-/* 성장·퀘스트 탭 — 아이콘 타일 없이 값과 보조 설명만 둔다 */
-.sdv .sdv-growth-foot { display: block; color: var(--muted-foreground); font-size: 12px }
-.sdv .sdv-quest-list { list-style: none; margin: 0; padding: 0 }
-.sdv .sdv-quest-list li { display: grid; grid-template-columns: auto minmax(0, 1fr) 120px 48px auto; align-items: center; gap: 12px; padding: 11px 0; border-bottom: 1px solid var(--border); font-size: 13px }
-.sdv .sdv-quest-list li:last-child { border-bottom: 0 }
-.sdv .sdv-quest-list b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
-.sdv .sdv-quest-count { color: var(--muted-foreground); font-size: 12px; text-align: right; font-variant-numeric: tabular-nums }
+/* ── 성장·퀘스트 탭 ─────────────────────────────────────────────────────────
+   아이콘 타일 대신 카드 윗선 색과 진행 막대로 지표를 구분한다(학생 퀘스트 보드와 같은 정보 구성). */
+.sdv .sdv-growth-stats .stat-card { min-height: 0; border-top: 3px solid var(--tone, var(--blue)) }
+.sdv .sdv-growth-stat.is-blue { --tone: var(--blue); --tone-ink: var(--on-blue, #1a5fcc) }
+.sdv .sdv-growth-stat.is-green { --tone: var(--mint); --tone-ink: var(--on-green, #157a52) }
+.sdv .sdv-growth-stat.is-amber { --tone: var(--amber); --tone-ink: #b45309 }
+.sdv .sdv-growth-stat.is-violet { --tone: var(--violet); --tone-ink: var(--violet) }
+.sdv .sdv-growth-stat .stat-value { margin: 14px 0 2px; color: var(--tone-ink) }
+.sdv .sdv-growth-stat .stat-value small { color: var(--muted-foreground) }
+.sdv .sdv-growth-sub { display: block; font-size: 12px; font-weight: 600; color: var(--card-foreground) }
+.sdv .sdv-growth-foot { display: block; margin-top: 8px; color: var(--muted-foreground); font-size: 12px }
+.sdv .sdv-growth-meter { display: block; height: 6px; margin-top: 12px; border-radius: 6px; background: var(--muted); overflow: hidden }
+.sdv .sdv-growth-meter i { display: block; height: 100%; border-radius: inherit; background: var(--tone, var(--blue)); transition: width 500ms ease }
+
+.sdv .sdv-quest-tabs { margin-bottom: 14px }
+.sdv .sdv-quest-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px }
+.sdv .sdv-quest-list li { display: grid; grid-template-columns: 32px minmax(0, 1fr) auto; gap: 14px; align-items: start; padding: 14px 16px; border: 1px solid var(--border); border-radius: 10px; background: var(--card) }
+.sdv .sdv-quest-list li.is-done { background: color-mix(in srgb, var(--mint) 6%, var(--card)); border-color: color-mix(in srgb, var(--mint) 35%, var(--border)) }
+.sdv .sdv-quest-mark { width: 32px; height: 32px; display: grid; place-items: center; border-radius: 50%; background: var(--blue-soft, #e8f1ff); color: var(--on-blue, #1a5fcc); font-size: 13px; font-weight: 800 }
+.sdv .is-done .sdv-quest-mark { background: var(--mint); color: #fff }
+.sdv .sdv-quest-copy b { display: block; font-size: 14px; font-weight: 700; color: var(--card-foreground) }
+.sdv .sdv-quest-copy p { margin: 4px 0 0; font-size: 12px; line-height: 1.55; color: var(--muted-foreground) }
+.sdv .sdv-quest-progress { display: flex; align-items: center; gap: 10px; margin-top: 10px }
+.sdv .sdv-quest-progress .sdv-growth-meter { flex: 1; margin: 0 }
+.sdv .is-done .sdv-quest-progress .sdv-growth-meter i { background: var(--mint) }
+.sdv .sdv-quest-progress small { flex: none; font-size: 12px; color: var(--muted-foreground); font-variant-numeric: tabular-nums }
+.sdv .sdv-quest-side { display: grid; justify-items: end; gap: 6px }
+.sdv .sdv-quest-side small { font-size: 12px; font-weight: 700; color: var(--on-blue, #1a5fcc) }
+.sdv .sdv-quest-graph .qb-chart-tools strong { color: var(--card-foreground) }
+.sdv .sdv-quest-graph .qb-growth-chart { max-height: 230px }
+
 .sdv .sdv-spec-list { margin: 0; display: grid; gap: 16px }
-.sdv .sdv-spec-list dt { margin-bottom: 6px; font-size: 12px; font-weight: 700; color: var(--muted-foreground) }
-.sdv .sdv-spec-list dt small { margin-left: 4px; font-weight: 500 }
-.sdv .sdv-spec-list dd { margin: 0; padding: 8px 0; border-top: 1px solid var(--border); display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; font-size: 13px }
+.sdv .sdv-spec-list dt { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; font-size: 13px; font-weight: 700; color: var(--card-foreground) }
+.sdv .sdv-spec-list dd { margin: 0; padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; font-size: 13px }
+.sdv .sdv-spec-list dd + dd { margin-top: 6px }
 .sdv .sdv-spec-list dd b { font-weight: 600 }
 .sdv .sdv-spec-list dd span { grid-column: 1; color: var(--muted-foreground); font-size: 12px }
 .sdv .sdv-spec-list dd small { grid-column: 2; grid-row: 1; color: var(--muted-foreground); font-size: 12px }

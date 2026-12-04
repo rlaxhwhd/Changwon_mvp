@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import type { QuestGrowthDay } from '../../shared/quests'
+import './QuestGrowthChart.css'
 
 export default function QuestGrowthChart({ days }: { days: QuestGrowthDay[] }) {
   const [range, setRange] = useState(30)

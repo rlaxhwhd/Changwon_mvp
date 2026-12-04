@@ -1,0 +1,23 @@
+/* 퀘스트 성장 그래프 — 학생 퀘스트 보드와 교직원 학생상세가 같이 쓴다.
+   admin 에는 --qb-* 토큰이 없으므로 공용 토큰으로 내려간다(var 폴백 필수). */
+.qb-chart-tools { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.qb-chart-tools strong { font-size: 25px; letter-spacing: -.025em; }
+.qb-chart-tools strong small { color: var(--blue); font-size: 13px; }
+.qb-chart-tools p { font-size: 12px; color: var(--qb-sub, var(--muted-foreground, #6b7280)); margin: 4px 0 0; }
+.qb-chart-ranges { display: flex; gap: 3px; padding: 3px; background: var(--muted, #f1f3f6); border-radius: 8px; }
+.qb-chart-ranges button { border: 0; border-radius: 6px; padding: 6px 9px; background: transparent; color: var(--qb-sub, var(--muted-foreground, #6b7280)); font-size: 12px; cursor: pointer; }
+.qb-chart-ranges button[aria-pressed=true] { color: var(--blue); background: var(--card, #fff); font-weight: 700; }
+.qb-growth-chart { display: block; width: 100%; margin-top: 15px; overflow: visible; }
+.qb-growth-chart text { fill: var(--qb-sub, var(--muted-foreground, #6b7280)); font-size: 10px; }
+.qb-chart-grid { stroke: var(--qb-border, var(--border, #e2e6ec)); stroke-dasharray: 3 4; }
+.qb-chart-area { fill: var(--blue); opacity: .07; }
+.qb-chart-line { fill: none; stroke: var(--blue); stroke-width: 2; stroke-linejoin: round; }
+.qb-chart-point { fill: var(--blue); stroke: var(--card, #fff); stroke-width: 1; }
+.qb-chart-empty { color: var(--qb-sub, var(--muted-foreground, #6b7280)); font-size: 12px; line-height: 1.7; margin-top: 14px !important; }
+.qb-chart-details { margin-top: 16px; border-top: 1px solid var(--qb-border, var(--border, #e2e6ec)); padding-top: 12px; font-size: 12px; }
+.qb-chart-details summary { cursor: pointer; color: var(--blue); }
+.qb-chart-details > div { max-height: 190px; overflow: auto; margin-top: 12px; }
+.qb-chart-details table { border-collapse: collapse; width: 100%; }
+.qb-chart-details th, .qb-chart-details td { padding: 6px 0; text-align: left; border-bottom: 1px solid var(--qb-border, var(--border, #e2e6ec)); }
+.qb-chart-details th:last-child, .qb-chart-details td:last-child { text-align: right; }
+.qb-chart-details .qb-sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }

@@ -135,26 +135,6 @@
 .qb-growth-summary { margin-top: 28px; border-top: 1px solid var(--qb-border); padding-top: 20px; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px; font-size: 13px; }
 .qb-growth-summary strong { color: var(--blue); font-size: 18px; }
 .qb-growth-summary p { flex-basis: 100%; color: var(--qb-sub); font-size: 12px; line-height: 1.7; }
-.qb-chart-tools { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
-.qb-chart-tools strong { font-size: 25px; letter-spacing: -.025em; }
-.qb-chart-tools strong small { color: var(--blue); font-size: 13px; }
-.qb-chart-tools p { font-size: 12px; color: var(--qb-sub); margin-top: 4px; }
-.qb-chart-ranges { display: flex; gap: 3px; padding: 3px; background: var(--muted); border-radius: 8px; }
-.qb-chart-ranges button { border: 0; border-radius: 6px; padding: 6px 9px; background: transparent; color: var(--qb-sub); font-size: 12px; }
-.qb-chart-ranges button[aria-pressed=true] { color: var(--blue); background: var(--card); font-weight: 700; }
-.qb-growth-chart { display: block; width: 100%; margin-top: 15px; overflow: visible; }
-.qb-growth-chart text { fill: var(--qb-sub); font-size: 10px; }
-.qb-chart-grid { stroke: var(--qb-border); stroke-dasharray: 3 4; }
-.qb-chart-area { fill: var(--blue); opacity: .07; }
-.qb-chart-line { fill: none; stroke: var(--blue); stroke-width: 2; stroke-linejoin: round; }
-.qb-chart-point { fill: var(--blue); stroke: var(--card); stroke-width: 1; }
-.qb-chart-empty { color: var(--qb-sub); font-size: 12px; line-height: 1.7; margin-top: 14px !important; }
-.qb-chart-details { margin-top: 16px; border-top: 1px solid var(--qb-border); padding-top: 12px; font-size: 12px; }
-.qb-chart-details summary { cursor: pointer; color: var(--blue); }
-.qb-chart-details > div { max-height: 190px; overflow: auto; margin-top: 12px; }
-.qb-chart-details table { border-collapse: collapse; width: 100%; }
-.qb-chart-details th, .qb-chart-details td { padding: 6px 0; text-align: left; border-bottom: 1px solid var(--qb-border); }
-.qb-chart-details th:last-child, .qb-chart-details td:last-child { text-align: right; }
 .qb-growth-levels { flex-basis: 100%; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 0; }
 .qb-growth-levels > div { border: 1px solid var(--qb-border); border-radius: 10px; padding: 10px 12px; }
 .qb-growth-levels dt { color: var(--qb-sub); font-size: 12px; }
