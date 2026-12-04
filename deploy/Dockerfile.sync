@@ -22,7 +22,7 @@ RUN pip install --no-cache-dir --require-hashes --no-deps -r /tmp/requirements-s
 
 # Same layout as the repository (scripts resolve ROOT = parents[2] = /app).
 WORKDIR /app
-COPY scripts/nightly_sync.py scripts/sync_academic.py scripts/sync_eco_competency.py backend/scripts/
+COPY scripts/nightly_sync.py scripts/sync_academic.py scripts/sync_eco_competency.py scripts/sync_test_students.py backend/scripts/
 COPY academic/source_columns.json academic/counselor_columns.json academic/dc_view_columns.json backend/academic/
 COPY eco/vendor_view_columns.json backend/eco/
 

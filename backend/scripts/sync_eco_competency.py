@@ -478,9 +478,11 @@ def _diff_plan_counts(pg, name):
     return dict(deleted=deleted, updated=updated, inserted=inserted)
 
 
-def stage_and_check(pg, vendor, expected_titles):
+def stage_and_check(pg, vendor, expected_titles, registry=None):
     """Read the vendor into temp tables and run every check that decides publication. Raises Abort; never partial."""
     from psycopg import sql
+    from sync_test_students import validate_current, source_absent, source_count, merge
+    validate_current(pg, registry)
     stager = Stager(pg)
     vendor.read(stager)
     if set(stager.streamed) != set(VENDOR_VIEWS):
@@ -491,11 +493,12 @@ def stage_and_check(pg, vendor, expected_titles):
         rows[view] = pg.execute(sql.SQL('SELECT count(*) FROM {}').format(stage)).fetchone()[0]
         if rows[view] != stager.streamed[view]:
             raise Abort('STAGE_COUNT')
+        source_absent(pg, stage, COPY_TABLES[view], registry)
         key = sql.SQL(',').join(map(_ident, COPY_KEYS[view]))
         if pg.execute(sql.SQL('SELECT count(*) FROM (SELECT 1 FROM {} GROUP BY {} HAVING count(*) > 1) d')
                       .format(stage, key)).fetchone()[0]:
             raise Abort('KEY_DUPLICATE')
-        current = pg.execute(sql.SQL('SELECT count(*) FROM {}').format(_ident(*COPY_TABLES[view]))).fetchone()[0]
+        current = source_count(pg, COPY_TABLES[view], registry)
         if current and not rows[view]:
             raise Abort('ZERO_ROWS', previousRows=current)
         if current and rows[view] < current * 0.8:
@@ -514,6 +517,20 @@ def stage_and_check(pg, vendor, expected_titles):
     report.update(academic_match(pg, students))
     report.update(viewRows={v: rows[v] for v in VENDOR_VIEWS}, jsonUnparsable=dict(sorted(stager.json_bad.items())),
                   columnTypeChanges=stager.column_type_changes)
+    if registry is not None:
+        # Verify the original vendor snapshot first. Preserve test data before publication,
+        # so its applications and scores never disappear between source commits.
+        if pg.execute(sql.SQL('''SELECT count(*) FROM eco.vw_eco_roadmap_application a
+          JOIN eco.vw_eco_roadmap_program_topic old ON old.program_id=a.program_id AND old.topic_id=a.topic_id
+          WHERE a.student_id=ANY(%s) AND NOT EXISTS (SELECT 1 FROM {} p
+          WHERE p.program_id=a.program_id AND p.topic_id=a.topic_id)''').format(_ident(STAGES[VENDOR_VIEWS[0]])),
+                      (list(registry.ids),)).fetchone()[0]:
+            raise ValueError('TEST_STUDENT_PROGRAM_REFERENCE_MISSING')
+        fixtures = {}
+        for name in (VENDOR_VIEWS[1], POINTS):
+            fixtures[name] = merge(pg, _ident(STAGES[name]), COPY_TABLES[name], registry)
+            rows[name] += fixtures[name]['rows']
+        report['testFixtures'] = fixtures
     return rows, report, title_rows
 
 
@@ -566,13 +583,14 @@ def run(args, vendor, pg, expected_titles, out=print, on_publish=None):
     started = datetime.now(timezone.utc)
     locked = False
     try:
-        if args.publish:
+        if args.publish or getattr(args, 'test_student_registry', None) is not None:
             locked = pg.execute(LOCK_SQL).fetchone()[0]
             if not locked:
                 raise Abort('LOCK_BUSY')
             if expected_titles is None:
                 raise Abort('TITLES_NOT_PINNED')
-        rows, report, title_rows = stage_and_check(pg, vendor, expected_titles)
+        rows, report, title_rows = stage_and_check(pg, vendor, expected_titles,
+                                                  getattr(args, 'test_student_registry', None))
         if not args.publish:
             plan = {name: _diff_plan_counts(pg, name) for name in (*VENDOR_VIEWS, POINTS)}
             report = dict(report, planned=plan)

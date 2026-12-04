@@ -153,7 +153,8 @@ class Runner:
         return eco.LazyVendor(lambda: eco.read_vendor_env(args.vendor_env_file), args.vendor_database)
 
     def eco_sync(self, vendor, conn, args, hook):
-        return eco.run(SimpleNamespace(publish=not args.dry_run), vendor, conn, eco.EXPECTED_TITLES,
+        return eco.run(SimpleNamespace(publish=not args.dry_run,
+                       test_student_registry=getattr(args, 'test_student_registry', None)), vendor, conn, eco.EXPECTED_TITLES,
                        out=lambda *_: None, on_publish=hook)
 
 
@@ -235,6 +236,8 @@ def run_source(conn, source, args, plan, runner, out):
 
 
 def orchestrate(conn, args, runner=None, out=print):
+    from sync_test_students import load_registry
+    args.test_student_registry = load_registry(getattr(args, 'test_students_file', None))
     runner = runner or Runner()
     academic.configure_dc_views()
     selected = args.rearm_auth or args.only
@@ -256,6 +259,8 @@ def parser():
     academic.add_target_arguments(p)
     p.add_argument('--vendor-env-file', type=Path, required=True)
     p.add_argument('--vendor-database', default='coursemos')
+    p.add_argument('--test-students-file', type=Path,
+                   help='Operator-owned registry of synthetic student ids to retain during source publication')
     return p
 
 

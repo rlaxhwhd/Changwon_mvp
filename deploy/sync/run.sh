@@ -15,7 +15,10 @@ case "${1:-}" in
   *) echo 'usage: run.sh daily|weekly' >&2; exit 64 ;;
 esac
 . /opt/dreamcatch/sync/sync.env
-: "${SYNC_IMAGE:?}" "${SYNC_NETWORK:?}" "${PG_SECRET_FILE:?}"
+: "${SYNC_IMAGE:?}" "${SYNC_NETWORK:?}" "${PG_SECRET_FILE:?}" "${SYNC_TEST_STUDENTS_FILE:?}"
+# Explicit retention configuration is mandatory on this server; missing files must
+# stop before a source is contacted, rather than silently delete synthetic rows.
+test -s "$SYNC_TEST_STUDENTS_FILE" || { echo 'test student registry missing' >&2; exit 78; }
 mkdir -p /opt/dreamcatch/logs/sync
 exec docker run --rm --name "dreamcatch-sync-$1" \
   --network "$SYNC_NETWORK" \
@@ -24,5 +27,6 @@ exec docker run --rm --name "dreamcatch-sync-$1" \
   -v /opt/dreamcatch/secrets/sync/oracle_password:/run/secrets/oracle_password:ro \
   -v /opt/dreamcatch/secrets/sync/eco_vendor.env:/run/secrets/eco_vendor.env:ro \
   -v "$PG_SECRET_FILE":/run/secrets/postgres_password:ro \
-  "$SYNC_IMAGE" --plan "$1" --pg-host db \
+  -v "$SYNC_TEST_STUDENTS_FILE":/run/config/test-students.json:ro \
+  "$SYNC_IMAGE" --plan "$1" --pg-host db --test-students-file /run/config/test-students.json \
   >> "/opt/dreamcatch/logs/sync/$(date +%F)-$1.log" 2>&1

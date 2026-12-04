@@ -377,6 +377,9 @@ def _cohort_filter(target, view, stage, key, cohort_staged):
 
 
 def _sync_dc_views(source, target, args, log, on_publish):
+    from sync_test_students import TABLES, validate_current, source_absent, source_count, merge
+    registry = getattr(args, 'test_student_registry', None)
+    validate_current(target, registry)
     plan = getattr(args, 'plan', 'weekly')
     started = datetime.now(timezone.utc)
     previous = previous_dc_report(target)
@@ -431,6 +434,8 @@ def _sync_dc_views(source, target, args, log, on_publish):
                     copied_rows += 1
         if (copied, copied_rows) != (total, count):
             raise SyncAbort('VERIFY_MISMATCH', 'STAGE_HASH', f'{key}: value verification failed; no data published')
+        fixture_table = ('academic', view[1].lower())
+        source_absent(target, stage, fixture_table, registry)
         cohort = view == COHORT_SOURCE or view in COHORT_VIEWS
         cohort_extra = {}
         if cohort:
@@ -440,8 +445,11 @@ def _sync_dc_views(source, target, args, log, on_publish):
             cohort_extra = dict(sourceRows=count, cohortExcluded=excluded)
             count -= excluded
         current = target.execute(sql.SQL('SELECT count(*) FROM {}').format(dest)).fetchone()[0]
-        if current and count < current * 0.8:
+        source_current = source_count(target, fixture_table, registry)
+        if source_current and count < source_current * 0.8:
             raise SyncAbort('ROW_DROP', 'ROW_DECREASE', f'{key}: unexpected >20% row decrease; no data published')
+        fixture = merge(target, stage, fixture_table, registry)
+        count += fixture['rows']
         digest_hex = format(total, '064x')
         # Cohort views always diff: an unchanged source can still publish a different set when an
         # enrolment status changes (graduation drops a pre-2014 student, re-admission brings one back).
@@ -450,6 +458,8 @@ def _sync_dc_views(source, target, args, log, on_publish):
         views[key] = dict(status='unchanged' if unchanged else 'published', rows=count, previous_rows=current,
                           sha256=digest_hex, verified=True, extract_seconds=round(extracted, 1),
                           total_seconds=round(time.monotonic() - began, 1), inserted=0, deleted=0, **cohort_extra)
+        if registry is not None and fixture_table in TABLES:
+            views[key]['testFixture'] = fixture
         staged.append(dict(view=view, key=key, stage=stage, dest=dest, rows=count, unchanged=unchanged,
                            hash=_hash_tables(view), inserted=0, deleted=0))
         log(f'{key}: {count} rows verified ({views[key]["status"]}, {extracted:.1f}s extract)')
