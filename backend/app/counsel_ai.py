@@ -137,7 +137,11 @@ def roadmap_evidence(identity: str, requestId: str, user=Depends(principal, scop
         reply = latest_comment(conn, body, student['intg_uid'], 'student', specific)
         if reply and not reply['stale']:
             comments.append(reply['text'])
-    return {'aiJournal': ((record or {}).get('template') or {}).get('aiJournal', ''), 'diagnosisComments': comments}
+    # 수강 이력은 생성기가 LLM 에 보내는 것과 같은 함수로 읽는다 — 화면에 보이는 재료가 실제 재료다.
+    from .roadmap_generator import academic_courses
+    now = conn.execute('SELECT now() AS t').fetchone()['t']
+    return {'aiJournal': ((record or {}).get('template') or {}).get('aiJournal', ''), 'diagnosisComments': comments,
+            'courses': academic_courses(conn, student['intg_uid'], now)}
 
 
 async def refresh_one():

@@ -20,7 +20,7 @@ import { STUDENTS, getCounselOwnerById, getStudentType, getStudentTypeMeta } fro
 import type { StudentData } from '../../src_v2/data/students'
 import { STUDENT_TYPE_MAP, areaOf, typeLabel } from '../../src_v2/data/careerProcess'
 import GrowthLoadNotice from '../../shared/GrowthLoadNotice'
-import { academicMajorText, growthEntries, growthState, type GrowthAcademicMajor, type GrowthEntry, type GrowthKind } from '../../shared/growthStore'
+import { academicMajorText, growthEntries, growthSpecDetail, growthState, type GrowthAcademicMajor, type GrowthKind } from '../../shared/growthStore'
 import { CATEGORY_LABEL, loadJournalEntries } from '../../src_v2/data/growthJournal'
 import { loadRosterStudent, rosterStudentOf, enrollStatusClass, studentTypeClass } from '../data/studentRoster'
 import type { RosterStudent } from '../data/studentRoster'
@@ -632,14 +632,7 @@ const SPEC_KINDS: { kind: GrowthKind; label: string }[] = [
   { kind: 'CERTIFICATE', label: '자격증' }, { kind: 'LANGUAGE', label: '어학' }, { kind: 'AWARD', label: '수상·공모전' },
   { kind: 'PROJECT', label: '프로젝트' }, { kind: 'SKILL', label: '보유 기술' },
 ]
-const contentText = (entry: GrowthEntry, field: string) =>
-  typeof entry.content[field] === 'string' ? entry.content[field] as string : ''
-
-function specDetail(entry: GrowthEntry): string {
-  if (entry.kind === 'PROJECT') return [contentText(entry, 'role'), contentText(entry, 'periodText')].filter(Boolean).join(' · ')
-  if (entry.kind === 'SKILL') return Number(entry.content.level) ? `숙련도 ${Number(entry.content.level)}` : ''
-  return [contentText(entry, 'language'), contentText(entry, 'issuer'), contentText(entry, 'scoreText')].filter(Boolean).join(' · ')
-}
+const specDetail = growthSpecDetail
 
 function useQuestSummary(studentId: string) {
   const [state, setState] = useState<{ data: QuestDashboard | null; error: string }>({ data: null, error: '' })

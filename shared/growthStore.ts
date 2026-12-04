@@ -47,6 +47,16 @@ export interface GrowthAcademicMajor {
   statusLabel: string | null
 }
 
+const contentText = (entry: GrowthEntry, field: string) =>
+  typeof entry.content[field] === 'string' ? entry.content[field] as string : ''
+
+/** 스펙 기록 한 줄 부가정보 — 교직원 학생상세·로드맵 생성 재료가 같이 쓴다. */
+export function growthSpecDetail(entry: GrowthEntry): string {
+  if (entry.kind === 'PROJECT') return [contentText(entry, 'role'), contentText(entry, 'periodText')].filter(Boolean).join(' · ')
+  if (entry.kind === 'SKILL') return Number(entry.content.level) ? `숙련도 ${Number(entry.content.level)}` : ''
+  return [contentText(entry, 'language'), contentText(entry, 'issuer'), contentText(entry, 'scoreText')].filter(Boolean).join(' · ')
+}
+
 /** 다전공 한 줄 — 「복수전공 경영학과 · 이수 중」. 학생 마이페이지와 교직원 학생상세가 같이 쓴다. */
 export function academicMajorText(major: GrowthAcademicMajor): string {
   return [`${major.typeLabel} ${major.majorName}`, major.statusLabel].filter(Boolean).join(' · ')

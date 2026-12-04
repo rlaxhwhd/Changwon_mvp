@@ -4,9 +4,7 @@ import { LuTarget } from 'react-icons/lu'
 import { typeLabel } from '../../src_v2/data/careerProcess'
 import { getHeadlineCompetency, getStudentCounselRequests } from '../../src_v2/data/students'
 import type { StudentData } from '../../src_v2/data/students'
-import { fetchAcademic, type AcademicSnapshot } from '../../src_v2/data/academic/repository'
-import { deriveSkillTree } from '../../src_v2/data/academic'
-import type { CourseRow } from '../../src_v2/data/academic'
+import { ensurePortfolio, growthSpecDetail, type GrowthEntry, type PortfolioDTO } from '../../shared/growthStore'
 import { getActiveCounselorId } from '../data/counselors'
 import { getRecordsByStudent } from '../data/counselRecords'
 import { cachedJobRecommendations, generateRoadmap, getStudentRoadmap, recommendJobs, type JobRecommendation } from '../data/roadmap'
@@ -30,13 +28,34 @@ import './RoadmapCreatePanel.css'
 // 흐름: 생성 재료 확인 → 목표 직무 직접 입력 → LLM 생성 → DB 초안 저장.
 // ─────────────────────────────────────────────────────────────────────────
 
-/** 교과 구분 → 태그 색. 새 색을 만들지 않고 시안이 정한 4종에 매핑한다. */
-function courseTagClass(courseCls: string): string {
-  if (courseCls === '전공필수') return 'is-req'
-  if (courseCls === '전공선택') return 'is-sel'
-  if (courseCls === '타학과') return 'is-etc'
-  return 'is-lib'
+/** 학사 수강 이력 한 줄 — 생성기가 LLM 에 보내는 academic_courses 와 같은 행이다. */
+interface EvidenceCourse { name: string | null; term: string; comdiv: string | null; state: 'PASSED' | 'ENROLLED' }
+
+interface RoadmapEvidence { aiJournal: string; diagnosisComments: string[]; courses: EvidenceCourse[] }
+
+/** 이수구분(학사 원값 「균형교양-사회와문화」 등) → 태그 색·짧은 라벨. 새 색을 만들지 않고 시안의 4종에 매핑한다. */
+function comdivTag(label: string | null): { cls: string; text: string } {
+  if (!label) return { cls: 'is-etc', text: '기타' }
+  const text = label.split('-')[0]
+  if (label.startsWith('전공필수')) return { cls: 'is-req', text }
+  if (label.startsWith('전공')) return { cls: 'is-sel', text }
+  if (label.includes('교양')) return { cls: 'is-lib', text }
+  return { cls: 'is-etc', text }
 }
+
+/** 성장 기록 칸 — 3건까지 보이고 나머지는 건수로 줄인다. */
+function SpecValues({ items, empty }: { items: { key: string; text: string }[] | null; empty: string }) {
+  if (!items) return <span>불러오는 중입니다.</span>
+  if (items.length === 0) return <span>{empty}</span>
+  return (
+    <>
+      {items.slice(0, 3).map(item => <span key={item.key} className="rcp-spec-item">{item.text}</span>)}
+      {items.length > 3 && <span>외 {items.length - 3}건</span>}
+    </>
+  )
+}
+
+const entryText = (entry: GrowthEntry) => [entry.title, growthSpecDetail(entry)].filter(Boolean).join(' · ')
 
 const ICON_PATHS: Record<string, ReactNode> = {
   spark: <><path d="M11 3l1.7 4.3L17 9l-4.3 1.7L11 15l-1.7-4.3L5 9l4.3-1.7z" /><path d="M18.5 14l.8 2 2 .8-2 .8-.8 2-.8-2-2-.8 2-.8z" /></>,
@@ -63,13 +82,14 @@ function AirIcon({ name, className = '' }: { name: keyof typeof ICON_PATHS; clas
   )
 }
 
-function CourseLine({ row }: { row: CourseRow }) {
+function CourseLine({ row }: { row: EvidenceCourse }) {
+  const tag = comdivTag(row.comdiv)
   return (
     <div className="air-course">
-      <span className="air-course-code">{row.code}</span>
-      <span className="air-course-name">{row.name}</span>
-      <span className={`air-tag ${courseTagClass(row.courseCls)}`}>{row.courseCls}</span>
-      <span className="air-course-cr">{row.credit}학점</span>
+      <span className="air-course-code">{row.term}</span>
+      <span className="air-course-name" title={row.name ?? ''}>{row.name ?? '과목명 없음'}</span>
+      <span className={`air-tag ${tag.cls}`} title={row.comdiv ?? ''}>{tag.text}</span>
+      <span className={`air-course-cr${row.state === 'ENROLLED' ? ' is-now' : ''}`}>{row.state === 'ENROLLED' ? '수강 중' : '이수'}</span>
     </div>
   )
 }
@@ -98,25 +118,22 @@ export default function RoadmapCreatePanel({
 }: RoadmapCreatePanelProps) {
   const [open, setOpen] = useState(regenerate)
   const [phase, setPhase] = useState<Phase>('flow')
-  const [snap, setSnap] = useState<AcademicSnapshot | null>(null)
-  const [loaded, setLoaded] = useState(false)
+  const [portfolio, setPortfolio] = useState<PortfolioDTO | null>(null)
+  const [portfolioError, setPortfolioError] = useState(false)
   const [targetRole, setTargetRole] = useState(roadmapEnvelope(student.id)?.roadmap?.targetRole ?? '')
   const [targetCompany, setTargetCompany] = useState(getStudentRoadmap(student.id)?.targetCompany ?? '')
   const generating = useRef(false)
 
-  // 학사 스냅샷은 펼칠 때 한 번만 읽는다(리포지토리가 async 라 화면이 비동기 흐름이다).
+  // 학생 성장 재료 — 학생상세·포트폴리오와 같은 projection(성장 기록 + 학사 확인 자격). 펼칠 때 읽는다.
   useEffect(() => {
     if (!open) return
     let alive = true
-    fetchAcademic(student.id)
-      .then(next => { if (alive) { setSnap(next); setLoaded(true) } })
-      .catch(() => { if (alive) { setSnap(null); setLoaded(true) } })
+    setPortfolioError(false)
+    ensurePortfolio(student.id)
+      .then(next => { if (alive) setPortfolio(next) })
+      .catch(() => { if (alive) setPortfolioError(true) })
     return () => { alive = false }
   }, [open, student.id])
-
-  const data = useMemo(
-    () => (snap ? deriveSkillTree(snap, student, getStudentCounselRequests(student.id)) : null),
-    [snap, student])
   // 기록 저장은 상담 스토어를 다시 읽고 dc:counsel-updated 를 낸다. 그 신호에 묶지 않으면
   // 같은 화면에서 방금 저장한 코멘트가 생성 재료에 안 보인다(다른 화면을 다녀와야 보였다).
   const counselRevision = useStore('dc:counsel-updated')
@@ -141,7 +158,7 @@ export default function RoadmapCreatePanel({
     [student.id, counselRequestId, regenerate, counselRevision],
   )
   const [generateError, setGenerateError] = useState('')
-  const [aiEvidence, setAiEvidence] = useState<{ aiJournal: string; diagnosisComments: string[] } | null>(null)
+  const [aiEvidence, setAiEvidence] = useState<RoadmapEvidence | null>(null)
   const [evidenceError, setEvidenceError] = useState('')
   // AI 분석은 진단 코멘트 여러 건 + AI 상담일지라 길다 — 10줄만 보이고 펼쳐서 본다.
   const analysisText = aiEvidence
@@ -159,7 +176,7 @@ export default function RoadmapCreatePanel({
     if (!open || !basisRequest) return
     const abort = new AbortController()
     setAiEvidence(null); setEvidenceError('')
-    void api<{ aiJournal: string; diagnosisComments: string[] }>(`/ai/roadmap-evidence/${encodeURIComponent(student.id)}?${queryString({ requestId: basisRequest.id })}`, { signal: abort.signal })
+    void api<RoadmapEvidence>(`/ai/roadmap-evidence/${encodeURIComponent(student.id)}?${queryString({ requestId: basisRequest.id })}`, { signal: abort.signal })
       .then(result => { if (!abort.signal.aborted) setAiEvidence(result) })
       .catch(e => { if (!abort.signal.aborted) setEvidenceError(e instanceof Error ? e.message : 'AI 근거를 불러오지 못했습니다.') })
     return () => abort.abort()
@@ -203,10 +220,17 @@ export default function RoadmapCreatePanel({
     }
   }
 
-  // 재료 2 — 수강했거나 수강 중인 과목만 재료로 쓴다.
-  const allCourses = data ? [...data.core.rows, ...data.expert.rows] : []
-  const takenCourses = allCourses.filter(row => row.done || row.inProgress).slice(0, 5)
-  const ownedCerts = data?.certification.rows.filter(cert => cert.owned) ?? []
+  // 재료 2 — 생성기가 보내는 학사 수강 이력(이수·이번 학기 수강 중). 수강 중을 먼저, 그다음 최근 학기 순.
+  const courses = useMemo(() => [...(aiEvidence?.courses ?? [])].sort((a, b) =>
+    Number(b.state === 'ENROLLED') - Number(a.state === 'ENROLLED') || b.term.localeCompare(a.term)), [aiEvidence])
+  const enrolledCount = courses.filter(row => row.state === 'ENROLLED').length
+  // 재료 3 — 성장 기록(자기 입력)과 학사·기관이 확인한 자격. 없으면 없다고 쓴다(0건을 지어내지 않는다).
+  const specItems = (entries: GrowthEntry[] | undefined) => portfolio
+    ? (entries ?? []).map(entry => ({ key: entry.id, text: entryText(entry) })) : portfolioError ? [] : null
+  const certItems = portfolio
+    ? [...portfolio.academicCerts.map(cert => ({ key: `a-${cert.certId}`, text: `${cert.label}${cert.acquiredAt ? ` (${cert.acquiredAt})` : ''}` })),
+       ...portfolio.certs.map(entry => ({ key: entry.id, text: entryText(entry) }))]
+    : portfolioError ? [] : null
 
   // ── 접힘 — 카드 가운데 생성 버튼 하나 ──────────────────────────────────
   if (!open) {
@@ -318,11 +342,19 @@ export default function RoadmapCreatePanel({
           </div>
           <div className="air-src-body">
             <section className="air-courses">
-              <h4>나의 수강 강의</h4>
-              {takenCourses.map(row => <CourseLine key={row.code} row={row} />)}
-              {takenCourses.length === 0 && (
+              <h4>
+                나의 수강 강의
+                {courses.length > 0 && <span className="rcp-course-count">{courses.length}과목{enrolledCount > 0 ? ` · 수강 중 ${enrolledCount}` : ''}</span>}
+              </h4>
+              {courses.length > 0 && (
+                <div className="rcp-course-list">
+                  {courses.map((row, index) => <CourseLine key={`${row.term}-${row.name}-${index}`} row={row} />)}
+                </div>
+              )}
+              {courses.length === 0 && (
                 <p className="air-course-empty">
-                  {loaded ? '수강 이력이 아직 연동되지 않았습니다.' : '수강 이력을 불러오는 중입니다.'}
+                  {evidenceError ? '수강 이력을 불러오지 못했습니다.'
+                    : aiEvidence ? '이수했거나 이번 학기에 수강 중인 강의가 없습니다.' : '수강 이력을 불러오는 중입니다.'}
                 </p>
               )}
             </section>
@@ -340,28 +372,24 @@ export default function RoadmapCreatePanel({
               <div className="air-spec">
                 <span className="air-spec-ico"><AirIcon name="lang" className="sm" /></span>
                 <dt>어학 성적</dt>
-                <dd><span>{student.language}</span></dd>
+                <dd><SpecValues items={specItems(portfolio?.languages)} empty="등록된 어학 성적이 없습니다." /></dd>
               </div>
               <div className="air-spec">
                 <span className="air-spec-ico"><AirIcon name="cert" className="sm" /></span>
                 <dt>자격증</dt>
-                <dd>
-                  {ownedCerts.map(cert => (
-                    <span key={cert.certId}>{cert.label}{cert.acquiredDt ? ` (${cert.acquiredDt})` : ''}</span>
-                  ))}
-                  {ownedCerts.length === 0 && <span>보유한 자격증이 없습니다.</span>}
-                </dd>
+                <dd><SpecValues items={certItems} empty="보유한 자격증이 없습니다." /></dd>
               </div>
               <div className="air-spec">
                 <span className="air-spec-ico"><AirIcon name="trophy" className="sm" /></span>
-                <dt>공모전</dt>
-                <dd><span>{student.scoreInputs.contests}건 참여</span></dd>
+                <dt>수상·공모전</dt>
+                <dd><SpecValues items={specItems(portfolio?.awards)} empty="등록된 수상·공모전이 없습니다." /></dd>
               </div>
               <div className="air-spec">
                 <span className="air-spec-ico"><AirIcon name="file" className="sm" /></span>
                 <dt>프로젝트</dt>
-                <dd><span>{student.scoreInputs.projects}건 수행</span></dd>
+                <dd><SpecValues items={specItems(portfolio?.projects)} empty="등록된 프로젝트가 없습니다." /></dd>
               </div>
+              {portfolioError && <p className="air-course-empty" role="alert">성장 기록을 불러오지 못했습니다.</p>}
             </dl>
           </div>
         </article>
