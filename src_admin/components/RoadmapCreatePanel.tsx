@@ -31,7 +31,7 @@ import './RoadmapCreatePanel.css'
 /** 학사 수강 이력 한 줄 — 생성기가 LLM 에 보내는 academic_courses 와 같은 행이다. */
 interface EvidenceCourse { name: string | null; term: string; comdiv: string | null; state: 'PASSED' | 'ENROLLED' }
 
-interface RoadmapEvidence { aiJournal: string; diagnosisComments: string[]; courses: EvidenceCourse[] }
+interface RoadmapEvidence { aiJournal: string; diagnosisComments: string[] }
 
 /** 이수구분(학사 원값 「균형교양-사회와문화」 등) → 태그 색·짧은 라벨. 새 색을 만들지 않고 시안의 4종에 매핑한다. */
 function comdivTag(label: string | null): { cls: string; text: string } {
@@ -120,6 +120,11 @@ export default function RoadmapCreatePanel({
   const [phase, setPhase] = useState<Phase>('flow')
   const [portfolio, setPortfolio] = useState<PortfolioDTO | null>(null)
   const [portfolioError, setPortfolioError] = useState(false)
+  const [courseMaterial, setCourseMaterial] = useState<{
+    studentId: string; courses: EvidenceCourse[] | null; error: boolean
+  }>({ studentId: student.id, courses: null, error: false })
+  const rawCourses = courseMaterial.studentId === student.id ? courseMaterial.courses : null
+  const coursesError = courseMaterial.studentId === student.id && courseMaterial.error
   const [targetRole, setTargetRole] = useState(roadmapEnvelope(student.id)?.roadmap?.targetRole ?? '')
   const [targetCompany, setTargetCompany] = useState(getStudentRoadmap(student.id)?.targetCompany ?? '')
   const generating = useRef(false)
@@ -133,6 +138,20 @@ export default function RoadmapCreatePanel({
       .then(next => { if (alive) setPortfolio(next) })
       .catch(() => { if (alive) setPortfolioError(true) })
     return () => { alive = false }
+  }, [open, student.id])
+  // 상담 근거가 없어도 수강 재료는 읽는다. 학생 전환·닫기 후의 늦은 응답은 반영하지 않는다.
+  useEffect(() => {
+    if (!open) return
+    const abort = new AbortController()
+    setCourseMaterial({ studentId: student.id, courses: null, error: false })
+    void api<{ courses: EvidenceCourse[] }>(`/ai/roadmap-courses/${encodeURIComponent(student.id)}`, { signal: abort.signal })
+      .then(result => {
+        if (!abort.signal.aborted) setCourseMaterial({ studentId: student.id, courses: result.courses, error: false })
+      })
+      .catch(() => {
+        if (!abort.signal.aborted) setCourseMaterial({ studentId: student.id, courses: null, error: true })
+      })
+    return () => abort.abort()
   }, [open, student.id])
   // 기록 저장은 상담 스토어를 다시 읽고 dc:counsel-updated 를 낸다. 그 신호에 묶지 않으면
   // 같은 화면에서 방금 저장한 코멘트가 생성 재료에 안 보인다(다른 화면을 다녀와야 보였다).
@@ -161,9 +180,11 @@ export default function RoadmapCreatePanel({
   const [aiEvidence, setAiEvidence] = useState<RoadmapEvidence | null>(null)
   const [evidenceError, setEvidenceError] = useState('')
   // AI 분석은 진단 코멘트 여러 건 + AI 상담일지라 길다 — 10줄만 보이고 펼쳐서 본다.
-  const analysisText = aiEvidence
-    ? [...aiEvidence.diagnosisComments, aiEvidence.aiJournal].filter(Boolean).join('\n\n') || '저장된 진단 코멘트와 AI 상담일지가 없습니다.'
-    : '저장된 AI 분석 자료를 확인하고 있습니다.'
+  const analysisText = !basisRequest
+    ? '생성 근거가 되는 CARE 7+ 상담을 선택하면 AI 분석 자료를 확인할 수 있습니다.'
+    : aiEvidence
+      ? [...aiEvidence.diagnosisComments, aiEvidence.aiJournal].filter(Boolean).join('\n\n') || '저장된 진단 코멘트와 AI 상담일지가 없습니다.'
+      : '저장된 AI 분석 자료를 확인하고 있습니다.'
   const analysisRef = useRef<HTMLParagraphElement>(null)
   const [analysisOpen, setAnalysisOpen] = useState(false)
   const [analysisLong, setAnalysisLong] = useState(false)
@@ -176,7 +197,7 @@ export default function RoadmapCreatePanel({
     if (!open || !basisRequest) return
     const abort = new AbortController()
     setAiEvidence(null); setEvidenceError('')
-    void api<RoadmapEvidence>(`/ai/roadmap-evidence/${encodeURIComponent(student.id)}?${queryString({ requestId: basisRequest.id })}`, { signal: abort.signal })
+    void api<RoadmapEvidence>(`/ai/roadmap-evidence/${encodeURIComponent(student.id)}?${queryString({ requestId: basisRequest.id, includeCourses: false })}`, { signal: abort.signal })
       .then(result => { if (!abort.signal.aborted) setAiEvidence(result) })
       .catch(e => { if (!abort.signal.aborted) setEvidenceError(e instanceof Error ? e.message : 'AI 근거를 불러오지 못했습니다.') })
     return () => abort.abort()
@@ -221,8 +242,8 @@ export default function RoadmapCreatePanel({
   }
 
   // 재료 2 — 생성기가 보내는 학사 수강 이력(이수·이번 학기 수강 중). 수강 중을 먼저, 그다음 최근 학기 순.
-  const courses = useMemo(() => [...(aiEvidence?.courses ?? [])].sort((a, b) =>
-    Number(b.state === 'ENROLLED') - Number(a.state === 'ENROLLED') || b.term.localeCompare(a.term)), [aiEvidence])
+  const courses = useMemo(() => [...(rawCourses ?? [])].sort((a, b) =>
+    Number(b.state === 'ENROLLED') - Number(a.state === 'ENROLLED') || b.term.localeCompare(a.term)), [rawCourses])
   const enrolledCount = courses.filter(row => row.state === 'ENROLLED').length
   // 재료 3 — 성장 기록(자기 입력)과 학사·기관이 확인한 자격. 없으면 없다고 쓴다(0건을 지어내지 않는다).
   const specItems = (entries: GrowthEntry[] | undefined) => portfolio
@@ -353,8 +374,8 @@ export default function RoadmapCreatePanel({
               )}
               {courses.length === 0 && (
                 <p className="air-course-empty">
-                  {evidenceError ? '수강 이력을 불러오지 못했습니다.'
-                    : aiEvidence ? '이수했거나 이번 학기에 수강 중인 강의가 없습니다.' : '수강 이력을 불러오는 중입니다.'}
+                  {coursesError ? '수강 이력을 불러오지 못했습니다.'
+                    : rawCourses ? '이수했거나 이번 학기에 수강 중인 강의가 없습니다.' : '수강 이력을 불러오는 중입니다.'}
                 </p>
               )}
             </section>

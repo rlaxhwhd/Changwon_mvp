@@ -115,7 +115,8 @@ def enqueue_refresh(conn, request, user):
 
 
 @router.get('/roadmap-evidence/{identity}')
-def roadmap_evidence(identity: str, requestId: str, user=Depends(principal, scope='function'), conn=Depends(connection, scope='function')):
+def roadmap_evidence(identity: str, requestId: str, includeCourses: bool = True,
+                     user=Depends(principal, scope='function'), conn=Depends(connection, scope='function')):
     from .auth import student_access
     from .ai_comments import CommentRequest, context_for, latest_comment
     require_staff(user)
@@ -137,11 +138,24 @@ def roadmap_evidence(identity: str, requestId: str, user=Depends(principal, scop
         reply = latest_comment(conn, body, student['intg_uid'], 'student', specific)
         if reply and not reply['stale']:
             comments.append(reply['text'])
-    # 수강 이력은 생성기가 LLM 에 보내는 것과 같은 함수로 읽는다 — 화면에 보이는 재료가 실제 재료다.
+    result = {'aiJournal': ((record or {}).get('template') or {}).get('aiJournal', ''), 'diagnosisComments': comments}
+    # 열린 이전 버전 화면의 계약은 유지한다. 새 화면은 별도 수강 조회로 기다림을 분리한다.
+    if includeCourses:
+        from .roadmap_generator import academic_courses
+        now = conn.execute('SELECT now() AS t').fetchone()['t']
+        result['courses'] = academic_courses(conn, student['intg_uid'], now)
+    return result
+
+
+@router.get('/roadmap-courses/{identity}')
+def roadmap_courses(identity: str, user=Depends(principal, scope='function'), conn=Depends(connection, scope='function')):
+    """생성기와 같은 수강 재료를 읽되 상담 근거·진단 코멘트를 기다리지 않는다."""
+    from .auth import student_access
     from .roadmap_generator import academic_courses
+    require_staff(user)
+    student = student_access(conn, user, identity)
     now = conn.execute('SELECT now() AS t').fetchone()['t']
-    return {'aiJournal': ((record or {}).get('template') or {}).get('aiJournal', ''), 'diagnosisComments': comments,
-            'courses': academic_courses(conn, student['intg_uid'], now)}
+    return {'courses': academic_courses(conn, student['intg_uid'], now)}
 
 
 async def refresh_one():
