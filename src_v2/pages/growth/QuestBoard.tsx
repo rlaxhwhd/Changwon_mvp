@@ -125,7 +125,7 @@ export default function QuestBoard() {
           <div className="qb-calendar-footer"><span>{loading ? '기록 불러오는 중…' : data ? `이 달 출석 ${dates.length}일` : '기록 조회 실패'}</span>{monthOffset !== 0 && <button className="qb-text-button" disabled={busy} onClick={() => setMonthOffset(0)}>이번 달</button>}</div>
           <button className="qb-button qb-button--primary qb-attend-button" disabled={busy || attended || !data} onClick={checkIn}>{saving ? '출석 기록 중…' : attended ? '오늘 출석 완료' : '오늘 출석체크'}</button><p className="qb-attendance-note">매일 자정에 오늘의 출석 버튼이 초기화됩니다.<br />{attendanceNote}</p>
         </section>
-        <section data-slot="card" className="qb-panel qb-growth" aria-labelledby="qb-growth-title"><div className="qb-panel-heading" data-slot="card-header"><div><h2 id="qb-growth-title" data-slot="card-title">퀘스트 성장 그래프</h2><p data-slot="card-description">매일 쌓은 경험치로 성장을 확인해요.</p></div></div>{data ? <QuestGrowthChart days={data.graph} /> : <p className="qb-pending-note">{loading ? '성장 기록을 불러오는 중입니다.' : '성장 기록을 불러오지 못했습니다.'}</p>}</section>
+        <section data-slot="card" className="qb-panel qb-growth" aria-labelledby="qb-growth-title"><div className="qb-panel-heading" data-slot="card-header"><div><h2 id="qb-growth-title" data-slot="card-title">퀘스트 성장 그래프</h2><p data-slot="card-description">기간 동안 누적된 경험치로 성장을 확인해요.</p></div></div>{data ? <QuestGrowthChart days={data.graph} /> : <p className="qb-pending-note">{loading ? '성장 기록을 불러오는 중입니다.' : '성장 기록을 불러오지 못했습니다.'}</p>}</section>
       </aside>
     </div>
     <footer className="qb-bottom"><span>오늘의 경험을 포트폴리오의 재료로 남겨보세요.</span><Link to="/growth">나의 성장 기록으로 <i className="fa-solid fa-arrow-right" aria-hidden="true" /></Link></footer>

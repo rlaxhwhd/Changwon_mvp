@@ -1,3 +1,4 @@
+import { useLayoutEffect, useRef } from 'react'
 import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { ROADMAP_AXIS_MAP, axisProgress } from '../data/schema/roadmap'
@@ -48,6 +49,37 @@ interface RoadmapAxisBoardProps {
   checkBusy?: boolean
 }
 
+/** 축별 칸 목록이 MAX_ROWS 를 넘으면 MAX_ROWS 칸 높이까지만 보이고 세로 스크롤한다.
+ *  칸 높이가 제각각이라 실제 5번째 칸 아래 끝을 재서 높이를 정한다. 라운지 3열도 같이 쓴다. */
+const MAX_ROWS = 5
+export function useAxisRowCap<T extends HTMLElement>(count: number) {
+  const ref = useRef<T>(null)
+  useLayoutEffect(() => {
+    const el = ref.current
+    if (!el) return
+    const apply = () => {
+      const rows = el.children
+      if (count <= MAX_ROWS || rows.length <= MAX_ROWS) { el.style.maxHeight = ''; el.classList.remove('is-row-capped'); return }
+      const top = rows[0].getBoundingClientRect().top
+      const bottom = rows[MAX_ROWS - 1].getBoundingClientRect().bottom
+      if (bottom - top <= 0) return // 숨은 탭 안 — 보일 때 다시 잰다
+      el.style.maxHeight = `${Math.ceil(bottom - top)}px`
+      el.classList.add('is-row-capped')
+    }
+    apply()
+    const observer = new ResizeObserver(apply)
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [count])
+  return ref
+}
+
+/** 축 하나의 칸 목록 — 5칸 넘으면 스크롤. 라운지처럼 자체 마크업을 쓰는 화면도 className 만 바꿔 쓴다. */
+export function AxisCells({ count, className = 'rab-cells', children }: { count: number; className?: string; children: ReactNode }) {
+  const ref = useAxisRowCap<HTMLDivElement>(count)
+  return <div ref={ref} className={className}>{children}</div>
+}
+
 export default function RoadmapAxisBoard({
   axes, origin, onCellClick, axisFooter, selectedIds, showEntry = true, programLink, onCheck, checkBusy = false,
 }: RoadmapAxisBoardProps) {
@@ -77,7 +109,7 @@ export default function RoadmapAxisBoard({
             {origin?.[axis.axis] === 'override' && <span className="rab-badge-edit">상담사 수정</span>}
             {axis.headline && <p className="rab-axis-headline">{axis.headline}</p>}
 
-            <div className="rab-cells">
+            <AxisCells count={axis.cells.length}>
               {axis.cells.map(cell => (
                 <RoadmapCellRow
                   key={cell.id}
@@ -97,7 +129,7 @@ export default function RoadmapAxisBoard({
               {axis.axis === 'IAP' && axis.cells.length === 0 && (
                 <p className="rab-cells-empty">지금 신청할 수 있는 비교과가 없습니다.</p>
               )}
-            </div>
+            </AxisCells>
 
             {axisFooter && <div className="rab-axis-foot">{axisFooter(axis)}</div>}
           </section>

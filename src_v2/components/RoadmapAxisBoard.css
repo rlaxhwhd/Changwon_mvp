@@ -122,6 +122,8 @@
 
 /* ── 칸 ── */
 .rab-cells { display: grid; gap: 6px; }
+/* 6칸 이상 — useAxisRowCap 이 5칸 높이를 max-height 로 준다. 라운지 .goal-task-list 도 같은 클래스를 받는다. */
+.is-row-capped { overflow-y: auto; overscroll-behavior: contain; padding-right: 4px; scrollbar-width: thin; }
 
 /* 편집 화면이 넘긴 조작 영역 (axisFooter). 읽기 전용 화면에는 아예 없다. */
 .rab-axis-foot { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }

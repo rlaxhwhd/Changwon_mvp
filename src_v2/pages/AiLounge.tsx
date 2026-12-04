@@ -13,6 +13,7 @@ import NextStepBanner from '../components/NextStepBanner'
 import AiCommentCard from '../../shared/AiCommentCard'
 import { LockedContent } from '../components/LockedContent'
 import CoreCompetencyPanel from '../components/CoreCompetencyPanel'
+import { AxisCells } from '../components/RoadmapAxisBoard'
 import { useActivityLog } from '../data/activityLog'
 import ActivityTimeline from '../components/ActivityTimeline'
 import { getLoungeData } from '../data/lounge'
@@ -151,14 +152,14 @@ export default function AiLounge() {
                   <div className="goal-plan-head"><span className="goal-plan-head-icon"><Icon id={look.icon} /></span>
                     <div className="goal-plan-head-copy"><b>{axis.label}</b><span>{axis.desc}</span></div>
                   </div>
-                  <div className="goal-task-list">
+                  <AxisCells count={a.cells.length} className="goal-task-list">
                     {a.cells.map(c => <Link key={c.id} className={`goal-task${c.status === 'DONE' ? ' is-complete' : ''}`} to="/roadmap/status">
                       <span className="goal-task-icon"><Icon id={c.status === 'DONE' ? 'i-check' : look.icon} /></span>
                       <span className="goal-task-copy"><b>{c.title}</b></span>
                       <span className={`goal-task-status${c.status === 'DONE' ? '' : ' planned'}`}>{c.status === 'DONE' ? '완료' : '예정'}</span>
                       <Icon id="i-arrow" />
                     </Link>)}
-                  </div>
+                  </AxisCells>
                 </section>
               })}
             </div>
