@@ -35,6 +35,16 @@ export default function DiagnosisManagementModal({ student, onClose }: { student
     } catch (e) { setError(e instanceof Error ? e.message : '승인하지 못했습니다.') }
     finally { setBusy(false) }
   }
+  async function rejectRequest(testId: string, requestId: number) {
+    if (busy) return
+    setBusy(true); setError(''); setNotice('')
+    try {
+      const retake = await api<RetakeState>(`/diagnosis/students/${encodeURIComponent(student.id)}/retakes/${testId}/${requestId}/reject`, { method: 'POST' })
+      setData(previous => previous ? { ...previous, retake } : previous)
+      setNotice('재응시 요청을 거절했습니다. 학생에게 알림이 전달됩니다.')
+    } catch (e) { setError(e instanceof Error ? e.message : '요청을 거절하지 못했습니다.') }
+    finally { setBusy(false) }
+  }
   async function cancelApproval(testId: string, requestId: number) {
     if (busy) return
     setBusy(true); setError(''); setNotice('')
@@ -66,15 +76,16 @@ export default function DiagnosisManagementModal({ student, onClose }: { student
               const pending = request?.status === 'PENDING'
               const cancelled = data.retake.requests.find(q => q.testId === test)
               const lastCancelled = !request && cancelled?.status === 'CANCELLED' ? cancelled : undefined
+              const cancelledLabel = lastCancelled?.source === 'STUDENT' && !lastCancelled.approvedAt ? '요청 거절' : '허용 취소'
               const currentTest = test === 'ccore' || test === data.retake.followUpTest
               return <div key={test} className={`dmm-card${approved && currentTest ? ' is-approved' : pending && currentTest ? ' is-pending' : ''}`}>
                 <span className="dmm-card-head">
                   <strong>{getModuleByTestId(test)?.name ?? test}</strong>
-                  <span className="dmm-chip">{!currentTest ? '과거 진단' : approved ? '허용됨' : pending ? '요청 대기' : lastCancelled ? '허용 취소됨' : '응시 완료'}</span>
+                  <span className="dmm-chip">{!currentTest ? '과거 진단' : approved ? '허용됨' : pending ? '요청 대기' : lastCancelled ? `${cancelledLabel}됨` : '응시 완료'}</span>
                 </span>
                 <span className="dmm-card-meta">{latest}회 응시{last ? ` · 최근 ${day(last)}` : ''}</span>
                 {pending && <span className="dmm-card-meta"><LuClock aria-hidden />학생 요청 {new Date(request.requestedAt).toLocaleString('ko-KR')} · 모든 상담사 처리 가능</span>}
-                {lastCancelled?.cancelledAt && <span className="dmm-card-meta">허용 취소 {day(lastCancelled.cancelledAt)} · {lastCancelled.cancelledBy}</span>}
+                {lastCancelled?.cancelledAt && <span className="dmm-card-meta">{cancelledLabel} {day(lastCancelled.cancelledAt)} · {lastCancelled.cancelledBy}</span>}
                 {!currentTest && <span className="dmm-card-meta">현재 후속진단 대상이 아닙니다. 결과 조회만 가능합니다.</span>}
                 {approved ? <>
                   {currentTest && <span className="dmm-card-meta"><LuCircleCheck aria-hidden />재응시 허용됨</span>}
@@ -83,6 +94,9 @@ export default function DiagnosisManagementModal({ student, onClose }: { student
                     onClick={() => void cancelApproval(test, request.id)}>허용 취소</button>
                 </> : <button type="button" className="dmm-card-cta" disabled={busy || !currentTest}
                   onClick={() => void approve(test)}>{!currentTest ? '재응시 불가' : pending ? '요청 승인하기' : '재응시 허용하기'}</button>}
+                {pending && <button type="button" className="dmm-card-cta is-cancel" disabled={busy}
+                  aria-label={`${getModuleByTestId(test)?.name ?? test} 요청 거절`}
+                  onClick={() => void rejectRequest(test, request.id)}>요청 거절</button>}
               </div>
             })}
           </div>}

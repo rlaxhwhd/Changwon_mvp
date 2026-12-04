@@ -66,6 +66,44 @@ def test_shared_request_approval_permissions_and_history(client, db):
     assert diagnosis_gate(db, who['intg_uid'])[0]['code'] == 'T3'
 
 
+@pytest.mark.parametrize('test_id', ['ccore', 'c3'])
+def test_reject_pending_request_preserves_history_and_new_request(client, db, test_id):
+    who = student(db)
+    result(db, who, kind='역량성장형')
+    result(db, who, test='c3', kind='역량성장형')
+    uid = who['intg_uid']
+    before = db.execute('SELECT count(*) AS n FROM dc.diagnosis_attempt WHERE student_uid=%s', (uid,)).fetchone()['n']
+    response = client.post('/api/v1/diagnosis/retake-request', headers=headers('chaewon'), json={'testId': test_id})
+    assert response.status_code == 201, response.text
+    request = next(q for q in response.json()['requests'] if q['testId'] == test_id and q['status'] == 'PENDING')
+    base = f'/api/v1/diagnosis/students/chaewon/retakes/{test_id}'
+    path = f"{base}/{request['id']}/reject"
+    for actor in ('chaewon', 'kor-1'):
+        assert client.post(path, headers=headers(actor)).status_code == 403
+    assert client.post(path.replace('/chaewon/', '/jiwoo/'), headers=headers('career_kim')).status_code == 409
+    assert client.post(path.replace(f'/{test_id}/', '/c6/'), headers=headers('career_kim')).status_code == 409
+    rejected = client.post(path, headers=headers('career_kim'))
+    assert rejected.status_code == 200, rejected.text
+    row = next(q for q in rejected.json()['requests'] if q['id'] == request['id'])
+    assert row['status'] == 'CANCELLED' and row['approvedAt'] is None
+    assert row['cancelledAt'] and row['cancelledBy']
+    assert not rejected.json()['permissions'].get(test_id)
+    assert db.execute('SELECT count(*) AS n FROM dc.diagnosis_attempt WHERE student_uid=%s', (uid,)).fetchone()['n'] == before
+    assert client.post(path, headers=headers('psych_lee')).status_code == 409
+    assert db.execute("SELECT count(*) AS n FROM dc.notification WHERE source_kind='diagnosis-request-rejected' AND source_id=%s", (str(request['id']),)).fetchone()['n'] == 1
+    again = client.post('/api/v1/diagnosis/retake-request', headers=headers('chaewon'), json={'testId': test_id})
+    new = next(q for q in again.json()['requests'] if q['testId'] == test_id and q['status'] == 'PENDING')
+    assert new['id'] != request['id']
+    assert client.post(path, headers=headers('career_kim')).status_code == 409
+    approved = client.post(base, headers=headers('career_kim'))
+    assert approved.status_code == 200, approved.text
+    assert client.post(f"{base}/{new['id']}/reject", headers=headers('career_kim')).status_code == 409
+    assert state(db, uid)['permissions'][test_id]
+    result(db, who, test=test_id, kind='역량성장형', future=True)
+    assert next(q for q in state(db, uid)['requests'] if q['id'] == new['id'])['status'] == 'COMPLETED'
+    assert client.post(f"{base}/{new['id']}/reject", headers=headers('career_kim')).status_code == 409
+
+
 def test_progress_exact_threshold_and_repeat_per_plan(client, db):
     who = student(db)
     uid = who['intg_uid']

@@ -177,6 +177,22 @@ def approve(identity: str, test_id: str, user=Depends(principal, scope='function
     return state(conn, uid)
 
 
+@router.post('/diagnosis/students/{identity}/retakes/{test_id}/{request_id}/reject')
+def reject_request(identity: str, test_id: str, request_id: int, user=Depends(principal, scope='function'), conn=Depends(connection, scope='function')):
+    require_counselor(user)
+    student = student_access(conn, user, identity)
+    uid = student['intg_uid']
+    lock_student(conn, uid)
+    row = conn.execute('''SELECT id,status FROM dc.diagnosis_retake
+      WHERE id=%s AND student_uid=%s AND test_id=%s FOR UPDATE''', (request_id, uid, test_id)).fetchone()
+    if not row or row['status'] != 'PENDING':
+        raise HTTPException(409, '거절할 재응시 요청이 없습니다. 진단 이력을 다시 조회해 주세요.')
+    conn.execute('''UPDATE dc.diagnosis_retake SET status='CANCELLED',cancelled_at=clock_timestamp(),cancelled_by=%s
+      WHERE id=%s''', (user['intg_uid'], row['id']))
+    notify(conn, uid, 'diagnosis-request-rejected', row['id'], '진단 재응시 요청이 거절되었습니다', '/diagnosis/employment')
+    return state(conn, uid)
+
+
 @router.delete('/diagnosis/students/{identity}/retakes/{test_id}/{request_id}')
 def cancel_approval(identity: str, test_id: str, request_id: int, user=Depends(principal, scope='function'), conn=Depends(connection, scope='function')):
     require_counselor(user)
