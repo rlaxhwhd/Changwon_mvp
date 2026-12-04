@@ -1,5 +1,11 @@
 # 로컬 개발과 CentOS 배포
 
+## 2026-12-04 수강 카드 CORE 배치 UI 웹 배포 완료
+
+- 사용자 테스트 생략·즉시 배포 지시로 `99ec34c`의 수강 재료 CORE 셀 배치를 깨끗한 Git 아카이브에서 빌드해 웹 `course-layout-20261204`로 반영했다. 타입/Vite 빌드와 컨테이너 기동/health·nginx 설정만 확인했고 기능/API·화면 테스트는 하지 않았다. 로컬 Docker도 웹 이미지만 교체했다.
+- API `course-material-20261204`, DB199, RAG·복제·학생 보존 설정은 그대로다. API/DB 재기동·마이그레이션·데이터 수집 없이 웹만 정상 기동했고 다른 컨테이너 이미지가 모두 그대로임을 확인했다. 기존 웹 이미지와 compose를 보존했으며 복구 시 웹 `course-material-20261204`를 사용한다.
+- 산출물 hash·manifest·compose backup은 `/opt/dreamcatch/ai/course-layout-20261204/`. Atlas 도구 미제공으로 공유 기억 조회·저장은 수행하지 못했다.
+
 ## 2026-12-04 수강 재료 무한 로딩 수정 서버 배포 완료
 
 - 사용자가 다른 세션의 완료된 변경 그대로 커밋·푸시·서버 배포를 지시하여 `a78df1305a08adea53ab8118231209841f09ba01`을 깨끗한 Git 아카이브에서 빌드하고 API·웹 `course-material-20261204`로 배포했다. 생성 패널의 수강 자료를 별도 `/ai/roadmap-courses/{identity}`에서 읽는다. 원인은 DB 지연이 아니라 근거 상담을 선택하지 못하면 기존 effect가 종료되어 요청 자체가 없는데 수강 로딩 표시가 유지되는 것이었다. 수정 전 EgoLite에서 portfolio 요청15ms만 있고 수강 요청0·목록0·로딩 유지 상태를 확인했다.
