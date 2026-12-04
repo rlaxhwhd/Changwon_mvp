@@ -201,3 +201,12 @@
     gap: 16px;
   }
 }
+
+/* 좁은 카드(학생 포트폴리오 반폭 카드 등) — 뷰포트가 아니라 패널 자기 폭으로 줄인다.
+   레이더를 위, 막대를 아래로 쌓고 그림을 작게 한다. 넓은 카드(학생 홈·교직원 상세)는 영향 없다. */
+.ccp { container-type: inline-size; }
+@container (max-width: 540px) {
+  .ccp-layout { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .ccp-chart { width: 200px; }
+  .ccp-axes { gap: 8px; }
+}

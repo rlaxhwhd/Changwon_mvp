@@ -3,9 +3,7 @@ import { useMemo, useState, type ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import Modal from '../../components/Modal'
 import { getActiveStudent, getActiveStudentId } from '../../data/students'
-import { COMPETENCY_EMPTY_TEXT, formatCompetencyScore, getCompetencyAxes } from '../../data/competency'
-import type { CompetencyAxisView, CompetencyKind } from '../../data/competency'
-import CompetencyKindTabs from '../../components/CompetencyKindTabs'
+import CoreCompetencyPanel from '../../components/CoreCompetencyPanel'
 // 정본은 서버다 — 교직원 학생 상세도 **같은 projection** 을 읽는다.
 // 예전의 INITIAL_* 는 전 학생 공통 상수였고 buildProfile 은 연락처를 합성했다. 둘 다 걷었다.
 import { LEVEL_LABELS, toPortfolioView } from '../../data/portfolio'
@@ -104,9 +102,6 @@ export default function Portfolio() {
   const awards = view?.awards ?? []
   const projects = view?.projects ?? []
   const resumes = view?.resumes ?? []
-  // 핵심역량 원점수 — 메인·라운지와 같은 학생 프로필 셀렉터(0023). 0029: 카드 하단 탭으로 교과·비교과를 나눈다.
-  const [competencyKind, setCompetencyKind] = useState<CompetencyKind>('course')
-  const competencyAxes = getCompetencyAxes(getActiveStudent(), competencyKind)
 
   // 연락처는 고치지 않는다 — 자기소개만 저장하고 자기입력 연락처는 서버가 준 원값 그대로 돌려보낸다.
   // 학사 연락처(profile.academic)를 자기입력 칸에 써 넣지 않는다(0023).
@@ -224,7 +219,7 @@ export default function Portfolio() {
         </nav>
 
         <div className="pf-body">
-          {tab === 'profile' && <ProfileSection profile={profile} competency={competencyAxes} competencyKind={competencyKind} onCompetencyKind={setCompetencyKind} onSaveIntro={saveIntro} />}
+          {tab === 'profile' && <ProfileSection profile={profile} onSaveIntro={saveIntro} />}
           {tab === 'skills' && <SkillsSection skills={skills} certs={certs} langs={langs} />}
           {tab === 'experience' && <ExperienceSection awards={awards} projects={projects} />}
           {tab === 'documents' && <DocumentsSection resumes={resumes} onView={r => setViewResume(r)} />}
@@ -259,9 +254,8 @@ export default function Portfolio() {
 
 /* ── Sections ───────────────────────────────────────────────────── */
 
-function ProfileSection({ profile, competency, competencyKind, onCompetencyKind, onSaveIntro }: {
-  profile: ProfileData; competency: CompetencyAxisView[]; competencyKind: CompetencyKind
-  onCompetencyKind: (kind: CompetencyKind) => void; onSaveIntro: (intro: string) => void
+function ProfileSection({ profile, onSaveIntro }: {
+  profile: ProfileData; onSaveIntro: (intro: string) => void
 }) {
   const [editing, setEditing] = useState(false)
   const [intro, setIntro] = useState(profile.intro)
@@ -332,18 +326,8 @@ function ProfileSection({ profile, competency, competencyKind, onCompetencyKind,
               <p className="pf-source"><i className="fa-solid fa-lock" aria-hidden="true" /> 교과는 학사 수강 이수, 비교과는 이뤄드림 이수 기록입니다.</p>
             </div>
           </header>
-          <div id="portfolio-competency-panel" role="tabpanel">
-            {competency.length === 0
-              ? <Empty title={COMPETENCY_EMPTY_TEXT[competencyKind]} />
-              : (
-                <dl className="pf-dl">
-                  {competency.map(axis => (
-                    <div key={axis.key}><dt>{axis.label}</dt><Value>{formatCompetencyScore(axis.score)}</Value></div>
-                  ))}
-                </dl>
-              )}
-          </div>
-          <CompetencyKindTabs value={competencyKind} onChange={onCompetencyKind} controls="portfolio-competency-panel" />
+          {/* 메인 「나의 5대 핵심역량」과 같은 공용 패널 — 레이더·막대·교과/비교과 탭. 좁은 카드에서는 패널이 스스로 세로 배치로 줄어든다. */}
+          <CoreCompetencyPanel student={getActiveStudent()} idPrefix="portfolio" />
         </article>
       </div>
     </div>
