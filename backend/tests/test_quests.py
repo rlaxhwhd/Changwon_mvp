@@ -184,3 +184,16 @@ def test_daily_xp_during_vacation_inside_semester(client, learner, monkeypatch):
     monkeypatch.setattr(quests,'today_kst',lambda: date(2031,1,6))  # 겨울방학 월요일
     assert client.post('/api/v1/quests/attendance',headers=headers(learner)).json()['grantedXp'] == 50
     assert state(client,learner)['growth']['semester']['xp'] == 50
+
+
+def test_staff_quest_summary_reads_same_dashboard(client, learner):
+    client.post('/api/v1/quests/attendance', headers=headers(learner))
+    url = f'/api/v1/students/{learner}/quest-summary'
+    assert client.get(url).status_code == 401
+    staff = client.get(url, headers=headers('career_kim'))
+    assert staff.status_code == 200, staff.text
+    mine = state(client, learner)
+    assert staff.json()['totalXp'] == mine['totalXp'] == 50
+    assert staff.json()['attendance'] == mine['attendance']
+    # 학생은 다른 학생의 요약을 볼 수 없다.
+    assert client.get(url, headers=headers('chaewon')).status_code == 404

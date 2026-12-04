@@ -1,15 +1,16 @@
 import { studentDisplayName } from '../../shared/studentDisplayName'
-import { ApiError } from '../../shared/api'
+import { ApiError, api } from '../../shared/api'
+import type { QuestDashboard, QuestPeriod } from '../../shared/quests'
 import { loadStudentProfile } from '../../shared/profileStore'
 import { loadPrograms } from '../../shared/programStore'
 import type { CSSProperties, ReactNode } from 'react'
 import { fetchAcademicStudentDetail, academicStudentStats, type AcademicStudentDetail } from '../data/academicStudents'
 import type { IconType } from 'react-icons'
 import {
-  LuArrowRight, LuBook, LuBoxes, LuBriefcase, LuCalendarCheck, LuChartColumn, LuChartLine,
+  LuArrowRight, LuBoxes, LuBriefcase, LuChartColumn, LuChartLine,
   LuCircleDot, LuClipboardCheck, LuFolderOpen, LuFrown, LuGraduationCap, LuIdCard,
-  LuListChecks, LuMessagesSquare, LuPencilRuler, LuRoute, LuRotateCw, LuSparkles, LuSprout,
-  LuStar, LuTrophy, LuWorkflow, LuX,
+  LuMessagesSquare, LuPencilRuler, LuRoute, LuRotateCw, LuSprout,
+  LuStar, LuX,
 } from 'react-icons/lu'
 import { useEffect, useMemo, useState } from 'react'
 import { loadStudentDiagnoses } from '../../shared/diagnosisStore'
@@ -19,7 +20,7 @@ import { STUDENTS, getCounselOwnerById, getStudentType, getStudentTypeMeta } fro
 import type { StudentData } from '../../src_v2/data/students'
 import { STUDENT_TYPE_MAP, areaOf, typeLabel } from '../../src_v2/data/careerProcess'
 import GrowthLoadNotice from '../../shared/GrowthLoadNotice'
-import { academicMajorText, growthState, type GrowthAcademicMajor } from '../../shared/growthStore'
+import { academicMajorText, growthEntries, growthState, type GrowthAcademicMajor, type GrowthEntry, type GrowthKind } from '../../shared/growthStore'
 import { CATEGORY_LABEL, loadJournalEntries } from '../../src_v2/data/growthJournal'
 import { loadRosterStudent, rosterStudentOf, enrollStatusClass, studentTypeClass } from '../data/studentRoster'
 import type { RosterStudent } from '../data/studentRoster'
@@ -619,83 +620,114 @@ function GapTab({ student }: { student: StudentData }) {
 
 // ── 탭 ⑥: 성장·퀘스트 ──────────────────────────────────────────────────────
 
-function GrowthTab({ student }: { student: StudentData }) {
-  const s = student.scoreInputs
-  useGrowth(student.id)
-  const journal = loadJournalEntries(student.id)
-  const stats: { label: string; value: string; icon: IconType; tint: string }[] = [
-    { label: '레벨(XP)', value: s.xpLevel == null ? '—' : `Lv.${s.xpLevel}`, icon: LuStar, tint: 'violet' },
-    { label: '비교과 이수', value: s.programs == null ? '—' : `${s.programs}건`, icon: LuBoxes, tint: 'mint' },
-    { label: '상담 누적', value: s.counsel == null ? '—' : `${s.counsel}회`, icon: LuMessagesSquare, tint: 'sky' },
-    { label: '출석일', value: s.attendanceDays == null ? '—' : `${s.attendanceDays}일`, icon: LuCalendarCheck, tint: 'blue' },
-    { label: '성장일지', value: growthState(student.id) ? `${journal.length}편` : '—', icon: LuBook, tint: 'amber' },
-    { label: '일일미션 출석률', value: s.lectureAttendanceRate == null ? '—' : `${s.lectureAttendanceRate}%`, icon: LuListChecks, tint: 'mint' },
-    { label: '프로젝트', value: s.projects == null ? '—' : `${s.projects}건`, icon: LuWorkflow, tint: 'violet' },
-    { label: '공모전', value: s.contests == null ? '—' : `${s.contests}회`, icon: LuTrophy, tint: 'coral' },
-  ]
+// 학생이 쌓은 실제 값만 보여 준다 — 퀘스트는 학생 퀘스트 보드와 같은 서버 집계
+// (GET /students/{id}/quest-summary), 스펙·일지는 성장 기록(dc.growth_entry)이다.
+// 옛 시드 scoreInputs·목표 직무 GAP 은 실데이터가 아니어서 쓰지 않는다.
+const QUEST_PERIOD_LABEL: Record<QuestPeriod, string> = { DAILY: '일일', MONTHLY: '월간', SEMESTER: '학기' }
+const SPEC_KINDS: { kind: GrowthKind; label: string }[] = [
+  { kind: 'CERTIFICATE', label: '자격증' }, { kind: 'LANGUAGE', label: '어학' }, { kind: 'AWARD', label: '수상·공모전' },
+  { kind: 'PROJECT', label: '프로젝트' }, { kind: 'SKILL', label: '보유 기술' },
+]
+const contentText = (entry: GrowthEntry, field: string) =>
+  typeof entry.content[field] === 'string' ? entry.content[field] as string : ''
 
+function specDetail(entry: GrowthEntry): string {
+  if (entry.kind === 'PROJECT') return [contentText(entry, 'role'), contentText(entry, 'periodText')].filter(Boolean).join(' · ')
+  if (entry.kind === 'SKILL') return Number(entry.content.level) ? `숙련도 ${Number(entry.content.level)}` : ''
+  return [contentText(entry, 'language'), contentText(entry, 'issuer'), contentText(entry, 'scoreText')].filter(Boolean).join(' · ')
+}
+
+function useQuestSummary(studentId: string) {
+  const [state, setState] = useState<{ data: QuestDashboard | null; error: string }>({ data: null, error: '' })
+  useEffect(() => {
+    let alive = true
+    setState({ data: null, error: '' })
+    api<QuestDashboard>(`/students/${encodeURIComponent(studentId)}/quest-summary`)
+      .then(data => { if (alive) setState({ data, error: '' }) })
+      .catch(() => { if (alive) setState({ data: null, error: '퀘스트 기록을 불러오지 못했습니다.' }) })
+    return () => { alive = false }
+  }, [studentId])
+  return state
+}
+
+function GrowthTab({ student }: { student: StudentData }) {
+  useGrowth(student.id)
+  const loaded = !!growthState(student.id)
+  const journal = loadJournalEntries(student.id)
+  const quest = useQuestSummary(student.id)
+  const q = quest.data
+  const specs = SPEC_KINDS.map(group => ({ ...group, rows: growthEntries(student.id, group.kind) }))
+  const specTotal = specs.reduce((sum, group) => sum + group.rows.length, 0)
+  const questRows = q ? [
+    { key: 'attendance', title: '출석체크', period: '일일', current: q.attendance.today ? 1 : 0, target: 1, done: q.attendance.today },
+    { key: 'toeic', title: 'TOEIC 영단어', period: '일일', current: q.toeic.done ? 1 : 0, target: 1, done: q.toeic.done },
+    ...q.assigned.map(item => ({ key: `${item.assignment_id}-${item.quest_id}`, title: item.title,
+      period: QUEST_PERIOD_LABEL[item.period], current: Math.min(item.current, item.target_count), target: item.target_count, done: item.done })),
+  ] : []
+  const questDone = q ? q.dailyCompleted + q.completed.MONTHLY + q.completed.SEMESTER : 0
+  const stats: { label: string; value: string; unit: string; foot: string }[] = [
+    { label: '성장 레벨', value: q ? String(q.level) : '—', unit: q ? 'LV' : '',
+      foot: q ? `${q.xpInLevel.toLocaleString()} / ${q.xpPerLevel.toLocaleString()} XP` : quest.error || '불러오는 중' },
+    { label: '누적 XP', value: q ? q.totalXp.toLocaleString() : '—', unit: q ? 'XP' : '', foot: q ? q.semester?.label ?? '학기 일정 미등록' : '' },
+    { label: '연속 출석', value: q ? String(q.attendance.streak) : '—', unit: q ? '일' : '',
+      foot: q ? `이번 달 ${q.attendance.dates.length}일 출석` : '' },
+    { label: '퀘스트 완료', value: q ? String(questDone) : '—', unit: q ? `/ ${questRows.length}` : '', foot: '오늘 · 이번 달 · 이번 학기' },
+  ]
 
   return (
     <>
-      <section className="stats stats-8" aria-label="성장 지표">
-        {stats.map(st => {
-          const Icon = st.icon
-          return (
-            <article key={st.label} data-slot="card" className="stat-card">
-              <div data-slot="card-content">
-                <div className="stat-head">
-                  <span className="stat-label">{st.label}</span>
-                  <span className={`stat-icon ${st.tint}`}><Icon className="icon" /></span>
-                </div>
-                <div className="stat-value">{st.value}</div>
-              </div>
-            </article>
-          )
-        })}
+      <section className="stats" aria-label="성장 지표">
+        {stats.map(st => (
+          <article key={st.label} data-slot="card" className="stat-card">
+            <div data-slot="card-content">
+              <span className="stat-label">{st.label}</span>
+              <div className="stat-value">{st.value}{st.unit && <small> {st.unit}</small>}</div>
+              <span className="sdv-growth-foot">{st.foot}</span>
+            </div>
+          </article>
+        ))}
       </section>
 
       <div className="dashboard-grid">
-        <section data-slot="card" className="ai-recommend-card">
+        <section data-slot="card" className="col-7">
+          <CardHead title="퀘스트 진행" desc="학생 퀘스트 보드와 같은 기준으로 집계합니다." action={q && <span className="badge">{questDone} / {questRows.length} 완료</span>} />
           <div data-slot="card-content">
-            <span className="ai-recommend-icon"><LuSparkles className="icon" /></span>
-            <h3>상담 참고 메모</h3>
-            <p>{student.insight}</p>
-            {student.counselorQuestions && student.counselorQuestions.length > 0 && (
-              <div className="ai-recommend-list">
-                {student.counselorQuestions.slice(0, 3).map((q, i) => (
-                  <div key={i} className="ai-recommend-item" style={tintVars(i === 0 ? 'violet' : 'mint', ['recommend-color', 'recommend-soft'])}>
-                    <span>{String(i + 1).padStart(2, '0')}</span>
-                    <span className="ai-recommend-copy"><b>{q}</b></span>
-                  </div>
-                ))}
-              </div>
-            )}
+            {quest.error ? <p className="sdv-empty">{quest.error}</p>
+              : !q ? <p className="sdv-empty">불러오는 중입니다.</p>
+              : (
+                <ul className="sdv-quest-list">
+                  {questRows.map(row => (
+                    <li key={row.key}>
+                      <span className="badge">{row.period}</span>
+                      <b>{row.title}</b>
+                      <span className="axis-track"><i style={{ width: `${row.target ? row.current / row.target * 100 : 0}%` }} /></span>
+                      <span className="sdv-quest-count">{row.current} / {row.target}</span>
+                      <span className={`badge${row.done ? ' mint' : ''}`}>{row.done ? '완료' : '진행 중'}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
           </div>
         </section>
-      </div>
 
-      <div className="dashboard-grid">
-        <section data-slot="card">
-          <CardHead title="목표 직무 대비 GAP" desc="목표 직무 요구 조건과 현재 보유 수준의 차이입니다." />
+        <section data-slot="card" className="col-5">
+          <CardHead title="보유 스펙" desc="학생이 「나의 성장 기록」에 등록한 항목입니다." action={loaded && <span className="badge">{specTotal}건</span>} />
           <div data-slot="card-content">
-            {student.gapItems.length === 0 ? (
-              <p className="sdv-empty">분석된 역량 GAP이 없습니다.</p>
-            ) : (
-              student.gapItems.map((g, i) => (
-                <div key={i} className="gap-row">
-                  <div className="gap-row-top">
-                    <b>{g.title}</b>
-                    {g.badges.map((b, bi) => (
-                      <span key={bi} className={`badge${b.type === 'required' ? ' coral' : b.type === 'preferred' ? ' blue' : ''}`}>{b.label}</span>
+            {!loaded ? null : specTotal === 0 ? <p className="sdv-empty">등록된 스펙이 없습니다.</p> : (
+              <dl className="sdv-spec-list">
+                {specs.filter(group => group.rows.length > 0).map(group => (
+                  <div key={group.kind}>
+                    <dt>{group.label} <small>{group.rows.length}</small></dt>
+                    {group.rows.map(entry => (
+                      <dd key={entry.id}>
+                        <b>{entry.title}</b>
+                        {specDetail(entry) && <span>{specDetail(entry)}</span>}
+                        {(entry.occurredOn ?? entry.dateText) && <small>{entry.occurredOn ?? entry.dateText}</small>}
+                      </dd>
                     ))}
                   </div>
-                  <p>{g.desc}</p>
-                  <div className="axis-row">
-                    <span className="axis-track"><i style={{ width: `${g.pct}%`, background: g.severity === 'critical' ? 'var(--coral)' : undefined }} /></span>
-                    <span className="gap-row-figs">{g.current} <LuArrowRight className="icon" /> {g.target}</span>
-                  </div>
-                </div>
-              ))
+                ))}
+              </dl>
             )}
           </div>
         </section>
@@ -707,7 +739,7 @@ function GrowthTab({ student }: { student: StudentData }) {
           <div data-slot="card-content">
             <GrowthLoadNotice studentId={student.id} />
             {!growthState(student.id) ? null : journal.length === 0 ? (
-              <p className="sdv-empty">작성된 성장경험일지가 없습니다.<br />학생이 작성하면 이곳에 표시됩니다.</p>
+              <p className="sdv-empty">작성된 성장경험일지가 없습니다.</p>
             ) : (
               <div className="row-list">
                 {journal.map(e => (

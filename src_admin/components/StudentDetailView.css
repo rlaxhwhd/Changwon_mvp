@@ -1510,3 +1510,18 @@
   font-size: 12px;
 }
 .sdv .sdv-id-photo img { display: block; width: 100%; height: 100%; object-fit: cover; }
+
+/* 성장·퀘스트 탭 — 아이콘 타일 없이 값과 보조 설명만 둔다 */
+.sdv .sdv-growth-foot { display: block; color: var(--muted-foreground); font-size: 12px }
+.sdv .sdv-quest-list { list-style: none; margin: 0; padding: 0 }
+.sdv .sdv-quest-list li { display: grid; grid-template-columns: auto minmax(0, 1fr) 120px 48px auto; align-items: center; gap: 12px; padding: 11px 0; border-bottom: 1px solid var(--border); font-size: 13px }
+.sdv .sdv-quest-list li:last-child { border-bottom: 0 }
+.sdv .sdv-quest-list b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.sdv .sdv-quest-count { color: var(--muted-foreground); font-size: 12px; text-align: right; font-variant-numeric: tabular-nums }
+.sdv .sdv-spec-list { margin: 0; display: grid; gap: 16px }
+.sdv .sdv-spec-list dt { margin-bottom: 6px; font-size: 12px; font-weight: 700; color: var(--muted-foreground) }
+.sdv .sdv-spec-list dt small { margin-left: 4px; font-weight: 500 }
+.sdv .sdv-spec-list dd { margin: 0; padding: 8px 0; border-top: 1px solid var(--border); display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 12px; font-size: 13px }
+.sdv .sdv-spec-list dd b { font-weight: 600 }
+.sdv .sdv-spec-list dd span { grid-column: 1; color: var(--muted-foreground); font-size: 12px }
+.sdv .sdv-spec-list dd small { grid-column: 2; grid-row: 1; color: var(--muted-foreground); font-size: 12px }
