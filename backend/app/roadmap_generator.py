@@ -437,8 +437,8 @@ def ref_array(keys, limit, minimum=0):
     return {'type': 'array', 'items': item, 'minItems': min(minimum, top), 'maxItems': top}
 
 
-def array_limits(limits):
-    """배열별 (최소, 최대). 합계 최소가 항목 최소의 합보다 크면 남는 몫은 open(IAP)·major(CORE)가 진다."""
+def array_limits(limits, available=None):
+    """배열별 한도. 후보가 주어지면 가능한 분류에 합계 최소의 남은 몫을 나눈다."""
     from .roadmap import AXIS_LIMITS
     L = lambda code: (limits[code]['min'], limits[code]['max'])
     iap_min, iap_max = L('IAP_TOTAL')
@@ -447,11 +447,25 @@ def array_limits(limits):
     major_min, major_max = L('CORE_MAJOR')
     lib_min, lib_max = L('CORE_LIBERAL')
     eco_min, eco_max = L('CORE_ECO')
-    return {'open': (max(0, iap_min - up_min), iap_max), 'upcoming': (up_min, min(up_max, iap_max)),
+    result = {'open': (0, iap_max), 'upcoming': (up_min, min(up_max, iap_max)),
             'enrolled': (0, min(AXIS_LIMITS['CORE']['enrolled'], core_max)),
-            'major': (major_min + max(0, core_min - major_min - lib_min - eco_min), min(major_max, core_max)),
+            'major': (major_min, min(major_max, core_max)),
             'liberal': (lib_min, min(lib_max, core_max)), 'eco': (eco_min, min(eco_max, core_max)),
             'iap': iap_max, 'core': core_max}
+    if available is not None:
+        for names, total in ((('open', 'upcoming'), 'IAP_TOTAL'),
+                             (('major', 'liberal', 'eco', 'enrolled'), 'CORE_TOTAL')):
+            for name in names:
+                lo, hi = result[name]
+                hi = min(hi, len(available[name]))
+                result[name] = (min(lo, hi), hi)
+            missing = max(0, limits[total]['min'] - sum(result[n][0] for n in names))
+            for name in names:
+                lo, hi = result[name]
+                extra = min(missing, hi - lo)
+                result[name] = (lo + extra, hi)
+                missing -= extra
+    return result
 
 
 def axis_schema(arrays):
@@ -476,7 +490,7 @@ def groups(issued):
 def output_schema(issued, web_keys, target_role=None, limits=None):
     from .roadmap import AXIS_LIMITS, default_cell_limits
     g = groups(issued)
-    a = array_limits(limits or default_cell_limits())
+    a = array_limits(limits or default_cell_limits(), g)
     arr = lambda name: ref_array(g[name], a[name][1], a[name][0])
     growth = AXIS_LIMITS['GROWTH']
     source = {'type': 'string', 'enum': web_keys} if web_keys else {'type': 'string'}
@@ -516,7 +530,8 @@ def code(value, allowed, label):
 
 def validate_outcome(data, issued, web_keys, research, target_role, limits=None):
     from .roadmap import AXIS_LIMITS, IMPORTANCES, PRIORITIES, default_cell_limits
-    a = array_limits(limits or default_cell_limits())
+    limits = limits or default_cell_limits()
+    a = array_limits(limits)
     if not isinstance(data, dict) or set(data) != {'targetRole', 'targetCompany', 'iap', 'core', 'growth'}:
         raise ValueError('shape')
     role = text(data['targetRole'], 200, 'targetRole')
@@ -553,13 +568,33 @@ def validate_outcome(data, issued, web_keys, research, target_role, limits=None)
                                      code(item['importance'], IMPORTANCES, 'importance')))
         return by_priority(cells)[:limit]
 
+    def select_axis(block, names, total_code, minima):
+        # 분류 최소를 먼저 확보하고 남는 자리만 우선순위로 채운다. 후보가 부족하면 가능한
+        # 수량까지만 요구하며, 모델이 빠뜨린 후보를 서버가 임의로 추가하지 않는다.
+        selected, extra = [], []
+        capacity = 0
+        for name in names:
+            available = min(len(g[name]), a[name][1])
+            capacity += available
+            minimum = min(minima.get(name, 0), available)
+            cells = picks(block[name], g[name], a[name][1], name)
+            if len(cells) < minimum:
+                raise ValueError(name + ' minimum count')
+            selected.extend(cells[:minimum])
+            extra.extend(cells[minimum:])
+        maximum = limits[total_code]['max']
+        selected += by_priority(extra)[:max(0, maximum - len(selected))]
+        if len(selected) < min(limits[total_code]['min'], capacity, maximum):
+            raise ValueError(total_code + ' minimum count')
+        return by_priority(selected)
+
     iap_head = axis_text(data['iap'], ('open', 'upcoming'))
-    iap = by_priority(picks(data['iap']['open'], g['open'], a['open'][1], 'iap.open')
-                      + picks(data['iap']['upcoming'], g['upcoming'], a['upcoming'][1], 'iap.upcoming'))[:a['iap']]
+    iap = select_axis(data['iap'], ('open', 'upcoming'), 'IAP_TOTAL',
+                      {'upcoming': limits['IAP_UPCOMING']['min']})
     core_names = ('enrolled', 'major', 'liberal', 'eco')
     core_head = axis_text(data['core'], core_names)
-    core = by_priority([cell for name in core_names
-                        for cell in picks(data['core'][name], g[name], a[name][1], 'core.' + name)])[:a['core']]
+    core = select_axis(data['core'], core_names, 'CORE_TOTAL',
+                       {name: limits['CORE_' + name.upper()]['min'] for name in ('major', 'liberal', 'eco')})
     growth_head = axis_text(data['growth'], ('cells',))
     items = data['growth']['cells']
     limit = AXIS_LIMITS['GROWTH']
@@ -716,7 +751,7 @@ def generate_outcome(conn, student, counsel, target_role, target_company=None, b
         failed()
     keymap = {key: {'kind': c['kind'], 'ref': str(c['ref'])} for key, c in issued.items()}
     return {**outcome, '_asOf': now,
-            '_input': {**snapshot, 'keys': keymap,
+            '_input': {**snapshot, 'keys': keymap, 'cellLimits': limits,
                        'webSources': [{'key': i['key'], 'url': i['url'], 'title': i['title']} for i in research['items']],
                        'ragSources': [{'id': e.get('id'), 'title': e.get('title')} for e in evidence]},
             '_model': settings.chatbot_model if provider == 'local-rag' else settings.roadmap_model,

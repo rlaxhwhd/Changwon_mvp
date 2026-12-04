@@ -545,7 +545,8 @@ def write_plan_body(conn, source, uid, run_suggestions, now):
                Jsonb(values['link_snapshot']) if values['link_snapshot'] is not None else None,
                Jsonb(sources) if sources else None))
             created.append(item_id)
-    check_axis_rules(conn, uid, now, created_ids=created)
+    check_axis_rules(conn, uid, now, created_ids=created,
+                     configured_limits=source.get('_input', {}).get('cellLimits'))
 
 
 def snapshot_plan(conn, user, uid, row, moment, transaction_id):
@@ -1028,6 +1029,7 @@ def run_operations(conn, user, uid, generation, operations, transaction_id):
     created, touched = [], set()
     if structural:
         lock_operation_parents(conn, uid, operations)
+    previous_limits = edit_cell_counts(conn, uid, moment) if structural else None
     for op in operations:
         if op.op == 'addItem':
             created.append(add_item(conn, user, uid, generation, op, transaction_id, moment, pool))
@@ -1077,7 +1079,7 @@ def run_operations(conn, user, uid, generation, operations, transaction_id):
     # 0035 §6 — 칸을 넣고 뺀 묶음은 축 규칙(범위·예정·수강 중·이뤄드림·새 칸 연결)을 통과해야 한다.
     # 글만 고친 편집에는 걸지 않는다(옛 로드맵의 편집을 새 정책으로 막지 않는다, Q10).
     if structural:
-        check_axis_rules(conn, uid, moment, created_ids=created)
+        check_axis_rules(conn, uid, moment, created_ids=created, previous_limits=previous_limits)
     for axis in sorted(touched):
         renumber_axis(conn, uid, axis)
 
@@ -1726,7 +1728,19 @@ def enroll_program(conn, user, program):
 # 생성(Phase 1-A)·선택형 편집/요청(Phase 1-B)이 같은 함수를 쓴다. 시그니처는 Phase 1 에서 바꾸지 않는다
 # (architecture-review 조건 10 — 바꿔야 하면 BLOCKED_BY_WORK_ORDER).
 
-def check_axis_rules(conn, uid, moment, created_ids=()):
+def edit_cell_counts(conn, uid, moment):
+    """편집 전 개수만 보존한다. 설정을 낮춰도 기존 계획을 줄이거나 유지할 수 있다."""
+    eco = conn.execute("""SELECT count(*)::int AS n FROM dc.roadmap_item
+      WHERE student_uid=%s AND axis='CORE' AND origin_code='BASE' AND link_kind='ECO_PROGRAM'""",
+      (uid,)).fetchone()['n']
+    upcoming = conn.execute(f'''SELECT count(*)::int AS n FROM dc.roadmap_item i JOIN dc.program p ON p.id=i.program_id
+      CROSS JOIN {PROGRAM_WINDOWS_SQL.format(p='p', now='%(now)s')}
+      WHERE i.student_uid=%(uid)s AND i.axis='IAP' AND i.origin_code='BASE' AND i.status='TODO'
+        AND NOT w.open_now AND w.active_start > %(now)s''', {'uid': uid, 'now': moment}).fetchone()['n']
+    return {'eco': eco, 'upcoming': upcoming}
+
+
+def check_axis_rules(conn, uid, moment, created_ids=(), previous_limits=None, configured_limits=None):
     """§3-4 앱 규칙: 축별 BASE 칸 수 범위 + 예정 비교과 ≤2 + 수강 중 강의 ≤2 + 이뤄드림 ≤3 +
     새로 만든 칸(created_ids)의 연결 여부(IAP·CORE 는 연결 필수, GROWTH 는 글 칸만).
     옛 글 칸(연결 없는 IAP·CORE)은 거부하지 않는다(Q10). 칸을 넣고 뺀 뒤, 같은 트랜잭션에서 부른다."""
@@ -1738,11 +1752,12 @@ def check_axis_rules(conn, uid, moment, created_ids=()):
       WHERE a.student_uid=%s GROUP BY a.axis''', (uid,)).fetchall()
     if len(counts) != 3 or {c['axis'] for c in counts} != set(AXES):
         fail(422, 'INVALID_AXIS_COUNT', '로드맵은 3축이어야 합니다.')
-    # 편집 한도 = 기본값과 코드관리 최대값 중 큰 쪽. 코드관리에서 줄여도 이미 만든 계획의 편집은 막지 않고,
-    # 늘리면 그만큼 생성된 계획을 편집할 수 있다. 축 합계는 DB 트리거 범위 그대로다.
-    managed = cell_limits(conn)
-    widened = {'IAP': {**AXIS_LIMITS['IAP'], 'upcoming': max(AXIS_LIMITS['IAP']['upcoming'], managed['IAP_UPCOMING']['max'])},
-               'CORE': {**AXIS_LIMITS['CORE'], 'eco': max(AXIS_LIMITS['CORE']['eco'], managed['CORE_ECO']['max'])},
+    # 편집은 기본값·현재 설정·편집 전 개수 중 큰 쪽까지 허용한다. 이전 설정으로 만든 계획은
+    # 유지/축소할 수 있지만 그 개수를 더 늘릴 수 없다. 새 세대에는 이전 계획의 개수를 이월하지 않는다.
+    managed = configured_limits if configured_limits is not None else cell_limits(conn)
+    previous_limits = previous_limits or {}
+    widened = {'IAP': {**AXIS_LIMITS['IAP'], 'upcoming': max(AXIS_LIMITS['IAP']['upcoming'], managed['IAP_UPCOMING']['max'], previous_limits.get('upcoming', 0))},
+               'CORE': {**AXIS_LIMITS['CORE'], 'eco': max(AXIS_LIMITS['CORE']['eco'], managed['CORE_ECO']['max'], previous_limits.get('eco', 0))},
                'GROWTH': AXIS_LIMITS['GROWTH']}
     for c in counts:
         limit = widened[c['axis']]

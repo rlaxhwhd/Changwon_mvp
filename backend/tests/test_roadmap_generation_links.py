@@ -416,6 +416,7 @@ def test_generate_outcome_issues_keys_calls_model_once_and_records_no_personal_v
     assert set(out['_source']['ms']) == {'collect', 'web', 'llm'} and out['_source']['promptTokens'] == 1200
     assert out['_source']['candidates']['PROGRAM'] >= 1
     assert out['_input']['keys'] and all(set(v) == {'kind', 'ref'} for v in out['_input']['keys'].values())
+    assert out['_input']['cellLimits'] == roadmap.default_cell_limits()
     assert out['_input']['webSources'][0]['url'] == 'https://www.q-net.or.kr/a'
     # _source 에는 건수·토큰·ms 만 — 학생 값·검색어·URL 이 없다.
     assert uid not in str(out['_source']) and 'q-net' not in str(out['_source'])
