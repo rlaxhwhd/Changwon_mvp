@@ -53,7 +53,7 @@ export default function ProgramCardGrid({ programs, onSelect, wished, onToggleWi
                   {round.runStartDate && round.runEndDate && (
                     <span><i className="fa-solid fa-calendar-check" aria-hidden="true" /> 진행기간 {round.runStartDate} ~ {round.runEndDate}</span>
                   )}
-                  <span><i className="fa-solid fa-users" aria-hidden="true" /> 모집인원 : {programSelectionStatus(program)}</span>
+                  <span><i className="fa-solid fa-users" aria-hidden="true" /> 모집인원 : {programSelectionStatus(program)} ({round.selectionMethod === 'FIRST_COME' ? '선착순 선발' : '심사 후 선발'})</span>
                 </div>
               </div>
             </button>

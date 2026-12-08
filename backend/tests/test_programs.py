@@ -390,3 +390,14 @@ def test_stale_program_write_is_rejected(client):
                       json=body).status_code == 200
     assert client.put(f"/api/v1/programs/{program['id']}", headers=headers('career_kim'),
                       json=body).status_code == 409
+
+
+def test_student_outside_target_care_types_cannot_apply(client):
+    """대상 진단유형을 정한 프로그램은 그 유형 학생만 신청한다 — 화면의 「신청불가」와 같은 판정."""
+    from test_roadmap import ensure_type
+    ensure_type('chaewon', 'T2')
+    program = new_program(client, title='유형 제한 검증', careTypes=['T1'])
+    blocked = apply_as(client, 'chaewon', program['id'])
+    assert blocked.status_code == 403 and '진단유형' in blocked.text
+    ensure_type('chaewon', 'T1')
+    assert apply_as(client, 'chaewon', program['id']).status_code == 201

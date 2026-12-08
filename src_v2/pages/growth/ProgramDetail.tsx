@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
-import { useParams } from 'react-router-dom'
+import { Link, useParams } from 'react-router-dom'
+import Modal from '../../components/Modal'
 import ProgramApplyModal from '../../components/ProgramApplyModal'
 import {
   applyToProgram, cancelMyProgramApplication, getProgramById, isProgramClosed, isProgramUpcoming, isRoundClosed, isRoundFull, isRoundUpcoming, programRounds,
@@ -11,7 +12,8 @@ import { usePageHead } from '../../components/PageCrumb'
 import { PROGRAM_EVENT, refreshProgram } from '../../../shared/programStore'
 import { useStore } from '../../../shared/useRoadmapStore'
 import { programParticipation } from '../../../shared/myPrograms'
-import { getActiveStudentId } from '../../data/students'
+import { getActiveStudent, getActiveStudentId, getStudentType } from '../../data/students'
+import { typeLabel } from '../../data/careerProcess'
 import ProgramParticipationActions from '../../components/ProgramParticipationActions'
 
 export default function ProgramDetail() {
@@ -48,6 +50,11 @@ export default function ProgramDetail() {
     return () => { controller.abort(); window.removeEventListener('focus', load) }
   }, [programId, studentId, revision])
   const participation = program ? programParticipation(program, studentId) : null
+  // 대상 진단유형을 정한 프로그램은 그 유형의 학생만 신청한다(서버도 같은 판정으로 거부한다).
+  const careTypes = program?.careTypes ?? []
+  const myType = getStudentType(getActiveStudent())
+  const typeBlocked = careTypes.length > 0 && (!myType || !careTypes.includes(myType))
+  const [typeNoticeOpen, setTypeNoticeOpen] = useState(false)
 
   // 마감 판정은 데이터층이 한다 — 목록·공고가 같은 답을 낸다.
   const closed = program ? isProgramClosed(program) : true
@@ -60,6 +67,7 @@ export default function ProgramDetail() {
     if (participation) return <span className="pn-round-state">{myRound === round.round ? '신청완료' : '—'}</span>
     if (isRoundClosed(program, round)) return <span className="pn-round-state">{isRoundFull(round) ? '모집완료' : '마감'}</span>
     if (isRoundUpcoming(round)) return <span className="pn-round-state">접수예정</span>
+    if (typeBlocked) return <button type="button" className="jd-apply-btn jd-apply-btn-blocked" onClick={() => setTypeNoticeOpen(true)}>신청불가</button>
     return <button type="button" className="jd-apply-btn" disabled={loading || saving} onClick={() => setApplyRound(round.round)}>신청하기</button>
   }
 
@@ -113,6 +121,7 @@ export default function ProgramDetail() {
           <>
             {loadError ? <div role="alert"><p>{loadError}</p><button type="button" className="jd-apply-btn" onClick={() => setRevision(v => v + 1)}>다시 시도</button></div>
               : !loading && participation ? <ProgramParticipationActions participation={participation} notice />
+              : !loading && typeBlocked && !closed && !upcoming ? <button type="button" className="jd-apply-btn jd-apply-btn-blocked" onClick={() => setTypeNoticeOpen(true)}>신청불가</button>
               : <button
               type="button"
               className="jd-apply-btn"
@@ -134,6 +143,16 @@ export default function ProgramDetail() {
           </>
         )}
       />
+
+      <Modal open={typeNoticeOpen} onClose={() => setTypeNoticeOpen(false)} title="신청 대상 진단유형이 아닙니다" size="sm">
+        <p>이 프로그램은 <strong>{careTypes.map(typeLabel).join(' · ')}</strong> 학생만 신청할 수 있습니다.</p>
+        <p>현재 진단유형: <strong>{myType ? typeLabel(myType) : '없음(진단 전)'}</strong></p>
+        <p>진단유형은 진로·취업 상담을 통해 다시 확인하고 바꿀 수 있습니다. 상담을 예약해 주세요.</p>
+        <div className="pd-type-notice-actions" style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', marginTop: 16 }}>
+          <button type="button" className="jd-apply-btn jd-apply-btn-ghost" onClick={() => setTypeNoticeOpen(false)}>닫기</button>
+          <Link to="/counsel/career" className="jd-apply-btn">상담 예약하기</Link>
+        </div>
+      </Modal>
 
       {program && applyOpen && (
         <ProgramApplyModal

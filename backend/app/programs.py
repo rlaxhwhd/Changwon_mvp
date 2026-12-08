@@ -1009,6 +1009,12 @@ def apply(program_id: str, body: ApplyBody, idempotency_key: str = Header(min_le
     require_published(program, user)
     if program['status_code'] != 'RECRUITING':
         raise HTTPException(409, '모집 중인 프로그램이 아닙니다.')
+    # 대상 진단유형을 정한 프로그램은 그 유형의 학생만 신청한다. 유형은 상담에서 바뀐다.
+    if user['kind'] == 'STUDENT' and program['care_types']:
+        current = conn.execute('''SELECT student_type FROM dc.current_student_type WHERE student_uid=%s
+          ORDER BY decided_at DESC,id DESC LIMIT 1''', (student['intg_uid'],)).fetchone()
+        if not current or current['student_type'] not in program['care_types']:
+            raise HTTPException(403, '이 프로그램의 대상 진단유형이 아닙니다. 상담을 통해 진단유형을 확인해 주세요.')
     # 기간·정원·선발 방식은 고른 차수의 것이다. 신청은 학생당 공고 하나라 차수도 하나만 고른다.
     target = round_of(conn, program, body.round)
     application_window(target)
