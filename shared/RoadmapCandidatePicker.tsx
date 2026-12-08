@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { queryRoadmapCandidates } from './roadmapStore'
 import type { CandidateFacets, RoadmapCandidate, RoadmapCandidateKind } from './roadmapStore'
+import CollegeDeptFilter from './CollegeDeptFilter'
 import './RoadmapCandidatePicker.css'
 
 // ─────────────────────────────────────────────────────────────────────────
@@ -104,16 +105,10 @@ export default function RoadmapCandidatePicker({ studentId, kinds, onPick, exclu
       </form>
       {kind === 'COURSE' && facets && (
         <div className="rcp-filters">
-          <select value={college} aria-label="단과대학"
-                  onChange={event => { setCollege(event.target.value); setDept(''); setPage(1) }}>
-            <option value="">단과대학 전체</option>
-            {facets.colleges.map(f => <option key={f.code} value={f.code}>{f.name}</option>)}
-          </select>
-          <select value={dept} aria-label="학과·전공(교양은 영역)"
-                  onChange={event => { setDept(event.target.value); setPage(1) }}>
-            <option value="">학과·전공 전체</option>
-            {facets.depts.map(f => <option key={f.code} value={f.code}>{f.name}</option>)}
-          </select>
+          {/* 교양은 단과대학 「교양」 아래 교양 영역으로 나뉜다(서버 course_candidates). */}
+          <CollegeDeptFilter bare collegeLabel="단과대학 전체" deptLabel="학과·전공 전체"
+            options={facets.depts} college={college} dept={dept}
+            onChange={next => { setCollege(next.college); setDept(next.dept); setPage(1) }} />
         </div>
       )}
       <p className="rcp-hint">학생 조건(학년·학적·신청 기간·이수 여부)에 맞고 로드맵에 아직 없는 항목만 보입니다.</p>

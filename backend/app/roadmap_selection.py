@@ -52,7 +52,7 @@ def roadmap_candidates(identity: str, kind: str = Query(pattern='^(PROGRAM|COURS
     facets = None
     if kind == 'COURSE':
         # 강의만 개설 단과대학·학과로 거른다. 선택지는 검색 결과에 실제로 있는 값만(학과는 고른 단과대학 안).
-        facets = course_facets(items, college)
+        facets = course_facets(items, college)  # 대학 선택과 무관하게 전체 쌍을 준다
         if college:
             items = [c for c in items if c['meta'].get('collegeCode') == college]
         if dept:
@@ -66,12 +66,12 @@ def roadmap_candidates(identity: str, kind: str = Query(pattern='^(PROGRAM|COURS
 
 
 def course_facets(items, college):
-    colleges, depts = {}, {}
+    """검색 결과에 있는 (단대, 학과) 쌍 — 공용 CollegeDeptFilter 선택지 형식. 대학별 좁히기는 화면이 한다."""
+    seen = {}
     for c in items:
         meta = c['meta']
-        if meta.get('collegeCode'):
-            colleges.setdefault(meta['collegeCode'], meta.get('collegeName') or meta['collegeCode'])
-        if meta.get('deptCode') and (not college or meta.get('collegeCode') == college):
-            depts.setdefault(meta['deptCode'], meta.get('deptName') or meta['deptCode'])
-    pairs = lambda d: [{'code': k, 'name': v} for k, v in sorted(d.items(), key=lambda kv: (kv[1], kv[0]))]
-    return {'colleges': pairs(colleges), 'depts': pairs(depts)}
+        if meta.get('collegeCode') and meta.get('deptCode'):
+            seen.setdefault((meta['collegeCode'], meta['deptCode']), {
+                'collegeCode': meta['collegeCode'], 'collegeName': meta.get('collegeName') or meta['collegeCode'],
+                'deptCode': meta['deptCode'], 'deptName': meta.get('deptName') or meta['deptCode']})
+    return {'depts': list(seen.values())}

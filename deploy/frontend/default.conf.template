@@ -5,6 +5,15 @@ server {
     index index.html;
     client_max_body_size 12m;
 
+    # 응답 압축(2026-12-08) — 목록 메타·/metadata JSON 과 번들이 비압축으로 나가고 있었다.
+    # text/event-stream(챗봇 SSE)은 넣지 않는다 — 압축 버퍼링이 스트리밍을 막는다.
+    gzip on;
+    gzip_comp_level 5;
+    gzip_min_length 1024;
+    gzip_proxied any;
+    gzip_vary on;
+    gzip_types application/json application/javascript text/css image/svg+xml;
+
     location = /healthz {
         access_log off;
         default_type text/plain;

@@ -1,6 +1,6 @@
-import { useMemo, useRef } from 'react'
+import { useRef } from 'react'
 import { LuRotateCcw } from 'react-icons/lu'
-import { departments } from '../../shared/departmentStore'
+import CollegeDeptFilter from '../../shared/CollegeDeptFilter'
 import { STUDENT_TYPES, TYPE_PENDING_LABEL } from '../../src_v2/data/careerProcess'
 import type { StatsFilters } from '../data/statsOverview'
 
@@ -24,20 +24,6 @@ function DotDateInput({ label, value, min, max, onChange }: { label: string; val
 export default function StatsFilterBar({ filters, onChange, onReset }: {
   filters: StatsFilters; onChange: (patch: Partial<StatsFilters>) => void; onReset: () => void
 }) {
-  // 선택지는 사용 중인 학사 학과만 낸다(비활성은 라벨 조회용). 같은 이름이 여럿이면 과정을 붙여 구별한다.
-  const colleges = useMemo(() => {
-    const seen = new Map<string, string>()
-    for (const d of departments) if (d.active) seen.set(d.collegeCode, d.collegeName)
-    return [...seen.entries()].sort(([a], [b]) => a.localeCompare(b))
-  }, [])
-  const depts = useMemo(() => {
-    const scoped = departments.filter(d => d.active && (!filters.college || d.collegeCode === filters.college))
-    const names = new Map<string, number>()
-    for (const d of scoped) names.set(d.deptName, (names.get(d.deptName) ?? 0) + 1)
-    return scoped
-      .map(d => [d.deptCode, (names.get(d.deptName) ?? 0) > 1 && d.course ? `${d.deptName} (${d.course})` : d.deptName] as [string, string])
-      .sort(([, a], [, b]) => a.localeCompare(b, 'ko'))
-  }, [filters.college])
 
   return (
     <section className="sd-filterbar" aria-label="통계 필터">
@@ -48,14 +34,9 @@ export default function StatsFilterBar({ filters, onChange, onReset }: {
           <DotDateInput label="종료일" value={filters.to} min={filters.from} onChange={v => onChange({ to: v })} />
         </span>
       </div>
-      <label className="admin-select"><span>단과대학</span>
-        <select value={filters.college} onChange={e => onChange({ college: e.target.value, dept: '' })}>
-          <option value="">전체</option>{colleges.map(([code, name]) => <option key={code} value={code}>{name}</option>)}
-        </select></label>
-      <label className="admin-select"><span>학과</span>
-        <select value={filters.dept} onChange={e => onChange({ dept: e.target.value })}>
-          <option value="">전체</option>{depts.map(([code, name]) => <option key={code} value={code}>{name}</option>)}
-        </select></label>
+      {/* 선택지는 사용 중인 학사 학과(활성) — 같은 이름이 여럿이면 과정을 붙여 구별한다(공용 컴포넌트). */}
+      <CollegeDeptFilter labelClassName="admin-select" deptLabel="학과" college={filters.college} dept={filters.dept}
+        onChange={onChange} />
       <label className="admin-select"><span>학년</span>
         <select value={filters.grade} onChange={e => onChange({ grade: e.target.value })}>
           <option value="">전체</option>{[1, 2, 3, 4].map(g => <option key={g} value={g}>{g}학년</option>)}

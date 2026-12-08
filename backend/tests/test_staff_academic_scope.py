@@ -131,8 +131,10 @@ def test_professor_lists_department_academic_students_and_metadata_stays_in_scop
     assert meta.status_code == 200, meta.text
     assert meta.json()['summary']['total'] == data['totalCount']
     options = meta.json()['options']
-    assert options['majors'] == [w['d1_name']] and options['colleges'] == [w['college_name']]
-    assert options['collegeMajors'] == {w['college_name']: [w['d1_name']]}
+    assert [(o['collegeCode'], o['collegeName'], o['deptCode'], o['deptName']) for o in options['depts']] == [
+        (w['college'], w['college_name'], w['d1'], w['d1_name'])]
+    assert listing(client, w['prof'], **{'filters.collegeCode': w['college'], 'filters.deptCode': w['d1']})['totalCount'] == 3
+    assert listing(client, w['prof'], **{'filters.deptCode': w['d2']})['totalCount'] == 0
     assert listing(client, w['prof'], **{'filters.status': '재학'})['totalCount'] == 3
     assert db.execute('SELECT count(*) AS n FROM dc.student').fetchone()['n'] == before
 

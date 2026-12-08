@@ -16,7 +16,7 @@ import {
   LuUserCheck,
   LuUserX,
 } from 'react-icons/lu'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useState } from 'react'
 import {
   waivePenalty,
   clearPenalty,
@@ -30,7 +30,8 @@ import { useExcelBulkUpload } from '../components/ExcelBulkUpload'
 import type { StudentPenalty, PenaltyEntry } from '../data/penalties'
 import { penaltyLevel } from '../data/schema/penalty'
 import { collegeOf } from '../data/colleges'
-import { getCollegeOptions, majorsOfCollege } from '../data/departments'
+import CollegeDeptFilter from '../../shared/CollegeDeptFilter'
+import type { CollegeDeptValue, OrgOption } from '../../shared/CollegeDeptFilter'
 import { studentNoOf } from '../data/studentRoster'
 import { totalPages } from '../data/query'
 import { useListData } from '../hooks/useListData'
@@ -138,8 +139,7 @@ function PenaltyDetail({ record, onDone }: { record: StudentPenalty; onDone: () 
 
 export default function ProgramBlacklist() {
   const [refreshKey, setRefreshKey] = useState(0)
-  const [college, setCollege] = useState(ALL)
-  const [major, setMajor] = useState(ALL)
+  const [org, setOrg] = useState<CollegeDeptValue>({ college: '', dept: '' })
   const [ptsMin, setPtsMin] = useState(ALL)
   const [scope, setScope] = useState(ALL)
   const [query, setQuery] = useState('')
@@ -148,28 +148,19 @@ export default function ProgramBlacklist() {
 
   // 집계·옵션은 현재 페이지가 아니라 전체 집합에서 나온다 — 서버가 계산한다.
   // 뮤테이션(refreshKey) 후 다시 읽는다.
-  const [summary, setSummary] = useState({ total: 0, totalPoints: 0, majors: [] as string[] })
+  const [summary, setSummary] = useState({ total: 0, totalPoints: 0, depts: [] as OrgOption[] })
   useEffect(() => {
     let alive = true
     void getPenaltySummary().then(next => { if (alive) setSummary(next) })
     return () => { alive = false }
   }, [refreshKey])
-  // 단대는 학사 조직 트리에서 만든다 — 벌점 대상 학생들의 학과가 속한 단대만 노출한다.
-  const options = useMemo(() => ({
-    colleges: getCollegeOptions(summary.majors).map(c => c.name),
-    majors: summary.majors,
-  }), [summary.majors])
-  // 대학을 고르면 학과 목록도 그 대학 소속 학과로 좁힌다.
-  const majorOptions = college !== ALL ? options.majors.filter(m => majorsOfCollege(college).includes(m)) : options.majors
-
-  // 단대를 고르면 그 단대의 학과 목록으로 펼쳐 보낸다(서버는 학과로만 거른다).
-  const majors = major !== ALL ? [major] : college !== ALL ? majorsOfCollege(college) : undefined
 
   const params = {
     page,
     pageSize: PER_PAGE,
     q: query,
-    majors,
+    college: org.college || undefined,
+    dept: org.dept || undefined,
     filters: {
       ptsMin: ptsMin === ALL ? undefined : ptsMin,
       scope: scope === ALL ? undefined : scope,
@@ -179,7 +170,7 @@ export default function ProgramBlacklist() {
   const { data: result, isLoading, refetch } = useListData(queryPenaltyList, params)
 
   const items = result.items
-  const selection = useExportSelection(JSON.stringify([query, college, major, ptsMin, scope]), items, row => row.studentId, isLoading)
+  const selection = useExportSelection(JSON.stringify([query, org, ptsMin, scope]), items, row => row.studentId, isLoading)
   const pages = totalPages(result)
 
   // 필터 변경 시 항상 1페이지부터
@@ -234,14 +225,10 @@ export default function ProgramBlacklist() {
       {/* 검색·필터 카드 */}
       <form className="blk-filter" onSubmit={e => e.preventDefault()}>
         <div className="blk-filter-row">
-          <select className="blk-field" value={college} onChange={e => { onFilter(setCollege)(e.target.value); setMajor(ALL) }} aria-label="대학">
-            <option value={ALL}>대학</option>
-            {options.colleges.map(c => <option key={c} value={c}>{c}</option>)}
-          </select>
-          <select className="blk-field" value={major} onChange={e => onFilter(setMajor)(e.target.value)} aria-label="학과">
-            <option value={ALL}>학과</option>
-            {majorOptions.map(m => <option key={m} value={m}>{m}</option>)}
-          </select>
+          {/* 단과대학·학과는 코드로 거른다 — 선택지는 벌점 대상 학생의 학과만(서버 summary.depts). */}
+          <CollegeDeptFilter bare selectClassName="blk-field" collegeLabel="대학" deptLabel="학과"
+            options={summary.depts} college={org.college} dept={org.dept}
+            onChange={next => { setOrg(next); setPage(1) }} />
           <select className="blk-field" value={ptsMin} onChange={e => onFilter(setPtsMin)(e.target.value)} aria-label="벌점점수">
             <option value={ALL}>벌점점수</option>
             <option value="10">10점 이상</option>

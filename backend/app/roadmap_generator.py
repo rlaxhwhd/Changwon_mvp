@@ -141,7 +141,8 @@ def academic_departments(conn, uid):
     """학과는 학사 원본이 정본이다 — dc.student.major_label 은 '소속 미등록'으로 남은 학생이 있다.
     전체 학생 목록(academic_students.ROSTER)과 같은 순서로 학과명을 고른다."""
     return conn.execute('''SELECT COALESCE(NULLIF(a.dept_name,''),d.dept_nm,m.dept_nm) AS major,
-      c.dept_nm AS college,o.dept_nm AS second_major
+      -- 원천 단대명이 공백인 협동과정(단대코드 0)은 학생 로그인 뷰의 대체 이름을 쓴다(200).
+      COALESCE(NULLIF(btrim(c.dept_nm),''),a.college_name) AS college,o.dept_nm AS second_major
       FROM dc.student_login_source a JOIN dc.academic_people p USING(intg_uid)
       -- (lvl, dept_cd) 쌍이 조직 키다 — 전공 코드와 학과 코드가 겹친다(0021).
       LEFT JOIN dc.academic_organizations d ON d.lvl='2' AND d.dept_cd=p.hakbu_cd

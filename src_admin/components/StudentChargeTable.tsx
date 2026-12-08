@@ -25,6 +25,8 @@ import { getActiveUser } from '../data/staff'
 import { queryAcademicStudents, fetchAcademicStudentMetadata, downloadAcademicStudents } from '../data/academicStudents'
 import type { RosterStudent } from '../data/studentRoster'
 import { useMetadata } from '../../shared/useMetadata'
+import CollegeDeptFilter from '../../shared/CollegeDeptFilter'
+import type { CollegeDeptValue } from '../../shared/CollegeDeptFilter'
 import './StudentChargeTable.css'
 import DiagnosisManagementModal from './DiagnosisManagementModal'
 
@@ -96,7 +98,8 @@ export default function StudentChargeTable({
   const [type, setType] = useState(ALL)
   const [status, setStatus] = useState(ALL)
   const [academicLevel, setAcademicLevel] = useState(ALL)
-  const [college, setCollege] = useState(ALL)
+  // 학사 목록(academic)의 단과대학·학과 — 코드(공용 CollegeDeptFilter). 담당 목록은 아래 학과명 select 를 쓴다.
+  const [org, setOrg] = useState<CollegeDeptValue>({ college: '', dept: '' })
   const [sex, setSex] = useState('')
   const [graduationFrom, setGraduationFrom] = useState('')
   const [graduationTo, setGraduationTo] = useState('')
@@ -126,8 +129,6 @@ export default function StudentChargeTable({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [deptKey, refreshKey, metadataRetry, academic, diagnosis, isRoadmap])
   const { options, summary } = metadata
-  // 대학을 고르면 학과 목록을 그 대학 소속 학과로 좁힌다.
-  const majorOptions = college !== ALL && options.collegeMajors ? options.collegeMajors[college] ?? [] : options.majors
 
   // 서버(목업) 조회 — useListData가 useEffect+레이스 cleanup을 담당. DB 전환 시 훅 내부만 교체.
   const listParams = {
@@ -144,7 +145,8 @@ export default function StudentChargeTable({
       studentType: type === ALL ? undefined : type,
       status: status === ALL ? undefined : status,
       academicLevel: academicLevel === ALL ? undefined : academicLevel,
-      college: college === ALL ? undefined : college,
+      collegeCode: academic && org.college ? org.college : undefined,
+      deptCode: academic && org.dept ? org.dept : undefined,
       sex: sex || undefined,
       graduationFrom: graduationFrom || undefined,
       graduationTo: graduationTo || undefined,
@@ -277,19 +279,17 @@ export default function StudentChargeTable({
             <option value="대학원">대학원</option>
           </select>
         </label>}
-        {academic && <label className="admin-select"><span>대학</span>
-          <select value={college} onChange={e => { onFilter(setCollege)(e.target.value); setMajor(ALL) }}>
-            <option value={ALL}>{ALL}</option>
-            {(options.colleges ?? []).map(c => <option key={c} value={c}>{c}</option>)}
-          </select>
-        </label>}
-        <label className="admin-select">
-          <span>학과</span>
-          <select value={major} onChange={e => onFilter(setMajor)(e.target.value)}>
-            <option value={ALL}>{ALL}</option>
-            {majorOptions.map(m => <option key={m} value={m}>{m}</option>)}
-          </select>
-        </label>
+        {academic
+          ? <CollegeDeptFilter labelClassName="admin-select" collegeLabel="대학" deptLabel="학과" allLabel={ALL}
+              options={options.depts ?? []} college={org.college} dept={org.dept}
+              onChange={next => { setOrg(next); setPage(1) }} />
+          : <label className="admin-select">
+              <span>학과</span>
+              <select value={major} onChange={e => onFilter(setMajor)(e.target.value)}>
+                <option value={ALL}>{ALL}</option>
+                {options.majors.map(m => <option key={m} value={m}>{m}</option>)}
+              </select>
+            </label>}
         <label className="admin-select">
           <span>학년</span>
           <select value={grade} onChange={e => onFilter(setGrade)(e.target.value)}>

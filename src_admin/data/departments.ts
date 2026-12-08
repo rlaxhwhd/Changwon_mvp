@@ -39,27 +39,3 @@ export function deptNameOf(deptCode: string): string | undefined {
 export function departmentOf(major: string): DepartmentNode | undefined {
   return byDeptName(major)
 }
-
-/**
- * 주어진 학과 집합이 속한 단과대학 목록 — 필터 옵션용.
- * 범위를 안 주면 전체 트리에서 파생한다. 하드코딩 목록 금지.
- */
-export function getCollegeOptions(
-  majors?: string[],
-): { code: string; name: string }[] {
-  const nodes = majors
-    ? majors.map(byDeptName).filter((node): node is DepartmentNode => !!node)
-    : DEPARTMENTS
-  const seen = new Map<string, string>()
-  for (const node of nodes) seen.set(node.collegeCode, node.collegeName)
-  return [...seen.entries()]
-    .map(([code, name]) => ({ code, name }))
-    .sort((a, b) => a.code.localeCompare(b.code))
-}
-
-/** 단과대학에 속한 학과명 목록 — 단대 선택 시 학과 스코프를 좁히는 데 쓴다. */
-export function majorsOfCollege(collegeName: string): string[] {
-  return DEPARTMENTS
-    .filter(node => node.collegeName === collegeName)
-    .map(node => node.deptName)
-}

@@ -1369,12 +1369,17 @@ PENALTY_SELECT = '''SELECT p.alias AS "studentId",p.name AS "studentName",s.majo
 SEARCH_SCOPE = {'name': 'p.name', 'studentNo': 's.student_no', 'major': 's.major_label'}
 
 
-def penalty_filter(user, majors, minPoints, q, scope=None):
+def penalty_filter(user, majors, minPoints, q, scope=None, college='', dept=''):
     where = ['t.total>0']
     values = []
     if majors:
         where.append('s.major_label=ANY(%s)')
         values.append(list(majors))
+    # 단과대학·학과는 코드로 거른다(공용 CollegeDeptFilter, 규칙 7).
+    for column, value in (('s.college_code', college), ('s.dept_code', dept)):
+        if value:
+            where.append(f'{column}=%s')
+            values.append(value)
     if minPoints:
         where.append('t.total>=%s')
         values.append(minPoints)
@@ -1389,10 +1394,11 @@ def penalty_filter(user, majors, minPoints, q, scope=None):
 def penalties(page: int = Query(1, ge=1), pageSize: int = Query(20, ge=1, le=100),
               q: str = Query('', max_length=200), major: list[str] = Query(default=[]),
               minPoints: int = Query(0, ge=0), searchScope: str | None = None,
+              college: str = Query('', max_length=20), dept: str = Query('', max_length=20),
               user=Depends(administrator, scope='function'), conn=Depends(connection, scope='function')):
     if searchScope and searchScope not in SEARCH_SCOPE:
         raise HTTPException(422, '검색 범위를 확인해 주세요.')
-    condition, values = penalty_filter(user, major, minPoints, q, searchScope)
+    condition, values = penalty_filter(user, major, minPoints, q, searchScope, college, dept)
     total = conn.execute(f'SELECT count(*) AS n FROM ({PENALTY_SELECT} WHERE {condition}) v',
                          values).fetchone()['n']
     rows = conn.execute(f'{PENALTY_SELECT} WHERE {condition} ORDER BY t.total DESC,p.name LIMIT %s OFFSET %s',
@@ -1405,11 +1411,12 @@ def penalty_summary(user=Depends(administrator, scope='function'), conn=Depends(
     condition, values = penalty_filter(user, [], 0, '')
     row = conn.execute(f'''SELECT count(*)::int AS total,COALESCE(sum(v.total),0)::int AS "totalPoints"
       FROM ({PENALTY_SELECT} WHERE {condition}) v''', values).fetchone()
-    # 단대 목록은 내려주지 않는다 — 학생 대부분이 조직 코드를 갖고 있지 않아 빈 값이 된다.
-    # 화면이 학사 조직 트리로 단대를 만들고, 서버에는 학과 목록으로 걸러 달라고 요청한다.
-    options = conn.execute(f'''SELECT ARRAY(SELECT DISTINCT v."studentMajor"
-      FROM ({PENALTY_SELECT} WHERE {condition}) v ORDER BY 1) AS majors''', values).fetchone()
-    return {**row, **options}
+    # 단과대학·학과 필터 선택지(공용 CollegeDeptFilter 형식) — 벌점 대상 학생의 (단대코드, 학과코드) 쌍만.
+    depts = conn.execute(f'''SELECT COALESCE(json_agg(json_build_object('collegeCode',d.college_code,
+        'collegeName',d.college_name,'deptCode',d.dept_code,'deptName',d.dept_name,'course',d.course)),'[]') AS depts
+      FROM dc.department d WHERE (d.college_code,d.dept_code) IN (SELECT s.college_code,s.dept_code
+        FROM dc.penalty_total t JOIN dc.student s ON s.intg_uid=t.student_uid WHERE t.total>0)''').fetchone()
+    return {**row, **depts}
 
 
 @router.get('/penalties/{identity}')

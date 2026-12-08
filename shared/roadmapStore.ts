@@ -400,6 +400,7 @@ export async function applyRoadmapRequests(studentId: string, items: RequestRef[
 
 // ── 0035 선택 창 후보 ────────────────────────────────────────────────────
 
+import type { OrgOption } from './CollegeDeptFilter'
 export interface RoadmapCandidate {
   kind: RoadmapCandidateKind
   ref: string
@@ -414,10 +415,8 @@ export interface RoadmapCandidate {
 }
 
 /** 학생 조건에 맞고 지금 계획에 없는 후보 — 검색·페이지는 서버가 한다(pageSize ≤ 50). */
-export interface CandidateFacet { code: string; name: string }
-
-/** 강의 후보만 — 검색 결과에 있는 개설 단과대학·학과(학과는 고른 단과대학 안). */
-export interface CandidateFacets { colleges: CandidateFacet[]; depts: CandidateFacet[] }
+/** 강의 후보만 — 검색 결과에 있는 개설 (단과대학, 학과) 쌍(공용 CollegeDeptFilter 형식). */
+export interface CandidateFacets { depts: OrgOption[] }
 
 export function queryRoadmapCandidates(studentId: string, query: {
   kind: RoadmapCandidateKind; q?: string; page?: number; pageSize?: number; college?: string; dept?: string

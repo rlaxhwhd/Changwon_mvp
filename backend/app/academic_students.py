@@ -31,7 +31,7 @@ ROSTER = '''WITH service AS MATERIALIZED (
 ), roster AS (
   SELECT a.intg_uid, a.student_no, a.name,
     COALESCE(NULLIF(a.dept_name,''),'소속 미등록') AS major_label,
-    a.college_name,
+    a.college_name, a.college_code, a.dept_code,
     x.sex_code, ''' + SEX_LABEL + ''' AS sex,
     CASE WHEN a.hofc_sta_cd='0005' AND x.out_dt ~ '^[0-9]{4}(0[1-9]|1[0-2])(0[1-9]|[12][0-9]|3[01])$'
       THEN substring(x.out_dt,1,4)||'-'||substring(x.out_dt,5,2) END AS graduation_month,
@@ -109,6 +109,9 @@ def authorize(conn, user):
     # These read-model joins trigger costly LLVM compilation for a short paged query.
     # Keep this transaction-local; do not change database-wide tuning.
     conn.execute('SET LOCAL jit=off')
+    # 학사 학생(3.7만 행) 두 뷰를 intg_uid 로 머지 조인하면 기본 정렬규칙 정렬에만 ~80ms 가 든다.
+    # 해시 조인으로 두면 roster 계산 150→42ms, 메타 359→222ms, 첫 목록 453→321ms(2026-12-08 로컬 측정).
+    conn.execute('SET LOCAL enable_mergejoin=off')
     return scoped
 
 
@@ -127,7 +130,7 @@ def filters(request, q):
         where.append("sex_code='0'" if sex == '0' else "sex_code<>'0'")
     for field, column in {'major':'major_label','grade':'grade::text',
                           'studentType':'student_type','status':'status','academicLevel':'academic_level',
-                          'college':'college_name'}.items():
+                          'college':'college_name','collegeCode':'college_code','deptCode':'dept_code'}.items():
         value = request.query_params.get('filters.' + field)
         if value:
             where.append(f'{column}=%s')
@@ -163,20 +166,22 @@ def metadata(diagnosed: bool = False, user=Depends(principal, scope='function'),
       count(*) FILTER(WHERE {HIGH}) AS "highRiskCount",
       count(*) FILTER(WHERE {CORE}) AS "coreCareCount",count(*) FILTER(WHERE star) AS "starCount",count(*) FILTER(WHERE {PARTICIPANT}) AS "care7Count",
       count(*) FILTER(WHERE {pending}) AS "retakePendingCount",
-      ARRAY(SELECT major_label FROM roster GROUP BY major_label ORDER BY major_label) AS majors,
-      ARRAY(SELECT college_name FROM (SELECT college_name COLLATE "C" AS college_name FROM roster WHERE college_name IS NOT NULL GROUP BY 1) g
-        ORDER BY college_name COLLATE "default") AS colleges,
+      (SELECT COALESCE(json_agg(json_build_object('collegeCode',o.college_code,'collegeName',o.college_name,
+          'deptCode',o.dept_code,'deptName',o.major_label,'course',d.course)),'[]')
+        FROM (SELECT college_code,dept_code,min(college_name COLLATE "C") AS college_name,min(major_label COLLATE "C") AS major_label
+              FROM roster WHERE college_code IS NOT NULL AND dept_code IS NOT NULL GROUP BY 1,2) o
+        LEFT JOIN dc.department d ON (d.college_code,d.dept_code)=(o.college_code,o.dept_code)) AS depts,
       ARRAY(SELECT grade FROM roster WHERE grade IS NOT NULL GROUP BY grade ORDER BY grade) AS grades,
       ARRAY(SELECT student_type FROM roster WHERE student_type IS NOT NULL GROUP BY student_type ORDER BY student_type) AS types,
       ARRAY(SELECT tier FROM roster WHERE tier IS NOT NULL GROUP BY tier ORDER BY tier) AS tiers,
-      ARRAY(SELECT status FROM roster GROUP BY status ORDER BY status) AS statuses,
-      (SELECT json_object_agg(college_name, majors) FROM (SELECT college_name, array_agg(major_label ORDER BY major_label) AS majors
-        FROM (SELECT college_name COLLATE "C" AS college_name, major_label COLLATE "C" AS major_label
-          FROM roster WHERE college_name IS NOT NULL GROUP BY 1,2) p GROUP BY college_name) c) AS "collegeMajors" FROM roster''', [user['intg_uid']] if scoped else None).fetchone()
-    # collegeMajors — 대학을 고르면 학과 목록을 그 대학 소속으로 좁힌다. 학과 트리 이름 매칭이 아니라 학적 행의 (대학, 학과) 쌍이다.
-    # 9만 행을 기본(한국어) 정렬로 묶으면 5초 넘게 걸려 "C" 정렬로 묶는다(2026-10-28 측정 +5.8s → +0.1s).
+      ARRAY(SELECT status FROM roster GROUP BY status ORDER BY status) AS statuses FROM roster''',
+      [user['intg_uid']] if scoped else None).fetchone()
+    # depts — 단과대학·학과 필터 선택지(공용 CollegeDeptFilter 형식). 학적 행의 (단대코드, 학과코드) 쌍으로 한 번만 묶는다 —
+    # 이름으로 묶으면 같은 이름의 학부·대학원 학과가 합쳐진다(규칙 7). 정렬·대학별 좁히기는 화면이 한다.
+    # 이름 비교는 "C" 정렬로 한다(9만 행 기본 정렬은 5초+, 2026-10-28 측정).
     return {'summary': {k: row[k] for k in ('total','focusCount','highRiskCount','coreCareCount','starCount','care7Count','retakePendingCount')},
-            'options': {**{k: row[k] or [] for k in ('majors','colleges','grades','types','tiers','statuses')}, 'collegeMajors': row['collegeMajors'] or {}}}
+            'options': {**{k: row[k] or [] for k in ('grades','types','tiers','statuses')}, 'depts': row['depts'] or [],
+                        'majors': sorted({o['deptName'] for o in row['depts'] or []})}}
 
 
 @router.get('/academic-students')

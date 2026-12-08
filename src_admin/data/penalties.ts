@@ -8,13 +8,14 @@
 // 노쇼·불참 벌점은 여기서 부르지 않는다. 출석·이수 결과를 저장하는 같은
 // 트랜잭션에서 서버가 매긴다(programs.ts 주석 참고).
 // ─────────────────────────────────────────────────────────────────────────
+import type { OrgOption } from '../../shared/CollegeDeptFilter'
 import type { StudentPenalty, PenaltyEntry } from './schema/penalty'
 import { api, queryString } from '../../shared/api'
 import { uploadWorkbook } from './xlsxUpload'
 import type { ListParams, Paginated } from './query'
 
-/** 블랙리스트 조회 파라미터 — 단대 선택은 학과 목록으로 펼쳐 보낸다. */
-export type PenaltyParams = ListParams & { majors?: string[] }
+/** 블랙리스트 조회 파라미터 — 단과대학·학과는 코드(공용 CollegeDeptFilter). */
+export type PenaltyParams = ListParams & { college?: string; dept?: string }
 
 /** 블랙리스트 표 행 — 학번·대학까지 서버가 조인해 준다. */
 export interface BlacklistRow {
@@ -32,9 +33,7 @@ function params(list: PenaltyParams) {
   const f = list.filters ?? {}
   return queryString({
     page: list.page ?? 1, pageSize: list.pageSize ?? 20, q: list.q,
-    // 단대는 서버가 모른다(학생 대부분이 조직 코드를 갖고 있지 않다).
-    // 화면이 학사 조직 트리로 단대를 학과 목록으로 펼쳐 보낸다.
-    major: list.majors, minPoints: f.ptsMin, searchScope: f.scope,
+    college: list.college || undefined, dept: list.dept || undefined, minPoints: f.ptsMin, searchScope: f.scope,
   })
 }
 
@@ -59,9 +58,9 @@ export async function getPenaltyRowsForExport(list: PenaltyParams = {}): Promise
   return rows
 }
 
-/** 헤더 집계와 학과 목록 — 집계는 서버가 한다. 단대는 화면이 조직 트리로 만든다. */
+/** 헤더 집계와 단과대학·학과 선택지(벌점 대상 학생의 학과만) — 집계는 서버가 한다. */
 export async function getPenaltySummary(): Promise<{
-  total: number; totalPoints: number; majors: string[]
+  total: number; totalPoints: number; depts: OrgOption[]
 }> {
   return api('/penalties/summary')
 }

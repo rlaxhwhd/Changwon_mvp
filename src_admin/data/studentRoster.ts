@@ -10,6 +10,7 @@ import type { PenaltyEntry } from './schema/penalty'
 // STAR 트랙 선발 결과는 학생 SPA 의 시드가 단일 원천 — 여기서 명단을 다시 두지 않는다.
 import { getStarTrack } from '../../src_v2/data/starTrack'
 import { api, queryString } from '../../shared/api'
+import type { OrgOption } from '../../shared/CollegeDeptFilter'
 import type { ListParams, Paginated } from './query'
 
 /** 학적 상태 — 학생 JSON(students.ts) 단일 원천의 alias. 로스터 JSON은 3값만 쓰는 부분집합. */
@@ -68,7 +69,7 @@ export const ROSTER_EVENT = 'dc:roster-updated'
 
 const byId = new Map<string, RosterStudent>()
 export interface RosterMetadata {
-  options: { majors: string[]; colleges?: string[]; collegeMajors?: Record<string, string[]>; grades: number[]; types: StudentType[]; tiers: RosterTier[]; statuses: EnrollStatus[] }
+  options: { majors: string[]; depts?: OrgOption[]; grades: number[]; types: StudentType[]; tiers: RosterTier[]; statuses: EnrollStatus[] }
   summary: { total: number; focusCount: number; highRiskCount: number; coreCareCount: number; starCount: number; care7Count: number; retakePendingCount?: number }
 }
 const emptyMetadata: RosterMetadata = {
