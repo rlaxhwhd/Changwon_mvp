@@ -19,6 +19,8 @@ const longDate = (iso: string) => `${iso.slice(0, 4)}.${iso.slice(5, 7)}.${iso.s
 const mondayOf = (day: Date) => { const result = new Date(day.getFullYear(), day.getMonth(), day.getDate()); result.setDate(result.getDate() - ((result.getDay() + 6) % 7)); return result }
 const weekDates = (monday: Date) => Array.from({ length: 7 }, (_, index) => isoOf(new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + index)))
 const hourLabel = (hour: number) => `${pad(hour)}:00 ~ ${pad(hour + 1)}:00`
+// 요일 기본은 평일만 — 주말은 「주간 일정」에서 날짜별로 연다(2026-12-08 사용자 지시).
+const WORKDAYS = WEEKDAY_ORDER.filter(weekday => weekday !== 0 && weekday !== 6)
 const CAPACITY_OPTIONS = Array.from({ length: 20 }, (_, index) => index + 1)
 
 /** 구간 요약 — 「09:00–12:00 · 2명」. */
@@ -59,29 +61,6 @@ export default function SettingsAvailability() {
 
       <section className="admin-card">
         <div className="admin-card-head">
-          <h2><LuClock /> 주간 기본 시간</h2>
-          <button type="button" className="admin-btn admin-btn-primary" onClick={() => setEditor({ mode: 'weekday', selected: [1, 2, 3, 4, 5] })}>
-            <LuSettings2 /> 예약 기본 설정
-          </button>
-        </div>
-        {noDefault && (
-          <p className="admin-form-hint admin-form-hint-warn">
-            주간 기본 시간이 없어 지금은 날짜별로 정한 날을 빼고 모든 요일·시간에 1시간당 1명씩 신청을 받습니다.
-          </p>
-        )}
-        <ul className="sched-weekdays">
-          {WEEKDAY_ORDER.map(weekday => (
-            <li key={weekday}>
-              <span className={`sched-day-badge${weekday === 0 ? ' is-sun' : weekday === 6 ? ' is-sat' : ''}`}>{WEEKDAY_LABEL[weekday]}</span>
-              <RangeList grid={weekdayGrid(counselorId, weekday)} empty="상담 없음" />
-              <button type="button" className="admin-btn admin-btn-ghost sm" onClick={() => setEditor({ mode: 'weekday', selected: [weekday] })}>수정</button>
-            </li>
-          ))}
-        </ul>
-      </section>
-
-      <section className="admin-card">
-        <div className="admin-card-head">
           <h2><LuCalendarDays /> 주간 일정</h2>
           <div className="sched-week-nav">
             <button type="button" className="admin-btn admin-btn-ghost sm" aria-label="지난주" onClick={() => setMonday(current => new Date(current.getFullYear(), current.getMonth(), current.getDate() - 7))}><LuChevronLeft /> 지난주</button>
@@ -113,6 +92,29 @@ export default function SettingsAvailability() {
         <p className="admin-form-hint">「설정」으로 그 날짜만 시간·인원을 바꿉니다. 바꾼 날짜는 「날짜별 설정」으로 표시되고, 설정 창에서 주간 기본으로 되돌릴 수 있습니다.</p>
       </section>
 
+      <section className="admin-card">
+        <div className="admin-card-head">
+          <h2><LuClock /> 주간 기본 시간</h2>
+          <button type="button" className="admin-btn admin-btn-primary" onClick={() => setEditor({ mode: 'weekday', selected: [1, 2, 3, 4, 5] })}>
+            <LuSettings2 /> 예약 기본 설정
+          </button>
+        </div>
+        {noDefault && (
+          <p className="admin-form-hint admin-form-hint-warn">
+            주간 기본 시간이 없어 지금은 날짜별로 정한 날을 빼고 모든 요일·시간에 1시간당 1명씩 신청을 받습니다.
+          </p>
+        )}
+        <ul className="sched-weekdays">
+          {WORKDAYS.map(weekday => (
+            <li key={weekday}>
+              <span className="sched-day-badge">{WEEKDAY_LABEL[weekday]}</span>
+              <RangeList grid={weekdayGrid(counselorId, weekday)} empty="상담 없음" />
+              <button type="button" className="admin-btn admin-btn-ghost sm" onClick={() => setEditor({ mode: 'weekday', selected: [weekday] })}>수정</button>
+            </li>
+          ))}
+        </ul>
+      </section>
+
       {editor && (
         <ScheduleEditor
           counselorId={counselorId}
@@ -138,7 +140,7 @@ function ScheduleEditor({ counselorId, editor, today, onClose, onSaved }: {
   const [saving, setSaving] = useState(false)
 
   const options = weekdayMode
-    ? WEEKDAY_ORDER.map(weekday => ({ key: String(weekday), label: `${WEEKDAY_LABEL[weekday]}요일`, disabled: false }))
+    ? WORKDAYS.map(weekday => ({ key: String(weekday), label: `${WEEKDAY_LABEL[weekday]}요일`, disabled: false }))
     : editor.dates.map(date => ({ key: date, label: `${shortDate(date)} (${WEEKDAY_LABEL[weekdayOfDate(date)]})`, disabled: date < today }))
   // 고른 요일·날짜의 지금 설정이 서로 다르면 저장하면 이 표로 통일된다는 것을 미리 알린다.
   const mixed = selected.length > 1 && selected.some(key => !sameGrid(gridFor(key), gridFor(selected[0])))
@@ -173,8 +175,7 @@ function ScheduleEditor({ counselorId, editor, today, onClose, onSaved }: {
             ))}
             {weekdayMode && (
               <span className="sched-chip-quick">
-                <button type="button" onClick={() => setSelected(['1', '2', '3', '4', '5'])}>평일</button>
-                <button type="button" onClick={() => setSelected(WEEKDAY_ORDER.map(String))}>전체</button>
+                <button type="button" onClick={() => setSelected(WORKDAYS.map(String))}>전체</button>
               </span>
             )}
           </div>

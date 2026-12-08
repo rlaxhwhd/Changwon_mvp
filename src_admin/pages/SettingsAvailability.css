@@ -11,8 +11,8 @@
   width: 34px; height: 34px; display: inline-flex; align-items: center; justify-content: center;
   border-radius: 50%; background: var(--color-primary-bg); color: var(--color-primary); font-size: 13px; font-weight: 800;
 }
-.sched-day-badge.is-sun, .sched-week-day .is-sun { color: var(--color-danger); }
-.sched-day-badge.is-sat, .sched-week-day .is-sat { color: var(--color-info); }
+.sched-week-day .is-sun { color: var(--color-danger); }
+.sched-week-day .is-sat { color: var(--color-info); }
 .sched-ranges { display: flex; flex-wrap: wrap; gap: 6px; }
 .sched-ranges li {
   padding: 4px 10px; border: 1px solid var(--color-border); border-radius: var(--radius-pill);
