@@ -838,7 +838,7 @@ export default function ProgramForm() {
                     />
                   </label>
                   <div className={`pf-thumb-preview${thumb ? ' has-img' : ''}`}>
-                    {thumb ? <img src={thumb} alt="썸네일 미리보기" /> : <><LuImage /> 미리보기</>}
+                    {thumb ? <><img className="pf-thumb-bg" src={thumb} alt="" aria-hidden="true" /><img className="pf-thumb-img" src={thumb} alt="썸네일 미리보기" /></> : <><LuImage /> 미리보기</>}
                   </div>
                 </div>
                 {thumb && (

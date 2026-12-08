@@ -31,7 +31,7 @@ export default function ProgramCardGrid({ programs, onSelect, wished, onToggleWi
               aria-label={`${program.title} 상세 보기`}
             >
               <div className="pcg-thumb">
-                {program.image ? <img src={program.image} alt="" /> : <i className="fa-solid fa-image" aria-hidden="true" />}
+                {program.image ? <><img className="pcg-thumb-bg" src={program.image} alt="" aria-hidden="true" /><img className="pcg-thumb-img" src={program.image} alt="" /></> : <i className="fa-solid fa-image" aria-hidden="true" />}
                 <span className="pcg-tags">
                   {(program.sessions ?? 1) > 1 && <span className="pcg-rounds">다회차</span>}
                   {audiences.length > 0 && (
