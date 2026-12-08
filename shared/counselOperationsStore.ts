@@ -27,7 +27,10 @@ export function slotAvailable(staffId: string, date: string, start: string): boo
 
 export const counselorProfiles: (Counselor & { version: number })[] = []
 export const groupSessions: (GroupCounsel & { version: number })[] = []
-type Schedule = { version: number; available: AvailabilitySlot[]; excluded: AvailabilitySlot[] }
+/** 특정 날짜만 주간 기본과 다르게 받는 시간(0036). slots 가 비면 그날은 상담을 받지 않는다. */
+export type ScheduleDateSlot = { start: string; end: string; capacity: number }
+export type ScheduleDate = { date: string; slots: ScheduleDateSlot[] }
+type Schedule = { version: number; available: AvailabilitySlot[]; excluded: AvailabilitySlot[]; dates: ScheduleDate[] }
 const schedules = new Map<string, Schedule>()
 export async function loadCounselorProfiles(): Promise<void> {
   const rows = await api<(Counselor & { version: number })[]>('/counselor-profiles')
@@ -37,7 +40,15 @@ export async function loadSchedule(id: string): Promise<void> {
   schedules.set(id, await api<Schedule>(`/counsel-schedules/${encodeURIComponent(id)}`))
 }
 export function scheduleOf(id: string): Schedule {
-  return schedules.get(id) ?? { version: 0, available: [], excluded: [] }
+  return schedules.get(id) ?? { version: 0, available: [], excluded: [], dates: [] }
+}
+/** 날짜들의 시간을 덮어쓴다. slots 가 null 이면 그 날짜들을 주간 기본으로 되돌린다. */
+export async function saveScheduleDates(id: string, dates: string[], slots: ScheduleDateSlot[] | null): Promise<void> {
+  const current = schedules.get(id)
+  if (!current) throw new Error('시간대를 먼저 조회해 주세요.')
+  schedules.set(id, await api<Schedule>(`/counsel-schedules/${encodeURIComponent(id)}/dates`, {
+    method: 'PUT', body: JSON.stringify({ expectedVersion: current.version, dates, slots }),
+  }))
 }
 export async function saveSchedule(id: string, kind: 'available' | 'excluded', slots: AvailabilitySlot[]): Promise<void> {
   const current = schedules.get(id)

@@ -18,7 +18,6 @@ import type { RosterStudent } from '../data/studentRoster'
 import { useStore } from '../../shared/useRoadmapStore'
 import type { CounselRequest, CounselRequestStatus, CounselSlot } from '../data/counselRequests'
 import { getOpenHours } from '../data/availability'
-import type { WeekdayKey } from '../data/schema/availability'
 import type { CounselRequestType } from '../data/schema/counselRequest'
 import { enrollStatusClass } from '../data/studentRoster'
 // 6유형 표시명·틴트는 단일소스에서 받는다 — 한글 리터럴·새 색을 만들지 않는다.
@@ -39,7 +38,6 @@ const dateKey = (date: Date) => `${date.getFullYear()}-${pad(date.getMonth() + 1
 function requestDate(req: CounselRequest) { if (req.slot?.date) return req.slot.date; const date = new Date(req.requestedAt); return Number.isNaN(date.getTime()) ? req.requestedAt.slice(0, 10) : dateKey(date) }
 function requestTime(req: CounselRequest) { if (req.slot?.start) return req.slot.start; const date = new Date(req.requestedAt); return Number.isNaN(date.getTime()) ? req.requestedAt.slice(11, 16) : `${pad(date.getHours())}:${pad(date.getMinutes())}` }
 function formatSelectedDate(value: string) { const [year, month, day] = value.split('-').map(Number); return `${year}.${pad(month)}.${pad(day)} (${WEEKDAYS[new Date(year, month - 1, day).getDay()]})` }
-function weekdayOf(value: string): WeekdayKey { const [year, month, day] = value.split('-').map(Number); return new Date(year, month - 1, day).getDay() as WeekdayKey }
 function statusClass(status: CounselRequestStatus) { return status === '대기' ? 'is-waiting' : status === '확정' ? 'is-confirmed' : status === '완료' ? 'is-complete' : 'is-cancelled' }
 function requestTypeLabel(req: CounselRequest) { return req.type === '심리' ? '심리상담' : '진로취업 상담' }
 // 트랙은 진로취업 상담에만 있다 — 심리 상담에는 이 축이 없어 배지를 달지 않는다.
@@ -184,7 +182,7 @@ const initialKey = useMemo(() => pickReferenceDate(all.map(requestDate), today),
   const matchesFilters = useCallback((req: CounselRequest) => (tab === '전체' || req.status === tab) && (typeFilter === '전체' || req.type === typeFilter) && (!query.trim() || req.studentName.toLowerCase().includes(query.trim().toLowerCase()) || req.studentNo.toLowerCase().includes(query.trim().toLowerCase())), [tab, typeFilter, query])
   // 신청 목록과 상담 일정을 한 화면으로 합쳤다(2026-11-19). 축은 가능 시간대가 깔고, 각 시각에
   // 그 시각의 신청과 남은 인원을 함께 보여 준다. 남은 인원(인원 − 대기·확정)은 필터와 무관하게 센다.
-  const daySchedule = useMemo(() => buildDaySchedule(all.filter(req => req.slot?.date === selectedDate), matchesFilters, getOpenHours(counselor.id, weekdayOf(selectedDate))), [all, selectedDate, matchesFilters, counselor.id])
+  const daySchedule = useMemo(() => buildDaySchedule(all.filter(req => req.slot?.date === selectedDate), matchesFilters, getOpenHours(counselor.id, selectedDate)), [all, selectedDate, matchesFilters, counselor.id])
   // 일정이 아직 없는 신청(시간 미정)은 신청한 날짜의 맨 위 칸에 모은다 — 목록에서 빠지지 않게.
   const unscheduled = useMemo(() => all.filter(req => !req.slot?.start && requestDate(req) === selectedDate).filter(matchesFilters).sort((a, b) => requestTime(a).localeCompare(requestTime(b))), [all, selectedDate, matchesFilters])
   const rows = useMemo(() => unscheduled.length ? [{ time: '시간 미정', items: unscheduled, capacity: 0, booked: 0, pending: true }, ...daySchedule] : daySchedule, [unscheduled, daySchedule])

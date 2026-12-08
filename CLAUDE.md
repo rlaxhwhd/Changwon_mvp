@@ -132,6 +132,7 @@ React 19 + TypeScript 5.9 + Vite 8 두 SPA + FastAPI + PostgreSQL.
 | **학생이 오프라인 심리검사 신청** | ✅ DB | `POST /counsel-requests` (type 심리 + `topicCode`=`PSYCH_TEST_KIND`) → 결과 `PUT /psych-tests/{id}` 작성 완료 시 신청 DONE + `counsel_event` COMPLETE (140) |
 | **추가 심리상담신청**(학생 게시글·상담사 확인·대리 등록) | ✅ DB | `dc.psych_extra_request` — 확인은 `confirmed_by/at` 1회, 작성 시점 학생 정보는 `snapshot` (140) |
 | **C-5(PHQ-9·GAD-7) 제출** | ✅ DB | `POST /diagnosis/c5` → `diagnosis_attempt/result(test_id=c5)` · 평균 ≥10 이면 같은 트랜잭션에서 `dc.psych_screening_referral` + 이벤트 + 심리상담사 전원 알림. 미만은 행 추가 없이 C-CORE 재검사 요청 권유 (160) |
+| **상담사가 가능 시간대 설정**(요일 기본·날짜별) | ✅ DB | 요일 기본 `PUT /counsel-schedules/{id}/available` → `dc.counsel_schedule_slot`, 날짜별 `PUT …/dates` → `dc.counsel_schedule_date`(+`_slot`, 구간 0개 = 휴무, `null` = 해제). 버전은 `counsel_schedule.version` 공유, 판정 순서 제한→날짜→요일 (202) |
 | 전담교수 배정·해제 | ✅ DB | `dc.advisor_assignment` — 활성 1건 부분 unique, 해제는 `released_at`. 교수 열람 범위(`staff_student_scope`)가 배정을 따라간다 |
 | 지도학생 독려 | ✅ DB | `dc.notification(source_kind=ADVISOR_NUDGE)` — 기록이 아니라 알림 |
 | 상담사가 공고 CRUD | ✅ DB | `dc.job_posting` (+ `job_posting_event`) |

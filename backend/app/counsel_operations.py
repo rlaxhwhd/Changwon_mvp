@@ -1,7 +1,7 @@
 """Personal counseling settings and separately owned group sessions."""
 from datetime import date, time, datetime, timedelta
 from zoneinfo import ZoneInfo
-from typing import Literal
+from typing import Annotated, Literal
 from uuid import uuid4
 
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -22,6 +22,12 @@ def public_slots(startDate: date, days: int = Query(5,ge=1,le=14), user=Depends(
     staff=conn.execute("SELECT s.intg_uid,p.alias FROM dc.staff s JOIN dc.person p USING(intg_uid) WHERE s.role_code IN ('career','psych','professor')").fetchall()
     slots=conn.execute('SELECT * FROM dc.counsel_schedule_slot').fetchall()
     busy=conn.execute("SELECT counselor_uid,student_uid,slot_date,slot_start,slot_end FROM dc.counsel_request WHERE status_code IN ('REQ','CONFIRMED') AND slot_date>=%s AND slot_date<%s",(startDate,startDate+timedelta(days=days))).fetchall()
+    # 날짜별 예외(0036) — 범위 쿼리 1번을 (담당자, 날짜) 로 나눠 둔다. 구간 없는 머리 = 그날 휴무(빈 목록).
+    overrides={}
+    for o in conn.execute('''SELECT d.staff_uid,d.slot_date,s.start_time,s.end_time,s.capacity FROM dc.counsel_schedule_date d
+      LEFT JOIN dc.counsel_schedule_date_slot s USING(staff_uid,slot_date) WHERE d.slot_date>=%s AND d.slot_date<%s''',(startDate,startDate+timedelta(days=days))):
+        entry=overrides.setdefault((o['staff_uid'],o['slot_date']),[])
+        if o['start_time'] is not None: entry.append(o)
     # 담당자 수 × 일 × 시간 루프가 매번 전체 예약을 훑지 않게 날짜별로 한 번 나눠 둔다(0015 Astra).
     busy_by_day={}
     for b in busy:
@@ -38,7 +44,13 @@ def public_slots(startDate: date, days: int = Query(5,ge=1,le=14), user=Depends(
                 available=datetime.combine(day,begin,tzinfo=ZoneInfo('Asia/Seoul'))>now
                 # 가능 시간대가 없으면 한 시각에 1명(종전 동작). 있으면 그 시간대의 1시간당 인원.
                 capacity=1
-                if positive:
+                override=overrides.get((person['intg_uid'],day))
+                if override is not None:
+                    # 날짜 예외가 요일 규칙보다 먼저다 — 요일 가능 시간대가 없는 담당자에게도 적용된다.
+                    covering=[s for s in override if s['start_time']<=begin and s['end_time']>=end]
+                    available=available and bool(covering)
+                    capacity=covering[0]['capacity'] if covering else 0
+                elif positive:
                     covering=[s for s in positive if s['weekday']==weekday and s['start_time']<=begin and s['end_time']>=end]
                     available=available and bool(covering)
                     capacity=covering[0]['capacity'] if covering else 0
@@ -118,18 +130,90 @@ class Schedule(Strict):
     slots: list[Slot] = Field(max_length=100)
 
 
+class DateSlot(Strict):
+    start: time
+    end: time
+    capacity: int = Field(ge=1, le=20)
+
+    @model_validator(mode='after')
+    def hourly(self):
+        # 학생 예약(/counsel-slots)은 09~17시 정시만 낸다 — 그 밖의 구간은 저장돼도 보이지 않는다.
+        if self.start.tzinfo or self.end.tzinfo or self.start >= self.end:
+            raise ValueError('시작·종료 시각을 확인해 주세요.')
+        if any(t.minute or t.second or t.microsecond for t in (self.start, self.end)):
+            raise ValueError('상담 시간은 정시 단위로만 정할 수 있습니다.')
+        if self.start < time(9) or self.end > time(18):
+            raise ValueError('상담 시간은 09:00~18:00 안에서만 정할 수 있습니다.')
+        return self
+
+
+class ScheduleDates(Strict):
+    expectedVersion: int = Field(ge=0)
+    dates: list[date] = Field(min_length=1, max_length=31)
+    # 필수·null 허용 — 빈 배열 = 그날 휴무, null = 주간 기본으로 되돌리기. 키를 빠뜨려 해제되는 일을 막는다.
+    slots: Annotated[list[DateSlot], Field(max_length=24)] | None
+
+
+def kst_today():
+    """GET 의 「오늘 이후」 필터와 PUT 의 지난 날짜 검사가 같은 기준을 쓴다(DB 세션 TimeZone 에 기대지 않는다)."""
+    return datetime.now(ZoneInfo('Asia/Seoul')).date()
+
+
 def schedule_dto(conn, uid):
     row = conn.execute('SELECT version FROM dc.counsel_schedule WHERE staff_uid=%s', (uid,)).fetchone()
     slots = conn.execute('SELECT id,kind,weekday,to_char(start_time,\'HH24:MI\') AS start,to_char(end_time,\'HH24:MI\') AS end,capacity FROM dc.counsel_schedule_slot WHERE staff_uid=%s ORDER BY weekday,start_time,id', (uid,)).fetchall()
+    dates = {}
+    for d in conn.execute('''SELECT d.slot_date,to_char(s.start_time,'HH24:MI') AS start,to_char(s.end_time,'HH24:MI') AS end,s.capacity
+      FROM dc.counsel_schedule_date d LEFT JOIN dc.counsel_schedule_date_slot s USING(staff_uid,slot_date)
+      WHERE d.staff_uid=%s AND d.slot_date>=%s ORDER BY d.slot_date,s.start_time''', (uid, kst_today())):
+        entry = dates.setdefault(d['slot_date'].isoformat(), [])
+        if d['start'] is not None:
+            entry.append({'start': d['start'], 'end': d['end'], 'capacity': d['capacity']})
     return {'version': row['version'] if row else 0,
             'available': [{k: v for k, v in s.items() if k != 'kind'} for s in slots if s['kind'] == 'AVAILABLE'],
-            'excluded': [{k: v for k, v in s.items() if k != 'kind'} for s in slots if s['kind'] == 'EXCLUDED']}
+            'excluded': [{k: v for k, v in s.items() if k != 'kind'} for s in slots if s['kind'] == 'EXCLUDED'],
+            'dates': [{'date': day, 'slots': items} for day, items in dates.items()]}
 
 
 @router.get('/counsel-schedules/{identity}')
 def schedule(identity: str, user=Depends(principal, scope='function'), conn=Depends(connection, scope='function')):
     row = staff_row(conn, user, identity)
     return schedule_dto(conn, row['intg_uid'])
+
+
+# /{kind} 보다 먼저 등록한다 — 뒤에 두면 kind='dates' 로 잡혀 422 가 난다.
+@router.put('/counsel-schedules/{identity}/dates')
+def save_dates(identity: str, body: ScheduleDates,
+               user=Depends(principal, scope='function'), conn=Depends(connection, scope='function')):
+    """고른 날짜들의 시간을 통째로 바꾸거나(slots) 주간 기본으로 되돌린다(null)."""
+    require_staff(user)
+    row = staff_row(conn, user, identity, True)
+    if row['role_code'] not in ('career', 'psych', 'professor'):
+        raise HTTPException(403, '상담 담당자 전용 설정입니다.')
+    if len(set(body.dates)) != len(body.dates):
+        raise HTTPException(422, '같은 날짜가 두 번 들어 있습니다.')
+    if min(body.dates) < kst_today():
+        raise HTTPException(422, '지난 날짜의 상담 시간은 바꿀 수 없습니다.')
+    ordered = sorted(body.slots or [], key=lambda s: s.start)
+    if any(a.end > b.start for a, b in zip(ordered, ordered[1:])):
+        raise HTTPException(422, '시간대가 중복되거나 겹칩니다.')
+    uid = row['intg_uid']
+    conn.execute('SELECT pg_advisory_xact_lock(hashtextextended(%s,0))', ('counsel:' + uid,))
+    before = schedule_dto(conn, uid)
+    if before['version'] != body.expectedVersion:
+        raise HTTPException(409, '시간대가 변경되었습니다. 새로 조회해 주세요.')
+    # 머리 행의 FK 가 counsel_schedule 을 보므로 upsert 가 먼저다.
+    conn.execute('INSERT INTO dc.counsel_schedule(staff_uid) VALUES(%s) ON CONFLICT(staff_uid) DO UPDATE SET version=dc.counsel_schedule.version+1', (uid,))
+    conn.execute('DELETE FROM dc.counsel_schedule_date WHERE staff_uid=%s AND slot_date=ANY(%s)', (uid, body.dates))
+    if body.slots is not None:
+        cursor = conn.cursor()
+        cursor.executemany('INSERT INTO dc.counsel_schedule_date(staff_uid,slot_date) VALUES(%s,%s)', [(uid, day) for day in body.dates])
+        if ordered:
+            cursor.executemany('INSERT INTO dc.counsel_schedule_date_slot(staff_uid,slot_date,start_time,end_time,capacity) VALUES(%s,%s,%s,%s,%s)',
+                               [(uid, day, s.start, s.end, s.capacity) for day in body.dates for s in ordered])
+    after = schedule_dto(conn, uid)
+    audit(conn, user, 'SCHEDULE', uid, 'DATES', before, after)
+    return after
 
 
 @router.put('/counsel-schedules/{identity}/{kind}')
@@ -163,6 +247,14 @@ def check_personal_schedule(conn, uid, slot):
     excluded = conn.execute("SELECT 1 FROM dc.counsel_schedule_slot WHERE staff_uid=%s AND kind='EXCLUDED' AND weekday=%s AND start_time<%s AND end_time>%s", (uid, weekday, slot.end, slot.start)).fetchone()
     if excluded:
         raise HTTPException(409, '담당자가 등록한 상담 제한 시간입니다.')
+    # 날짜 예외(0036)가 요일 규칙보다 먼저다. 행 없음 = 예외 없음, capacity NULL = 그 시간은 받지 않음.
+    override = conn.execute('''SELECT (SELECT capacity FROM dc.counsel_schedule_date_slot s WHERE s.staff_uid=d.staff_uid AND s.slot_date=d.slot_date
+      AND s.start_time<=%s AND s.end_time>=%s ORDER BY s.start_time LIMIT 1) AS capacity
+      FROM dc.counsel_schedule_date d WHERE d.staff_uid=%s AND d.slot_date=%s''', (slot.start, slot.end, uid, slot.date)).fetchone()
+    if override:
+        if override['capacity'] is None:
+            raise HTTPException(409, '담당자의 가능 시간대 밖입니다.')
+        return override['capacity']
     # No availability rows means no positive restriction (one at a time); exclusions stay independent.
     configured = conn.execute("SELECT 1 FROM dc.counsel_schedule_slot WHERE staff_uid=%s AND kind='AVAILABLE' LIMIT 1", (uid,)).fetchone()
     if not configured:
