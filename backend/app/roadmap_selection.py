@@ -32,6 +32,7 @@ def candidate_dto(candidate):
 def roadmap_candidates(identity: str, kind: str = Query(pattern='^(PROGRAM|COURSE|ECO_PROGRAM)$'),
                        q: str = Query('', max_length=100), page: int = Query(1, ge=1),
                        pageSize: int = Query(20, ge=1, le=50),
+                       college: str = Query('', max_length=20), dept: str = Query('', max_length=20),
                        user=Depends(principal, scope='function'), conn=Depends(connection, scope='function')):
     # 교직원 = 로드맵 메뉴 + 담당 학생 범위(resolve_student), 학생 = 본인 + 확정 계획 + 연간 게이트(요청 생성과 같은 조건).
     student = resolve_student(conn, user, identity)
@@ -48,6 +49,29 @@ def roadmap_candidates(identity: str, kind: str = Query(pattern='^(PROGRAM|COURS
     needle = q.strip().lower()
     if needle:
         items = [c for c in items if needle in (c['title'] or '').lower()]
+    facets = None
+    if kind == 'COURSE':
+        # 강의만 개설 단과대학·학과로 거른다. 선택지는 검색 결과에 실제로 있는 값만(학과는 고른 단과대학 안).
+        facets = course_facets(items, college)
+        if college:
+            items = [c for c in items if c['meta'].get('collegeCode') == college]
+        if dept:
+            items = [c for c in items if c['meta'].get('deptCode') == dept]
     start = (page - 1) * pageSize
-    return {'items': [candidate_dto(c) for c in items[start:start + pageSize]], 'totalCount': len(items),
-            'page': page, 'pageSize': pageSize}
+    out = {'items': [candidate_dto(c) for c in items[start:start + pageSize]], 'totalCount': len(items),
+           'page': page, 'pageSize': pageSize}
+    if facets is not None:
+        out['facets'] = facets
+    return out
+
+
+def course_facets(items, college):
+    colleges, depts = {}, {}
+    for c in items:
+        meta = c['meta']
+        if meta.get('collegeCode'):
+            colleges.setdefault(meta['collegeCode'], meta.get('collegeName') or meta['collegeCode'])
+        if meta.get('deptCode') and (not college or meta.get('collegeCode') == college):
+            depts.setdefault(meta['deptCode'], meta.get('deptName') or meta['deptCode'])
+    pairs = lambda d: [{'code': k, 'name': v} for k, v in sorted(d.items(), key=lambda kv: (kv[1], kv[0]))]
+    return {'colleges': pairs(colleges), 'depts': pairs(depts)}

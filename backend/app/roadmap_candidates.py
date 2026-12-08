@@ -8,6 +8,7 @@ LLM 에 보낼 만큼 자르는 일은 생성기가 한다. exclude_plan=True �
 ECO_PROGRAM='{program_id}:{topic_id}'. 학년·학적 판정은 student_contact 상수와 학사 stu_schgr 로만 한다(CLAUDE.md 8조).
 학생 값(성적·평점)은 후보에 넣지 않는다.
 """
+import re
 from zoneinfo import ZoneInfo
 
 from .student_contact import ACADEMIC_GRADE, ACADEMIC_LEVEL, COMPLETED, ENROLLED, GRADUATED, LEAVE
@@ -245,14 +246,36 @@ def course_candidates(conn, ctx, now, exclude_plan=False):
         'grade': grade, 'next_grade': None if grade is None else grade + (1 if upcoming[1] == 1 else 0),
         'curri_year': ctx['curriYear']}).fetchall()
     scopes = {1: 'MAJOR', 2: 'SECOND', 3: 'LIBERAL', 4: 'OPEN_MAJOR'}
+    # 선택 창 필터·표시용 개설 단과대학·학과(dc.department). 교양은 여러 학과가 개설해 학과가 의미 없으므로
+    # 「교양」 아래 교양 영역(이수구분)으로 묶는다.
+    codes = sorted({r['open_dept_cd'] for r in rows if r['open_dept_cd']})
+    depts = {d['dept_code']: d for d in conn.execute('''SELECT DISTINCT ON (dept_code) dept_code,college_code,
+      college_name,dept_name FROM dc.department WHERE dept_code=ANY(%s)
+      ORDER BY dept_code,is_active DESC''', (codes,)).fetchall()} if codes else {}
+
+    def org(r):
+        if r['grp'] == 3:
+            return 'LIBERAL', '교양', f"LIBERAL:{r['comdiv_cd']}", r['comdiv_label'] or '교양'
+        d = depts.get(r['open_dept_cd']) or {}
+        return d.get('college_code'), d.get('college_name'), r['open_dept_cd'], d.get('dept_name')
+
     return [{'kind': 'COURSE', 'ref': r['curi_num'], 'title': r['curi_nm'] or r['curi_num'], 'rank': index,
              'meta': {'curiNum': r['curi_num'], 'term': r['term'], 'courseState': r['state'],
                       'scope': scopes.get(r['grp']), 'comdivCode': r['comdiv_cd'], 'comdivLabel': r['comdiv_label'],
                       'credits': float(r['cdt_num']) if r['cdt_num'] is not None else None,
                       'openDeptCode': r['open_dept_cd'],
                       'required': bool(r['comdiv_cd'] in REQUIRED_COMDIV or r['req']),
-                      'goal': r['lect_goal']}}
+                      'goal': r['lect_goal'], 'targetGrades': target_grades(r['target_grade']),
+                      **dict(zip(('collegeCode', 'collegeName', 'deptCode', 'deptName'), org(r)))}}
             for index, r in enumerate(rows, start=1)]
+
+
+def target_grades(value):
+    """개설 대상 학년 원값('1,1,1,1'·'0111' = 학년별 비트, 'A'·'0000'·빈 값 = 전 학년) → [학년]. [] 는 전 학년."""
+    bits = (value or '').replace(',', '').strip()
+    if not re.fullmatch('[01]{4}', bits) or bits in ('0000', '1111'):
+        return []
+    return [i + 1 for i, b in enumerate(bits) if b == '1']
 
 
 # ── C. 이뤄드림 — 토픽 단위 ──────────────────────────────────────────────────

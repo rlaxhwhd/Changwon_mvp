@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { queryRoadmapCandidates } from './roadmapStore'
-import type { RoadmapCandidate, RoadmapCandidateKind } from './roadmapStore'
+import type { CandidateFacets, RoadmapCandidate, RoadmapCandidateKind } from './roadmapStore'
 import './RoadmapCandidatePicker.css'
 
 // ─────────────────────────────────────────────────────────────────────────
@@ -22,6 +22,11 @@ function day(value: unknown): string {
   return value.slice(5, 10).replace('-', '.')
 }
 
+/** 강의 개설 대상 학년 — 서버가 [] 로 주면 전 학년. */
+function gradeLabel(value: unknown): string {
+  return Array.isArray(value) && value.length > 0 ? `${value.join('·')}학년 대상` : '전 학년 대상'
+}
+
 /** 후보 한 줄 보조 정보 — 학생 값(성적 등)은 서버가 보내지 않는다. */
 export function candidateMeta(candidate: RoadmapCandidate): string[] {
   const meta = candidate.meta
@@ -31,6 +36,7 @@ export function candidateMeta(candidate: RoadmapCandidate): string[] {
   }
   if (candidate.kind === 'COURSE') {
     return [COURSE_STATE_LABEL[candidate.courseState ?? ''] ?? '', candidate.term ?? '',
+      meta.collegeCode === 'LIBERAL' ? '' : String(meta.deptName ?? ''),
       String(meta.comdivLabel ?? meta.comdivCode ?? ''),
       typeof meta.credits === 'number' ? `${meta.credits}학점` : ''].filter(Boolean)
   }
@@ -59,16 +65,21 @@ export default function RoadmapCandidatePicker({ studentId, kinds, onPick, exclu
   const [total, setTotal] = useState(0)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
+  const [college, setCollege] = useState('')
+  const [dept, setDept] = useState('')
+  const [facets, setFacets] = useState<CandidateFacets | null>(null)
 
   useEffect(() => {
     let live = true
     setLoading(true); setError('')
-    queryRoadmapCandidates(studentId, { kind, q: q || undefined, page, pageSize: PAGE_SIZE })
-      .then(result => { if (live) { setItems(result.items); setTotal(result.totalCount) } })
+    const course = kind === 'COURSE'
+    queryRoadmapCandidates(studentId, { kind, q: q || undefined, page, pageSize: PAGE_SIZE,
+      college: course && college ? college : undefined, dept: course && dept ? dept : undefined })
+      .then(result => { if (live) { setItems(result.items); setTotal(result.totalCount); setFacets(result.facets ?? null) } })
       .catch(cause => { if (live) { setItems([]); setTotal(0); setError(cause instanceof Error ? cause.message : '후보를 불러오지 못했습니다.') } })
       .finally(() => { if (live) setLoading(false) })
     return () => { live = false }
-  }, [studentId, kind, q, page])
+  }, [studentId, kind, q, page, college, dept])
 
   const pages = Math.max(1, Math.ceil(total / PAGE_SIZE))
   const shown = items.filter(item => !excludeRefs?.has(`${item.kind}:${item.ref}`))
@@ -80,7 +91,7 @@ export default function RoadmapCandidatePicker({ studentId, kinds, onPick, exclu
           {kinds.map(value => (
             <button key={value} type="button" role="tab" aria-selected={kind === value}
                     className={`rcp-kind${kind === value ? ' is-on' : ''}`}
-                    onClick={() => { setKind(value); setPage(1) }}>
+                    onClick={() => { setKind(value); setPage(1); setCollege(''); setDept('') }}>
               {CANDIDATE_KIND_LABEL[value]}
             </button>
           ))}
@@ -91,6 +102,20 @@ export default function RoadmapCandidatePicker({ studentId, kinds, onPick, exclu
                placeholder={`${CANDIDATE_KIND_LABEL[kind]} 이름으로 찾기`} aria-label="후보 검색" maxLength={100} />
         <button type="submit">검색</button>
       </form>
+      {kind === 'COURSE' && facets && (
+        <div className="rcp-filters">
+          <select value={college} aria-label="단과대학"
+                  onChange={event => { setCollege(event.target.value); setDept(''); setPage(1) }}>
+            <option value="">단과대학 전체</option>
+            {facets.colleges.map(f => <option key={f.code} value={f.code}>{f.name}</option>)}
+          </select>
+          <select value={dept} aria-label="학과·전공(교양은 영역)"
+                  onChange={event => { setDept(event.target.value); setPage(1) }}>
+            <option value="">학과·전공 전체</option>
+            {facets.depts.map(f => <option key={f.code} value={f.code}>{f.name}</option>)}
+          </select>
+        </div>
+      )}
       <p className="rcp-hint">학생 조건(학년·학적·신청 기간·이수 여부)에 맞고 로드맵에 아직 없는 항목만 보입니다.</p>
       {error && <p className="rcp-error" role="alert">{error}</p>}
       {loading ? <p className="rcp-empty" role="status">후보를 불러오는 중…</p>
@@ -100,7 +125,10 @@ export default function RoadmapCandidatePicker({ studentId, kinds, onPick, exclu
             {shown.map(item => (
               <li key={`${item.kind}:${item.ref}`} className="rcp-item">
                 <div className="rcp-item-body">
-                  <strong>{item.title}</strong>
+                  <strong>
+                    {item.title}
+                    {item.kind === 'COURSE' && <span className="rcp-grade">{gradeLabel(item.meta.targetGrades)}</span>}
+                  </strong>
                   <small>{candidateMeta(item).join(' · ')}</small>
                 </div>
                 <button type="button" className="rcp-pick" onClick={() => onPick(item)}>{pickLabel}</button>
