@@ -77,4 +77,6 @@ def test_screens_send_academic_code_values():
     directory = (ROOT / 'src_admin/pages/AcademicDirectory.tsx').read_text(encoding='utf-8')
     assert "useState('0006')" in directory and "'89'" not in directory and "['00007', '퇴직']" in directory
     stats = (ROOT / 'src_admin/components/StatsFilterBar.tsx').read_text(encoding='utf-8')
-    assert 'd.active' in stats
+    shared = (ROOT / 'shared/CollegeDeptFilter.tsx').read_text(encoding='utf-8')
+    # 활성 학과만 고르는 규칙은 공용 단과대학·학과 필터로 옮겼다(2026-12-08).
+    assert 'CollegeDeptFilter' in stats and 'd.active' in shared

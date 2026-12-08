@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api } from '../../shared/api'
+import CollegeDeptFilter from '../../shared/CollegeDeptFilter'
+import type { OrgOption } from '../../shared/CollegeDeptFilter'
 import PageNumbers from '../../shared/components/PageNumbers'
 import { studentDisplayName } from '../../shared/studentDisplayName'
 import EmptyState from '../components/EmptyState'
@@ -12,7 +14,7 @@ import './ProfessorCounsel.css'
 
 const PAGE_SIZE = 10
 const year = new Date().getFullYear()
-const initialFilters: StatsFilters = { college: '', major: '', grade: '', dateFrom: `${year}-01-01`, dateTo: `${year}-12-31`, q: '' }
+const initialFilters: StatsFilters = { college: '', dept: '', grade: '', dateFrom: `${year}-01-01`, dateTo: `${year}-12-31`, q: '' }
 const emptyStats: MonthlyCounselStats = { months: [], online: 0, offline: 0, total: 0 }
 
 export default function ProfessorCounselStats() {
@@ -21,13 +23,13 @@ export default function ProfessorCounselStats() {
   const [sort, setSort] = useState<StatsSort>({ sort: 'date', order: 'desc' })
   const [page, setPage] = useState(1)
   const [stats, setStats] = useState<MonthlyCounselStats>(emptyStats)
-  const [organizations, setOrganizations] = useState<{ college: string | null; major: string }[]>([])
+  const [depts, setDepts] = useState<OrgOption[]>([])
   const [message, setMessage] = useState('')
   const { data, isLoading, error } = useListData(queryCounselStatsRecords, { ...filters, ...sort, page, pageSize: PAGE_SIZE })
   useEffect(() => {
     let active = true
-    api<{ organizations: typeof organizations }>('/professor-counsel/options')
-      .then(result => { if (active) setOrganizations(result.organizations) })
+    api<{ depts: OrgOption[] }>('/professor-counsel/options')
+      .then(result => { if (active) setDepts(result.depts) })
       .catch(reason => { if (active) setMessage(reason.message) })
     return () => { active = false }
   }, [])
@@ -39,9 +41,7 @@ export default function ProfessorCounselStats() {
       .catch(reason => { if (active) setMessage(reason.message) })
     return () => { active = false }
   }, [filterKey])
-  const colleges = [...new Set(organizations.map(o => o.college).filter((c): c is string => !!c))]
-  const majors = [...new Set(organizations.filter(o => !draft.college || o.college === draft.college).map(o => o.major))]
-  const change = (key: keyof StatsFilters, value: string) => setDraft(old => ({ ...old, [key]: value, ...(key === 'college' ? { major: '' } : {}) }))
+  const change = (key: keyof StatsFilters, value: string) => setDraft(old => ({ ...old, [key]: value }))
   const toggleSort = (key: StatsSort['sort']) => {
     setSort(old => ({ sort: key, order: old.sort === key && old.order === 'desc' ? 'asc' : 'desc' })); setPage(1)
   }
@@ -59,12 +59,8 @@ export default function ProfessorCounselStats() {
       setMessage(''); setFilters({ ...draft }); setPage(1)
     }}>
       <div className="admin-filterbar">
-        <label className="admin-select"><span>대학</span><select value={draft.college} onChange={e => change('college', e.target.value)}>
-          <option value="">전체</option>{colleges.map(c => <option key={c}>{c}</option>)}
-        </select></label>
-        <label className="admin-select"><span>학과</span><select value={draft.major} onChange={e => change('major', e.target.value)}>
-          <option value="">전체</option>{majors.map(m => <option key={m}>{m}</option>)}
-        </select></label>
+        <CollegeDeptFilter labelClassName="admin-select" collegeLabel="대학" deptLabel="학과" options={depts}
+          college={draft.college} dept={draft.dept} onChange={next => setDraft(old => ({ ...old, ...next }))} />
         <label className="admin-select"><span>학년</span><select value={draft.grade} onChange={e => change('grade', e.target.value)}>
           <option value="">전체</option>{[1, 2, 3, 4, 5].map(g => <option key={g} value={g}>{g}학년</option>)}
         </select></label>

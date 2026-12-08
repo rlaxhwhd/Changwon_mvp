@@ -13,10 +13,10 @@ export interface ProfessorReport {
   phone: string; email: string; sex: string; publicComment: string; attachments: CounselAttachment[]
 }
 export interface ReportFilters {
-  category: string; status: string; college: string; major: string; dateFrom: string; dateTo: string
+  category: string; status: string; college: string; dept: string; dateFrom: string; dateTo: string
   q: string; searchBy: 'all' | 'name' | 'studentNo' | 'title'
 }
-export const emptyReportFilters: ReportFilters = { category: '', status: '', college: '', major: '', dateFrom: '', dateTo: '', q: '', searchBy: 'all' }
+export const emptyReportFilters: ReportFilters = { category: '', status: '', college: '', dept: '', dateFrom: '', dateTo: '', q: '', searchBy: 'all' }
 export function queryProfessorReports(params: ReportFilters & { channel: CounselChannel; page: number; pageSize: number }): Promise<Paginated<ProfessorReport>> {
   const query = Object.fromEntries(Object.entries(params).filter(([, value]) => value !== ''))
   return api(`/professor-counsel?${queryString(query)}`)
@@ -38,7 +38,7 @@ export async function deleteProfessorReport(row: ProfessorReport): Promise<void>
   await Promise.allSettled([loadCounselRecords(), loadCounselRequests()])
 }
 
-export interface StatsFilters { college: string; major: string; grade: string; dateFrom: string; dateTo: string; q: string }
+export interface StatsFilters { college: string; dept: string; grade: string; dateFrom: string; dateTo: string; q: string }
 export interface MonthlyCounselStats { months: { month: number; online: number; offline: number }[]; online: number; offline: number; total: number }
 export type StatsSort = { sort: 'date' | 'name'; order: 'asc' | 'desc' }
 const statsQuery = (params: object) => queryString(Object.fromEntries(Object.entries(params).filter(([, value]) => value !== '')))

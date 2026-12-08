@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api } from '../../shared/api'
+import CollegeDeptFilter from '../../shared/CollegeDeptFilter'
+import type { OrgOption } from '../../shared/CollegeDeptFilter'
 import PageNumbers from '../../shared/components/PageNumbers'
 import { studentDisplayName } from '../../shared/studentDisplayName'
 import AdminModal from '../components/AdminModal'
@@ -19,19 +21,17 @@ export default function ProfessorCounselRecords({ channel }: { channel: CounselC
   const [page, setPage] = useState(1)
   const [creating, setCreating] = useState(false)
   const [optionRevision, setOptionRevision] = useState(0)
-  const [organizations, setOrganizations] = useState<{ college: string | null; major: string }[]>([])
+  const [depts, setDepts] = useState<OrgOption[]>([])
   const [message, setMessage] = useState('')
   const { data, isLoading, error, refetch } = useListData(queryProfessorReports, { ...filters, channel, page, pageSize: PAGE_SIZE })
   useEffect(() => {
     let active = true
-    api<{ organizations: typeof organizations }>('/professor-counsel/options')
-      .then(result => { if (active) setOrganizations(result.organizations) })
+    api<{ depts: OrgOption[] }>('/professor-counsel/options')
+      .then(result => { if (active) setDepts(result.depts) })
       .catch(reason => { if (active) setMessage(reason.message) })
     return () => { active = false }
   }, [optionRevision])
-  const colleges = [...new Set(organizations.map(o => o.college).filter((c): c is string => !!c))]
-  const majors = [...new Set(organizations.filter(o => !draft.college || o.college === draft.college).map(o => o.major))]
-  const change = (key: keyof ReportFilters, value: string) => setDraft(old => ({ ...old, [key]: value, ...(key === 'college' ? { major: '' } : {}) }))
+  const change = (key: keyof ReportFilters, value: string) => setDraft(old => ({ ...old, [key]: value }))
   const label = channel === 'offline' ? '오프라인' : '온라인'
   const pages = Math.max(1, Math.ceil(data.totalCount / PAGE_SIZE))
   return <div className="admin-page professor-counsel-page">
@@ -48,12 +48,8 @@ export default function ProfessorCounselRecords({ channel }: { channel: CounselC
         <label className="admin-select"><span>상태</span><select value={draft.status} onChange={e => change('status', e.target.value)}>
           <option value="">전체</option><option>진행중</option><option>완료</option>
         </select></label>
-        <label className="admin-select"><span>대학</span><select value={draft.college} onChange={e => change('college', e.target.value)}>
-          <option value="">전체</option>{colleges.map(c => <option key={c}>{c}</option>)}
-        </select></label>
-        <label className="admin-select"><span>학과</span><select value={draft.major} onChange={e => change('major', e.target.value)}>
-          <option value="">전체</option>{majors.map(m => <option key={m}>{m}</option>)}
-        </select></label>
+        <CollegeDeptFilter labelClassName="admin-select" collegeLabel="대학" deptLabel="학과" options={depts}
+          college={draft.college} dept={draft.dept} onChange={next => setDraft(old => ({ ...old, ...next }))} />
       </div>
       <div className="admin-filterbar">
         <label className="admin-select"><span>기간 시작</span><input type="date" value={draft.dateFrom} onChange={e => change('dateFrom', e.target.value)} /></label>

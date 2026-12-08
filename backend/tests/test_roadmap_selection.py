@@ -83,7 +83,7 @@ def item(db, uid, item_id):
 
 
 def candidates(db, user, uid, kind, **query):
-    params = {'q': '', 'page': 1, 'pageSize': 20, **query}
+    params = {'q': '', 'page': 1, 'pageSize': 20, 'college': '', 'dept': '', **query}
     return roadmap_selection.roadmap_candidates(uid, kind=kind, user=user, conn=db, **params)
 
 

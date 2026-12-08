@@ -51,7 +51,7 @@ def item(row):
 
 @router.get('')
 def listing(channel:Literal['offline','online'],page:int=Query(1,ge=1),pageSize:int=Query(10,ge=1,le=100),
-            category:str='',status:Literal['','진행중','완료']='',college:str='',major:str='',
+            category:str='',status:Literal['','진행중','완료']='',college:str=Query('',max_length=20),dept:str=Query('',max_length=20),
             dateFrom:date|None=None,dateTo:date|None=None,q:str=Query('',max_length=200),
             searchBy:Literal['all','name','studentNo','title']='all',
             user=Depends(principal,scope='function'),conn=Depends(connection,scope='function')):
@@ -59,7 +59,7 @@ def listing(channel:Literal['offline','online'],page:int=Query(1,ge=1),pageSize:
     if dateFrom and dateTo and dateFrom>dateTo:
         raise HTTPException(422, '시작일은 종료일보다 늦을 수 없습니다.')
     where=[OWN,'r.method_code=%s']; values=[user['intg_uid'],'ONLINE' if channel=='online' else 'OFFLINE']
-    for value,column in ((category,"COALESCE(r.topic_code,'ETC')"),(college,'v.college_name'),(major,'v.major_label')):
+    for value,column in ((category,"COALESCE(r.topic_code,'ETC')"),(college,'v.college_code'),(dept,'v.dept_code')):
         if value: where.append(column+'=%s'); values.append(value)
     if status: where.append('r.status_code=%s'); values.append('DONE' if status=='완료' else 'CONFIRMED')
     if dateFrom: where.append('r.slot_date>=%s'); values.append(dateFrom)
@@ -78,15 +78,18 @@ def listing(channel:Literal['offline','online'],page:int=Query(1,ge=1),pageSize:
 @router.get('/options')
 def options(user=Depends(principal,scope='function'),conn=Depends(connection,scope='function')):
     professor(user)
-    rows=conn.execute('SELECT DISTINCT v.college_name college,v.major_label major'+BASE+' WHERE '+OWN+
-                      ' ORDER BY college,major',(user['intg_uid'],)).fetchall()
-    return {'organizations':rows}
+    # 단과대학·학과 필터 선택지(공용 CollegeDeptFilter) — 코드 쌍으로 거른다(CLAUDE.md 규칙 7).
+    rows=conn.execute('''SELECT d.college_code AS "collegeCode",d.college_name AS "collegeName",
+      d.dept_code AS "deptCode",d.dept_name AS "deptName",d.course FROM dc.department d
+      WHERE (d.college_code,d.dept_code) IN (SELECT v.college_code,v.dept_code'''+BASE+' WHERE '+OWN+')',
+                      (user['intg_uid'],)).fetchall()
+    return {'depts':rows}
 
 
-def stats_where(user,dateFrom,dateTo,college,major,grade,q):
+def stats_where(user,dateFrom,dateTo,college,dept,grade,q):
     if dateFrom and dateTo and dateFrom>dateTo: raise HTTPException(422,'조회 기간을 확인하세요.')
     where=[OWN,"r.status_code='DONE'","c.status_code='DONE'"]; values=[user['intg_uid']]
-    for value,column in ((college,'v.college_name'),(major,'v.major_label'),(grade,'v.grade')):
+    for value,column in ((college,'v.college_code'),(dept,'v.dept_code'),(grade,'v.grade')):
         if value: where.append(column+'=%s'); values.append(value)
     if dateFrom: where.append('r.slot_date>=%s'); values.append(dateFrom)
     if dateTo: where.append('r.slot_date<=%s'); values.append(dateTo)
@@ -97,10 +100,10 @@ def stats_where(user,dateFrom,dateTo,college,major,grade,q):
 
 
 @router.get('/stats')
-def stats(dateFrom:date|None=None,dateTo:date|None=None,college:str='',major:str='',grade:int|None=Query(None,ge=1,le=6),
+def stats(dateFrom:date|None=None,dateTo:date|None=None,college:str=Query('',max_length=20),dept:str=Query('',max_length=20),grade:int|None=Query(None,ge=1,le=6),
           q:str=Query('',max_length=200),user=Depends(principal,scope='function'),conn=Depends(connection,scope='function')):
     professor(user)
-    condition,values=stats_where(user,dateFrom,dateTo,college,major,grade,q)
+    condition,values=stats_where(user,dateFrom,dateTo,college,dept,grade,q)
     # Months are calendar months of the counseling date; a range spanning years sums the same month.
     rows=conn.execute('''SELECT m.month,
       count(r.id) FILTER(WHERE r.method_code='ONLINE') AS online,
@@ -113,11 +116,11 @@ def stats(dateFrom:date|None=None,dateTo:date|None=None,college:str='',major:str
 
 @router.get('/stats/records')
 def stats_records(page:int=Query(1,ge=1),pageSize:int=Query(10,ge=1,le=100),sort:Literal['date','name']='date',
-                  order:Literal['asc','desc']='desc',dateFrom:date|None=None,dateTo:date|None=None,college:str='',major:str='',
+                  order:Literal['asc','desc']='desc',dateFrom:date|None=None,dateTo:date|None=None,college:str=Query('',max_length=20),dept:str=Query('',max_length=20),
                   grade:int|None=Query(None,ge=1,le=6),q:str=Query('',max_length=200),
                   user=Depends(principal,scope='function'),conn=Depends(connection,scope='function')):
     professor(user)
-    condition,values=stats_where(user,dateFrom,dateTo,college,major,grade,q)
+    condition,values=stats_where(user,dateFrom,dateTo,college,dept,grade,q)
     direction=' ASC' if order=='asc' else ' DESC'
     ordering={'date':'r.slot_date'+direction+' NULLS LAST,p.name','name':'p.name'+direction+',r.slot_date DESC'}[sort]
     total=conn.execute('SELECT count(*) n'+BASE+' WHERE '+condition,values).fetchone()['n']

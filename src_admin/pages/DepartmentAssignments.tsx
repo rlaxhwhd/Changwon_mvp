@@ -1,6 +1,8 @@
 import PageNumbers from '../../shared/components/PageNumbers'
 import { useEffect, useState } from 'react'
 import { api, queryString } from '../../shared/api'
+import CollegeDeptFilter from '../../shared/CollegeDeptFilter'
+import type { CollegeDeptValue, OrgOption } from '../../shared/CollegeDeptFilter'
 import AdminModal from '../components/AdminModal'
 import './DepartmentAssignments.css'
 
@@ -9,7 +11,7 @@ type Person = { staff_uid: string; name: string; employee_no: string; mobile: st
 type Assignment = Person & { id: string; version: number }
 type Target = { college_code: string; college_name: string; dept_code: string; dept_name: string; major_code: string; major_name: string | null; assignments: Assignment[] }
 type Page<T> = { items: T[]; totalCount: number }
-type Listing = Page<Target> & { colleges: { college_code: string; college_name: string }[] }
+type Listing = Page<Target> & { depts: OrgOption[] }
 const endpoint = '/system/department-assignments'
 const message = (error: unknown) => error instanceof Error ? error.message : '요청을 처리하지 못했습니다.'
 
@@ -63,7 +65,7 @@ function StaffSearch({ role, target, onClose, onSaved }: { role: Role; target: T
 export default function DepartmentAssignments({ role }: { role: Role }) {
   const label = role === 'assistant' ? '조교' : '교수'
   const [q, setQ] = useState('')
-  const [college, setCollege] = useState('')
+  const [org, setOrg] = useState<CollegeDeptValue>({ college: '', dept: '' })
   const [page, setPage] = useState(1)
   const [revision, setRevision] = useState(0)
   const [data, setData] = useState<Listing | null>(null)
@@ -77,12 +79,12 @@ export default function DepartmentAssignments({ role }: { role: Role }) {
     const controller = new AbortController()
     const timer = window.setTimeout(() => {
       setLoading(true); setError('')
-      api<Listing>(`${endpoint}?${queryString({ role, q, college, page })}`, { signal: controller.signal })
+      api<Listing>(`${endpoint}?${queryString({ role, q, college: org.college, dept: org.dept, page })}`, { signal: controller.signal })
         .then(setData).catch(e => { if (!controller.signal.aborted) setError(message(e)) })
         .finally(() => { if (!controller.signal.aborted) setLoading(false) })
     }, 250)
     return () => { clearTimeout(timer); controller.abort() }
-  }, [role, q, college, page, revision])
+  }, [role, q, org, page, revision])
   async function release() {
     if (!removing) return
     setSaving(true); setError('')
@@ -93,7 +95,7 @@ export default function DepartmentAssignments({ role }: { role: Role }) {
   }
   return <div className="admin-page da-page">
     <header className="admin-page-head"><div><h1 className="admin-page-title">{label}학과배정</h1><p className="admin-page-desc">{role === 'professor' ? '상담을 담당할 교수를 학과·전공별로 등록합니다. 학사 소속과 별도로 관리하며, 같은 교수를 여러 전공에 등록할 수 있습니다.' : '학과·전공별 조교를 확인하고 등록합니다.'}</p></div></header>
-    <div className="da-toolbar"><label>소속대학<select value={college} onChange={e => { setCollege(e.target.value); setPage(1); setLoading(true) }}><option value="">전체 대학</option>{data?.colleges.map(c => <option key={c.college_code} value={c.college_code}>{c.college_name}</option>)}</select></label><label className="da-query">학과·전공 검색<input value={q} maxLength={100} placeholder="학부/학과, 전공 또는 코드 검색" onChange={e => { setQ(e.target.value); setPage(1); setLoading(true) }} /></label><button className="admin-btn admin-btn-ghost" onClick={() => { setLoading(true); setRevision(n => n + 1) }}>새로고침</button></div>
+    <div className="da-toolbar"><CollegeDeptFilter collegeLabel="소속대학" deptLabel="학부/학과" options={data?.depts ?? []} college={org.college} dept={org.dept} onChange={next => { setOrg(next); setPage(1); setLoading(true) }} /><label className="da-query">학과·전공 검색<input value={q} maxLength={100} placeholder="학부/학과, 전공 또는 코드 검색" onChange={e => { setQ(e.target.value); setPage(1); setLoading(true) }} /></label><button className="admin-btn admin-btn-ghost" onClick={() => { setLoading(true); setRevision(n => n + 1) }}>새로고침</button></div>
     {notice && <p className="da-notice" role="status">{notice}</p>}
     {error && <p className="da-error" role="alert">{error}</p>}
     <p className="da-count">총 <strong>{data?.totalCount.toLocaleString() ?? 0}</strong>개 학과·전공</p>

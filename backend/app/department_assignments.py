@@ -55,16 +55,19 @@ def candidates(role: Role, q: str = Query('', max_length=100), page: int = Query
 
 @router.get('')
 def listing(role: Role, q: str = Query('', max_length=100), college: str = Query('', max_length=40),
+            dept: str = Query('', max_length=40),
             page: int = Query(1, ge=1), pageSize: int = Query(20, ge=1, le=100),
             user=Depends(administrator, scope='function'), conn=Depends(connection, scope='function')):
     result = conn.execute(f'''WITH targets AS ({TARGETS}), filtered AS MATERIALIZED (
-      SELECT t.* FROM targets t WHERE (%s='' OR college_code=%s)
+      SELECT t.* FROM targets t WHERE (%s='' OR college_code=%s) AND (%s='' OR dept_code=%s)
       AND concat_ws(' ',college_name,dept_name,major_name,dept_code,major_code) ILIKE %s
     ), paged AS (SELECT * FROM filtered ORDER BY college_code,dept_code,major_code LIMIT %s OFFSET %s)
     SELECT (SELECT count(*) FROM filtered) AS total,
     COALESCE((SELECT jsonb_agg(to_jsonb(p)) FROM paged p),'[]') AS items,
-    COALESCE((SELECT jsonb_agg(c) FROM (SELECT DISTINCT college_code,college_name FROM targets ORDER BY college_name,college_code) c),'[]') AS colleges''',
-    (college, college, pattern(q), pageSize, (page-1)*pageSize)).fetchone()
+    COALESCE((SELECT jsonb_agg(c) FROM (SELECT DISTINCT t.college_code AS "collegeCode",t.college_name AS "collegeName",
+      t.dept_code AS "deptCode",t.dept_name AS "deptName",d.course FROM targets t
+      LEFT JOIN dc.department d USING(college_code,dept_code)) c),'[]') AS depts''',
+    (college, college, dept, dept, pattern(q), pageSize, (page-1)*pageSize)).fetchone()
     rows = result['items']
     if rows:
         assignments = conn.execute(f'''SELECT a.*,COALESCE(c.name,a.snapshot->>'name',a.staff_uid) AS name,
@@ -78,7 +81,7 @@ def listing(role: Role, q: str = Query('', max_length=100), college: str = Query
           ORDER BY name,a.staff_uid,a.id''', (role, list({r['dept_code'] for r in rows}))).fetchall()
         for row in rows:
             row['assignments'] = [a for a in assignments if all(a[k] == row[k] for k in ('college_code','dept_code','major_code'))]
-    return dict(items=rows, totalCount=result['total'], colleges=result['colleges'], page=page, pageSize=pageSize)
+    return dict(items=rows, totalCount=result['total'], depts=result['depts'], page=page, pageSize=pageSize)
 
 
 class Assignment(BaseModel):

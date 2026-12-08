@@ -8,7 +8,6 @@
 // 노쇼·불참 벌점은 여기서 부르지 않는다. 출석·이수 결과를 저장하는 같은
 // 트랜잭션에서 서버가 매긴다(programs.ts 주석 참고).
 // ─────────────────────────────────────────────────────────────────────────
-import type { OrgOption } from '../../shared/CollegeDeptFilter'
 import type { StudentPenalty, PenaltyEntry } from './schema/penalty'
 import { api, queryString } from '../../shared/api'
 import { uploadWorkbook } from './xlsxUpload'
@@ -60,7 +59,7 @@ export async function getPenaltyRowsForExport(list: PenaltyParams = {}): Promise
 
 /** 헤더 집계와 단과대학·학과 선택지(벌점 대상 학생의 학과만) — 집계는 서버가 한다. */
 export async function getPenaltySummary(): Promise<{
-  total: number; totalPoints: number; depts: OrgOption[]
+  total: number; totalPoints: number
 }> {
   return api('/penalties/summary')
 }

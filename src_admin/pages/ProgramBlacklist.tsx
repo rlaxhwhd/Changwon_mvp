@@ -31,7 +31,7 @@ import type { StudentPenalty, PenaltyEntry } from '../data/penalties'
 import { penaltyLevel } from '../data/schema/penalty'
 import { collegeOf } from '../data/colleges'
 import CollegeDeptFilter from '../../shared/CollegeDeptFilter'
-import type { CollegeDeptValue, OrgOption } from '../../shared/CollegeDeptFilter'
+import type { CollegeDeptValue } from '../../shared/CollegeDeptFilter'
 import { studentNoOf } from '../data/studentRoster'
 import { totalPages } from '../data/query'
 import { useListData } from '../hooks/useListData'
@@ -148,7 +148,7 @@ export default function ProgramBlacklist() {
 
   // 집계·옵션은 현재 페이지가 아니라 전체 집합에서 나온다 — 서버가 계산한다.
   // 뮤테이션(refreshKey) 후 다시 읽는다.
-  const [summary, setSummary] = useState({ total: 0, totalPoints: 0, depts: [] as OrgOption[] })
+  const [summary, setSummary] = useState({ total: 0, totalPoints: 0 })
   useEffect(() => {
     let alive = true
     void getPenaltySummary().then(next => { if (alive) setSummary(next) })
@@ -225,9 +225,9 @@ export default function ProgramBlacklist() {
       {/* 검색·필터 카드 */}
       <form className="blk-filter" onSubmit={e => e.preventDefault()}>
         <div className="blk-filter-row">
-          {/* 단과대학·학과는 코드로 거른다 — 선택지는 벌점 대상 학생의 학과만(서버 summary.depts). */}
+          {/* 단과대학·학과는 코드로 거른다 — 선택지는 학사 학과 트리 전체(활성). */}
           <CollegeDeptFilter bare selectClassName="blk-field" collegeLabel="대학" deptLabel="학과"
-            options={summary.depts} college={org.college} dept={org.dept}
+            college={org.college} dept={org.dept}
             onChange={next => { setOrg(next); setPage(1) }} />
           <select className="blk-field" value={ptsMin} onChange={e => onFilter(setPtsMin)(e.target.value)} aria-label="벌점점수">
             <option value={ALL}>벌점점수</option>

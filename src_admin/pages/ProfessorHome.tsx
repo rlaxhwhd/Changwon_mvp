@@ -41,7 +41,7 @@ export default function ProfessorHome() {
   }, [])
   useEffect(() => {
     let active = true
-    loadMonthlyCounselStats({ college: '', major: '', grade: '', q: '', dateFrom: `${year}-01-01`, dateTo: `${year}-12-31` })
+    loadMonthlyCounselStats({ college: '', dept: '', grade: '', q: '', dateFrom: `${year}-01-01`, dateTo: `${year}-12-31` })
       .then(result => { if (active) setStats(result) }).catch(reason => { if (active) setError(reason.message) })
     return () => { active = false }
   }, [year])

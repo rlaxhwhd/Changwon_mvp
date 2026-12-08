@@ -1411,12 +1411,7 @@ def penalty_summary(user=Depends(administrator, scope='function'), conn=Depends(
     condition, values = penalty_filter(user, [], 0, '')
     row = conn.execute(f'''SELECT count(*)::int AS total,COALESCE(sum(v.total),0)::int AS "totalPoints"
       FROM ({PENALTY_SELECT} WHERE {condition}) v''', values).fetchone()
-    # 단과대학·학과 필터 선택지(공용 CollegeDeptFilter 형식) — 벌점 대상 학생의 (단대코드, 학과코드) 쌍만.
-    depts = conn.execute(f'''SELECT COALESCE(json_agg(json_build_object('collegeCode',d.college_code,
-        'collegeName',d.college_name,'deptCode',d.dept_code,'deptName',d.dept_name,'course',d.course)),'[]') AS depts
-      FROM dc.department d WHERE (d.college_code,d.dept_code) IN (SELECT s.college_code,s.dept_code
-        FROM dc.penalty_total t JOIN dc.student s ON s.intg_uid=t.student_uid WHERE t.total>0)''').fetchone()
-    return {**row, **depts}
+    return row
 
 
 @router.get('/penalties/{identity}')

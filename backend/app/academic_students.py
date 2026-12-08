@@ -32,17 +32,16 @@ ROSTER = '''WITH service AS MATERIALIZED (
   SELECT a.intg_uid, a.student_no, a.name,
     COALESCE(NULLIF(a.dept_name,''),'소속 미등록') AS major_label,
     a.college_name, a.college_code, a.dept_code,
-    x.sex_code, ''' + SEX_LABEL + ''' AS sex,
-    CASE WHEN a.hofc_sta_cd='0005' AND x.out_dt ~ '^[0-9]{4}(0[1-9]|1[0-2])(0[1-9]|[12][0-9]|3[01])$'
-      THEN substring(x.out_dt,1,4)||'-'||substring(x.out_dt,5,2) END AS graduation_month,
+    a.sex_code, ''' + SEX_LABEL.replace('x.', 'a.') + ''' AS sex,
+    CASE WHEN a.hofc_sta_cd='0005' AND a.out_dt ~ '^[0-9]{4}(0[1-9]|1[0-2])(0[1-9]|[12][0-9]|3[01])$'
+      THEN substring(a.out_dt,1,4)||'-'||substring(a.out_dt,5,2) END AS graduation_month,
     ''' + ACADEMIC_GRADE + ''' AS grade,
     ''' + ACADEMIC_LEVEL + ''' AS academic_level,
     ''' + ACADEMIC_STATUS + ''' AS status,
-    v.student_type,v.type_label,v.tier,x.academic_gpa::text AS gpa,COALESCE(v.progress,0) AS progress,
+    v.student_type,v.type_label,v.tier,a.academic_gpa::text AS gpa,COALESCE(v.progress,0) AS progress,
     COALESCE(v.program_count,0) AS program_count,COALESCE(v.counsel_count,0) AS counsel_count,
     COALESCE(v.star,false) AS star,COALESCE(v.has_roadmap,false) AS has_roadmap
   FROM dc.student_login_source a
-  JOIN dc.academic_student_details x USING(intg_uid)
   LEFT JOIN service v USING(intg_uid)
 )'''
 
@@ -197,11 +196,12 @@ def students(request: Request, page: int = Query(1, ge=1), pageSize: int = Query
         joins = PAGE_METRICS
         items = "to_jsonb(p) || jsonb_build_object('progress',COALESCE(metrics.progress,0),'has_roadmap',COALESCE(metrics.has_roadmap,false),'program_count',COALESCE(metrics.program_count,0),'counsel_count',COALESCE(metrics.counsel_count,0))"
     # Count and page share one snapshot; ties remain stable between pages.
+    # 이름 정렬은 코드포인트(COLLATE "C") — 한글 음절이 가나다 순으로 놓이고, en_US 정렬(공백 무시·한글 오정렬)보다 3.7만 행 정렬이 ~150ms 빠르다.
     result = conn.execute(roster_query(diagnosed, scoped) + f''', filtered AS MATERIALIZED (
       SELECT * FROM roster WHERE {condition}
-    ), paged AS MATERIALIZED (SELECT * FROM filtered ORDER BY name NULLS LAST,student_no,intg_uid LIMIT %s OFFSET %s)
+    ), paged AS MATERIALIZED (SELECT * FROM filtered ORDER BY name COLLATE "C" NULLS LAST,student_no,intg_uid LIMIT %s OFFSET %s)
     SELECT (SELECT count(*) FROM filtered) AS total,
-      COALESCE((SELECT jsonb_agg({items} ORDER BY p.name NULLS LAST,p.student_no,p.intg_uid) FROM paged p {joins}),'[]'::jsonb) AS items''',
+      COALESCE((SELECT jsonb_agg({items} ORDER BY p.name COLLATE "C" NULLS LAST,p.student_no,p.intg_uid) FROM paged p {joins}),'[]'::jsonb) AS items''',
       [*([user['intg_uid']] if scoped else []), *values, pageSize, (page-1)*pageSize]).fetchone()
     # 범위 모드의 행은 모두 범위 안이다 — 열람 가능 여부를 다시 묻지 않는다.
     readable = set() if scoped else {r['student_uid'] for r in conn.execute('''SELECT student_uid FROM dc.staff_student_scope
@@ -242,7 +242,7 @@ def export(request: Request, body: StudentExportSelection, q: str = Query('', ma
         ) SELECT p.student_no,p.name,p.college_name,p.major_label,p.academic_level,
           p.grade,p.status,p.sex,p.graduation_month,p.gpa,p.type_label,{counts}
           FROM selected p {PAGE_METRICS if diagnosed else ''}
-          ORDER BY p.name NULLS LAST,p.student_no,p.intg_uid''', values)
+          ORDER BY p.name COLLATE "C" NULLS LAST,p.student_no,p.intg_uid''', values)
         output = workbook(['학번','이름','대학','학과','학부/대학원','학년','학적','성별','졸업년월',
                            '학점','진단 유형','완료 상담횟수(현재 시스템)','비교과 이수(현재 시스템)'],
                           (row.values() for row in cursor))
