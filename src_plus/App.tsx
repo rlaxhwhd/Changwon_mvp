@@ -3,7 +3,8 @@ import PlusLayout from './layout/PlusLayout'
 import Home from './pages/Home'
 import Work24Jobs from './pages/Work24Jobs'
 import { CenterIntro, CenterLocation } from './pages/Center'
-import { Pending } from './pages/Page'
+import { CenterEnrolled, CenterGraduate, CenterOrg } from './pages/CenterInfo'
+import { Embed, Pending } from './pages/Page'
 import { JoinPage, LoginPage } from './pages/Auth'
 
 /* 대학일자리플러스센터 SPA(/plus). 드림캐치(CARE 7+)와 별개 시스템이다 — 진단·로드맵·상담 게이트를 쓰지 않는다.
@@ -22,10 +23,10 @@ const router = createBrowserRouter([
       { index: true, element: <Home /> },
       { path: 'center', element: <Navigate to="/center/intro" replace /> },
       { path: 'center/intro', element: <CenterIntro /> },
-      pending('center/graduate', ['졸업생 특화 프로그램 안내']),
-      pending('center/enrolled', ['재학생 맞춤형 고용서비스 안내']),
+      { path: 'center/graduate', element: <CenterGraduate /> },
+      { path: 'center/enrolled', element: <CenterEnrolled /> },
       { path: 'center/location', element: <CenterLocation /> },
-      pending('center/org', ['직위·이름·담당업무·전화번호 조직도']),
+      { path: 'center/org', element: <CenterOrg /> },
 
       pending('program/apply', ['모집 중인 진로·취업프로그램 목록·신청', '모집기간·진행기간·모집인원 표시', '프로그램 일정 달력']),
       pending('program/promo', ['홍보게시판 목록·상세']),
@@ -33,8 +34,8 @@ const router = createBrowserRouter([
       pending('program/ai-interview', ['DeepInterview AI 면접 — 로그인 후 이용']),
 
       { path: 'jobs/flash', element: <Work24Jobs /> },
-      pending('jobs/events', ['채용박람회·설명회 등 채용행사 안내']),
-      pending('jobs/occupations', ['고용24 직업정보·직업전망·직업사전 검색']),
+      { path: 'jobs/events', element: <Embed title="채용행사" src="https://work24.njob.net/worknetapi/empEventApi/do.asp" /> },
+      { path: 'jobs/occupations', element: <Embed title="직업정보" src="https://work24.njob.net/worknetapi/jobSrch/do.asp" /> },
       pending('jobs/board', ['센터가 등록한 채용정보 게시판 — 상세는 고용24 공고로 연결']),
 
       pending('policy/reviews', ['프로그램 참여후기 목록·작성']),
