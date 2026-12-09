@@ -4,6 +4,7 @@ import Home from './pages/Home'
 import Work24Jobs from './pages/Work24Jobs'
 import { CenterIntro, CenterLocation } from './pages/Center'
 import { Pending } from './pages/Page'
+import { JoinPage, LoginPage } from './pages/Auth'
 
 /* 대학일자리플러스센터 SPA(/plus). 드림캐치(CARE 7+)와 별개 시스템이다 — 진단·로드맵·상담 게이트를 쓰지 않는다.
    Pending 의 기능 목록은 현행 dreamcatch.changwon.ac.kr 대플센터 메뉴에서 확인한 것이다(2026-12-09). */
@@ -12,6 +13,8 @@ const pending = (path: string, features: string[]) =>
   ({ path, element: <Pending features={features} /> })
 
 const router = createBrowserRouter([
+  { path: '/login', element: <LoginPage /> },
+  { path: '/join', element: <JoinPage /> },
   {
     path: '/',
     element: <PlusLayout />,
@@ -46,7 +49,6 @@ const router = createBrowserRouter([
       pending('admin/popups', ['메인 팝업 등록·게시 기간']),
       pending('admin/members', ['지역청년 회원 조회·관리']),
 
-      pending('login', ['재학생·교직원 통합 로그인', '지역청년 회원 로그인·회원가입', '관리자 로그인']),
       { path: '*', element: <Navigate to="/" replace /> },
     ],
   },

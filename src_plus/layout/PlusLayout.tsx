@@ -1,6 +1,7 @@
 import { useEffect, useState, type MouseEvent } from 'react'
 import { Link, Outlet, useLocation } from 'react-router-dom'
 import { PLUS_NAV, findRoute, groupEntry, isExternal, type PlusLink } from '../nav'
+import { logout, useMember } from '../auth'
 import logo from '../assets/img/logo-reg.png'
 import footerLogo from '../assets/img/logo-footer-02.png'
 
@@ -19,6 +20,10 @@ export default function PlusLayout() {
   const { pathname } = useLocation()
   const isMain = pathname === '/'
   const route = findRoute(pathname)
+  const member = useMember()
+  // 현행: 운영자(SESSION_REG_OPTR_AUTH_CD='Y')에게만 「마이페이지(관리자)」.
+  const nav = PLUS_NAV.filter(group => group.key !== 'admin' || member?.isOperator)
+  const signOut = () => { logout().catch((error: unknown) => alert(error instanceof Error ? error.message : '로그아웃에 실패했습니다.')) }
   const [menuOpen, setMenuOpen] = useState(false)
   const [showing, setShowing] = useState<string | null>(null)
   const [seenPath, setSeenPath] = useState(pathname)
@@ -42,7 +47,7 @@ export default function PlusLayout() {
     setShowing(current => (current === key ? null : key))
   }
 
-  const title = route?.item?.label ?? route?.group.label ?? (pathname === '/login' ? '로그인' : '')
+  const title = route?.item?.label ?? route?.group.label ?? ''
 
   return (
     <div className={`wrap${isMain ? ' main' : ''}`}>
@@ -52,7 +57,9 @@ export default function PlusLayout() {
             <a href="https://www.instagram.com/cwnu_jobcenter/" className="insta" target="_blank" rel="noreferrer"><span className="hide">인스타그램</span></a>
             <h1 className="logo"><Link to="/"><img src={logo} alt="고용노동부 국립창원대학교 대학일자리플러스센터" /></Link></h1>
             <div className="-right">
-              <Link to="/login" className="bttn ico -login"><span>로그인</span></Link>
+              {member
+                ? <button type="button" className="bttn ico -login" onClick={signOut}><span>로그아웃</span></button>
+                : <Link to="/login" className="bttn ico -login"><span>로그인</span></Link>}
               <button type="button" className={`ico -menu${menuOpen ? ' on' : ''}`} onClick={() => setMenuOpen(open => !open)}>
                 <span className="hide">메뉴</span>
               </button>
@@ -63,7 +70,7 @@ export default function PlusLayout() {
         <nav className={menuOpen ? 'on' : undefined}>
           <div className="inner">
             <ul className="gnb">
-              {PLUS_NAV.map(group => {
+              {nav.map(group => {
                 const to = groupEntry(group)
                 const cls = showing === group.key ? 'is-showing' : undefined
                 return (
@@ -80,7 +87,9 @@ export default function PlusLayout() {
                 )
               })}
               <li className="-mo-ver sub-none">
-                <Link to="/login" className="bttn ico -login"><span>로그인</span></Link>
+                {member
+                  ? <button type="button" className="bttn ico -login" onClick={signOut}><span>로그아웃</span></button>
+                  : <Link to="/login" className="bttn ico -login"><span>로그인</span></Link>}
               </li>
             </ul>
           </div>

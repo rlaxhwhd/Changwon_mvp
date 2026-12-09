@@ -110,7 +110,7 @@ nav .-mo-ver{display:none}
 .gnb >li:nth-child(7) >a::before{background-image:url(./assets/img/ico-gnb07.png)}
 .gnb li:hover .depth2,
 .gnb li:focus-within .depth2{display:block}
-.depth2{position:absolute;top:136px;left:calc(50% - 113px);display:none;width:226px;padding:20px;text-align:left;background-color:#fff;border-radius:8px;border:1px solid var(--gray30);box-shadow:0px 2px 6px 2px rgba(16,24,40,0.04);z-index:1}
+.depth2{position:absolute;top:136px;left:calc(50% - 113px);display:none;width:226px;padding:20px;text-align:center;background-color:#fff;border-radius:8px;border:1px solid var(--gray30);box-shadow:0px 2px 6px 2px rgba(16,24,40,0.04);z-index:1}
 .depth2 >li >a{font-size:16px;color:#1D1D1F}
 .depth2 >li +li{margin-top:14px}
 .depth2 >li >a:hover{color:var(--main-color)}
@@ -329,4 +329,75 @@ footer img{vertical-align:middle}
   .src.max-w400{max-width:100% !important}
   .recruit >li{width:calc(100% - 8px)}
   .paging .is-selected,.paging button{width:30px;height:30px;margin:0}
+}
+
+/* 로그인·회원가입 — style-reg.css .index · .login · .join + common-reg-v2 입력 요소(0037) */
+.mt0{margin-top:0 !important}
+.mt16{margin-top:16px !important}
+.mt20{margin-top:20px !important}
+.w100p{width:100% !important}
+.block{display:block !important}
+.center{text-align:center !important}
+.green{color:var(--main-color) !important}
+.h46{height:46px !important}
+[class^=bttn].h46{padding:0 26px;line-height:46px;font-size:16px}
+[class^=bttn].-l{height:53px;line-height:51px;padding:0 36px;font-size:16px;font-weight:600;border-radius:6px}
+.bttn-secondary{color:var(--main-color) !important;background-color:#E6F6EF;border-color:#E6F6EF}
+.inp{width:100%;height:40px;padding:11px;color:var(--gray80);border:solid 1px var(--gray30);border-radius:4px}
+.rdo,.chk{position:relative;display:inline-block;padding:0 1px;overflow:hidden;cursor:pointer}
+.rdo:not(:last-child),.chk:not(:last-child){margin-right:18px}
+.rdo input,.chk input{position:absolute;top:-10px;left:-10px;width:1px;height:1px;background:none !important}
+.chk .-ico{display:inline-block;width:24px;height:16px;background:url(./assets/img/chk.png) no-repeat center;vertical-align:middle}
+.chk input:checked +.-ico{background-image:url(./assets/img/chk-checked.png)}
+.rdo .-ico{display:inline-block;width:20px;height:20px;background:url(./assets/img/rdo.png) no-repeat center;vertical-align:middle}
+.rdo input:checked +.-ico{background-image:url(./assets/img/rdo-checked.png)}
+.chk .-txt,.rdo .-txt{margin-left:2px;font-size:14px;vertical-align:middle;letter-spacing:-0.6px}
+.rdo input:focus-visible +.-ico,.chk input:focus-visible +.-ico{outline:2px solid var(--main-color);outline-offset:2px}
+
+.index{background:url(./assets/img/index-bg-pc.png) no-repeat top center}
+.index header{height:auto;background:none}
+.index .inner{max-width:1200px}
+.index .logo{display:block;padding:60px 0;text-align:center}
+.index .logo img{width:260px;height:auto}
+.index .-txt-box{line-height:1.1;text-align:center}
+.index .-txt-box .-desc{margin-bottom:16px;font-size:34px;font-weight:600;color:var(--main-color);opacity:.85}
+.index .-txt-box .-tit{font-size:62px;font-weight:800;color:var(--main-color);opacity:.95}
+.index #container .inner{margin:46px auto 38px}
+.index footer{background:transparent}
+.index footer .-txt-box{text-align:left;line-height:20px}
+
+.login .-login-box{max-width:620px;margin:0 auto;padding:60px;background-color:#fff;border:1px solid var(--gray30);box-shadow:0 0 40px 3px rgba(149,165,206,.2);border-radius:20px}
+.login .-login-wrap{margin:34px 0 40px}
+.login .-login-wrap input{width:100%;height:62px;padding:0 24px;background-color:var(--gray20);border:1px solid var(--gray30);border-radius:8px}
+.login .-login-wrap .-pw{margin-top:14px}
+.login .-login-wrap input::placeholder{font-size:14px;color:var(--gray70)}
+.login .bttn.-login{width:100%;height:58px;font-size:18px;font-weight:600}
+.login .-find-pw,.login .-join{margin:20px 0;font-size:16px;color:var(--gray)}
+.login .-find-pw{margin-top:0}
+.login .-naver-login{margin-top:12px;padding-top:32px;font-size:16px;border-top:1px solid var(--gray30)}
+.login .-tit{font-weight:600}
+.login .-cont{margin-top:10px}
+
+.join{text-align:left}
+.join .-tit{display:block;margin-bottom:8px;color:var(--gray)}
+.join .-tit ~.-tit{margin-top:24px}
+.join .-combo{display:flex;gap:8px}
+.join .-combo .inp{flex:1}
+.join .-combo .bttn-secondary{flex:none;margin:0}
+.join input{font-size:16px}
+.join .-pre{width:100%;height:150px;padding:10px;font-size:12px;border-radius:4px;border:1px solid var(--gray30);overflow-y:auto;white-space:pre-wrap;line-height:1.5}
+
+@media screen and (max-width:989px){
+  .index{background-image:url(./assets/img/index-bg-ta.png);background-size:cover}
+  .index header{height:auto;box-shadow:none}
+}
+@media screen and (max-width:540px){
+  .index{background-image:url(./assets/img/index-bg-mo.png);background-size:cover}
+  .index #container .inner{margin:29px auto 38px}
+  .index .logo{padding:20px 0 40px}
+  .index .logo img{width:146px}
+  .index .-txt-box .-desc{font-size:16px}
+  .index .-txt-box .-tit{font-size:32px}
+  .login .-login-box{padding:40px}
+  .login .-login-wrap{margin-top:20px}
 }

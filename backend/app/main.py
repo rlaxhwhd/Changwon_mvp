@@ -19,6 +19,7 @@ from .resume_consults import router as resume_consults_router
 from .academic_directory import router as academic_directory_router
 from .department_assignments import router as department_assignments_router
 from .company_members import router as company_members_router
+from .plus_auth import router as plus_auth_router
 from .students import router as students_router
 from .lounge import router as lounge_router
 from .academic_students import router as academic_students_router
@@ -85,7 +86,7 @@ app.include_router(hrtest_router, prefix='/api/v1')
 
 @app.exception_handler(RequestValidationError)
 async def validation_error(request: Request, exc: RequestValidationError):
-    if request.url.path.startswith('/api/v1/auth/company/'):
+    if request.url.path.startswith(('/api/v1/auth/company/', '/api/v1/plus/auth/')):
         # Never echo submitted passwords in validation responses.
         return JSONResponse(status_code=422,content={'detail':[
             {key:error[key] for key in ('type','loc','msg')} for error in exc.errors()
@@ -103,6 +104,7 @@ app.include_router(resume_consults_router, prefix='/api/v1')
 app.include_router(academic_directory_router, prefix='/api/v1')
 app.include_router(department_assignments_router, prefix='/api/v1')
 app.include_router(company_members_router, prefix='/api/v1')
+app.include_router(plus_auth_router, prefix='/api/v1')
 app.include_router(students_router, prefix='/api/v1')
 app.include_router(lounge_router, prefix='/api/v1')
 app.include_router(academic_students_router, prefix='/api/v1')
