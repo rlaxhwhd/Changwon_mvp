@@ -1,10 +1,6 @@
-import type { IconType } from 'react-icons'
-import {
-  LuBriefcase, LuBuilding2, LuCalendarDays, LuCompass, LuMegaphone, LuUserCog, LuUsers,
-} from 'react-icons/lu'
-
-/* 대학일자리플러스센터 메뉴 — 현행 regMain.do 의 아이콘 메뉴 7개와 하위 메뉴를 그대로 옮겼다(2026-12-09).
-   CARE 7+·진단·로드맵은 이 시스템에 없다. 외부 링크는 href 가 http 로 시작한다. */
+/* 대학일자리플러스센터 메뉴 — 현행 incRegHeader.jsp 의 GNB 7개와 하위 메뉴를 그대로 옮겼다(2026-12-09).
+   아이콘은 순서대로 ico-gnb01~07(index.css .gnb >li:nth-child). CARE 7+·진단·로드맵은 이 시스템에 없다.
+   외부 링크는 to 가 http 로 시작한다. */
 
 export interface PlusLink {
   label: string
@@ -15,9 +11,10 @@ export interface PlusLink {
 export interface PlusGroup {
   key: string
   label: string
-  icon: IconType
-  /** 하위 메뉴가 없는 그룹은 곧바로 이동한다. */
+  /** 하위 메뉴 없이 곧바로 이동하는 그룹(현행 class="sub-none"). */
   to?: string
+  /** 현행 sub-none — 모바일 메뉴에서 펼침 화살표를 그리지 않는다. */
+  subNone?: boolean
   items: PlusLink[]
 }
 
@@ -26,7 +23,7 @@ export const WORK24_CONSULT_URL =
 
 export const PLUS_NAV: PlusGroup[] = [
   {
-    key: 'center', label: '센터소개', icon: LuBuilding2, items: [
+    key: 'center', label: '센터소개', items: [
       { label: '대학일자리플러스센터 소개', to: '/center/intro' },
       { label: '졸업생 특화 프로그램', to: '/center/graduate' },
       { label: '재학생 맞춤형 고용서비스', to: '/center/enrolled' },
@@ -35,16 +32,16 @@ export const PLUS_NAV: PlusGroup[] = [
     ],
   },
   {
-    key: 'program', label: '진로·취업프로그램', icon: LuCompass, items: [
+    key: 'program', label: '진로·취업프로그램', items: [
       { label: '프로그램 신청', to: '/program/apply' },
       { label: '홍보게시판', to: '/program/promo' },
       { label: 'AI 자기소개서', to: '/program/ai-resume' },
       { label: 'AI 면접', to: '/program/ai-interview' },
     ],
   },
-  { key: 'consult', label: '통합상담 신청', icon: LuCalendarDays, to: WORK24_CONSULT_URL, items: [] },
+  { key: 'consult', label: '통합상담 신청', to: WORK24_CONSULT_URL, subNone: true, items: [] },
   {
-    key: 'jobs', label: '채용정보', icon: LuBriefcase, items: [
+    key: 'jobs', label: '채용정보', items: [
       { label: '공채속보', to: '/jobs/flash' },
       { label: '채용행사', to: '/jobs/events' },
       { label: '직업정보', to: '/jobs/occupations' },
@@ -52,7 +49,7 @@ export const PLUS_NAV: PlusGroup[] = [
     ],
   },
   {
-    key: 'policy', label: '청년정책', icon: LuUsers, items: [
+    key: 'policy', label: '청년정책', items: [
       { label: '청년정책 소개', to: 'https://www.youthcenter.go.kr/youthPolicy/ythPlcyTotalSearch' },
       { label: '프로그램 참여후기', to: '/policy/reviews' },
       { label: '고용24', to: 'https://www.work24.go.kr/cm/main.do' },
@@ -60,9 +57,10 @@ export const PLUS_NAV: PlusGroup[] = [
       { label: '월드잡플러스', to: 'https://www.worldjob.or.kr/new_index.do' },
     ],
   },
-  { key: 'notice', label: '공지사항', icon: LuMegaphone, to: '/notice', items: [] },
+  { key: 'notice', label: '공지사항', subNone: true, items: [{ label: '공지사항', to: '/notice' }] },
+  // 현행은 운영자(SESSION_REG_OPTR_AUTH_CD='Y')에게만 보인다 — 로그인을 붙이면 같은 조건으로 가린다.
   {
-    key: 'admin', label: '마이페이지(관리자)', icon: LuUserCog, items: [
+    key: 'admin', label: '마이페이지(관리자)', items: [
       { label: '진로·취업프로그램', to: '/admin/programs' },
       { label: '프로그램 참여후기 관리', to: '/admin/reviews' },
       { label: '채용정보', to: '/admin/jobs' },

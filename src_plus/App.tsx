@@ -8,8 +8,8 @@ import { Pending } from './pages/Page'
 /* 대학일자리플러스센터 SPA(/plus). 드림캐치(CARE 7+)와 별개 시스템이다 — 진단·로드맵·상담 게이트를 쓰지 않는다.
    Pending 의 기능 목록은 현행 dreamcatch.changwon.ac.kr 대플센터 메뉴에서 확인한 것이다(2026-12-09). */
 
-const pending = (path: string, features: string[], title?: string) =>
-  ({ path, element: <Pending title={title} features={features} /> })
+const pending = (path: string, features: string[]) =>
+  ({ path, element: <Pending features={features} /> })
 
 const router = createBrowserRouter([
   {
@@ -37,16 +37,16 @@ const router = createBrowserRouter([
       pending('policy/reviews', ['프로그램 참여후기 목록·작성']),
       pending('notice', ['공지사항 목록·상세']),
 
-      pending('admin/programs', ['진로·취업프로그램 등록·수정', '신청자 관리'], '진로·취업프로그램 관리'),
+      pending('admin/programs', ['진로·취업프로그램 등록·수정', '신청자 관리']),
       pending('admin/reviews', ['참여후기 공개·숨김 관리']),
-      pending('admin/jobs', ['채용정보 게시글 등록·수정(고용24 공고 URL 연결)'], '채용정보 관리'),
-      pending('admin/promo', ['홍보게시판 글 등록·수정'], '홍보게시판 관리'),
-      pending('admin/notice', ['공지사항 등록·수정'], '공지사항 관리'),
+      pending('admin/jobs', ['채용정보 게시글 등록·수정(고용24 공고 URL 연결)']),
+      pending('admin/promo', ['홍보게시판 글 등록·수정']),
+      pending('admin/notice', ['공지사항 등록·수정']),
       pending('admin/banners', ['메인 배너 등록·순서']),
       pending('admin/popups', ['메인 팝업 등록·게시 기간']),
       pending('admin/members', ['지역청년 회원 조회·관리']),
 
-      pending('login', ['재학생·교직원 통합 로그인', '지역청년 회원 로그인·회원가입', '관리자 로그인'], '로그인'),
+      pending('login', ['재학생·교직원 통합 로그인', '지역청년 회원 로그인·회원가입', '관리자 로그인']),
       { path: '*', element: <Navigate to="/" replace /> },
     ],
   },

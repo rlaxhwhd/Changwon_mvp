@@ -1,116 +1,146 @@
-import { useEffect, useState } from 'react'
-import { Link, NavLink, Outlet, useLocation } from 'react-router-dom'
-import { LuChevronDown, LuExternalLink, LuInstagram, LuLogIn, LuMail, LuMenu, LuX } from 'react-icons/lu'
-import { PLUS_NAV, findRoute, isExternal, type PlusGroup } from '../nav'
+import { useEffect, useState, type MouseEvent } from 'react'
+import { Link, Outlet, useLocation } from 'react-router-dom'
+import { PLUS_NAV, findRoute, groupEntry, isExternal, type PlusLink } from '../nav'
+import logo from '../assets/img/logo-reg.png'
+import footerLogo from '../assets/img/logo-footer-02.png'
 
-/* 상단 네비 대신 왼쪽 사이드 GNB — 현행 대플센터 아이콘 메뉴 7개를 아이콘 타일 + 펼침 하위 메뉴로 둔다. */
+/* 현행 incRegHeader.jsp · incRegFooter.jsp · 하위 화면(lnb + content-wrap) 마크업을 그대로 옮겼다(2026-12-09).
+   메인은 상단 아이콘 GNB + 비주얼, 하위 화면만 왼쪽 LNB 를 둔다. */
 
-function GroupEntry({ group, active, open, onToggle }: {
-  group: PlusGroup; active: boolean; open: boolean; onToggle: () => void
-}) {
-  const Icon = group.icon
-  const head = (
-    <>
-      <span className="plus-icon-tile" aria-hidden><Icon /></span>
-      <span>{group.label}</span>
-    </>
-  )
-  const className = `plus-group${active ? ' is-active' : ''}${open ? ' is-open' : ''}`
-  if (group.items.length === 0 && group.to) {
-    return (
-      <li className={className}>
-        {isExternal(group.to)
-          ? <a className="plus-group-btn" href={group.to} target="_blank" rel="noreferrer">
-              {head}<LuExternalLink className="plus-ext" aria-label="새 창" />
-            </a>
-          : <Link className="plus-group-btn" to={group.to}>{head}</Link>}
-      </li>
-    )
-  }
-  return (
-    <li className={className}>
-      <button type="button" className="plus-group-btn" aria-expanded={open} onClick={onToggle}>
-        {head}<LuChevronDown className="plus-chev" aria-hidden />
-      </button>
-      {open && (
-        <ul className="plus-sub">
-          {group.items.map(item => (
-            <li key={item.to}>
-              {isExternal(item.to)
-                ? <a href={item.to} target="_blank" rel="noreferrer">
-                    {item.label}<LuExternalLink className="plus-ext" aria-label="새 창" />
-                  </a>
-                : <NavLink to={item.to} end>{item.label}</NavLink>}
-            </li>
-          ))}
-        </ul>
-      )}
-    </li>
-  )
+const MOBILE = '(max-width: 989px)'
+
+function MenuLink({ link, className }: { link: PlusLink; className?: string }) {
+  return isExternal(link.to)
+    ? <a href={link.to} target="_blank" rel="noreferrer" className={className}>{link.label}</a>
+    : <Link to={link.to} className={className}>{link.label}</Link>
 }
 
 export default function PlusLayout() {
   const { pathname } = useLocation()
-  const activeKey = findRoute(pathname)?.group.key
-  const [openKeys, setOpenKeys] = useState<Set<string>>(() => new Set(activeKey ? [activeKey] : []))
-  const [drawer, setDrawer] = useState(false)
+  const isMain = pathname === '/'
+  const route = findRoute(pathname)
+  const [menuOpen, setMenuOpen] = useState(false)
+  const [showing, setShowing] = useState<string | null>(null)
   const [seenPath, setSeenPath] = useState(pathname)
 
-  // 다른 화면으로 옮기면 그 그룹을 펼치고 모바일 서랍을 닫는다(렌더 중 조정 — 이펙트로 두면 한 번 더 그린다).
+  // 화면을 옮기면 모바일 메뉴를 닫는다(렌더 중 조정).
   if (seenPath !== pathname) {
     setSeenPath(pathname)
-    setDrawer(false)
-    if (activeKey && !openKeys.has(activeKey)) setOpenKeys(new Set(openKeys).add(activeKey))
+    setMenuOpen(false)
+    setShowing(null)
   }
   useEffect(() => { window.scrollTo(0, 0) }, [pathname])
+  useEffect(() => {
+    document.body.classList.toggle('on', menuOpen)
+    return () => document.body.classList.remove('on')
+  }, [menuOpen])
 
-  const toggle = (key: string) => setOpenKeys(keys => {
-    const next = new Set(keys)
-    if (next.has(key)) next.delete(key)
-    else next.add(key)
-    return next
-  })
+  // 모바일(≤989)에서는 1단 메뉴를 누르면 하위 메뉴를 펼친다(현행 ui.js gnbTog).
+  const onGroupClick = (key: string, subNone?: boolean) => (event: MouseEvent) => {
+    if (subNone || !window.matchMedia(MOBILE).matches) return
+    event.preventDefault()
+    setShowing(current => (current === key ? null : key))
+  }
+
+  const title = route?.item?.label ?? route?.group.label ?? (pathname === '/login' ? '로그인' : '')
 
   return (
-    <>
-      <header className="plus-topbar">
-        <Link to="/"><strong>대학일자리플러스센터</strong></Link>
-        <button type="button" aria-label="메뉴 열기" onClick={() => setDrawer(true)}><LuMenu /></button>
-      </header>
-      <div className={`plus-scrim${drawer ? ' is-open' : ''}`} onClick={() => setDrawer(false)} aria-hidden />
-      <aside className={`plus-side${drawer ? ' is-open' : ''}`} aria-label="주 메뉴">
-        <Link to="/" className="plus-brand">
-          <small>고용노동부 · 국립창원대학교</small>
-          <strong>대학일자리플러스센터</strong>
-        </Link>
-        {drawer && (
-          <button type="button" className="plus-btn" style={{ position: 'absolute', top: 16, right: 12, border: 0 }}
-            aria-label="메뉴 닫기" onClick={() => setDrawer(false)}><LuX /></button>
-        )}
-        <nav className="plus-nav">
-          <ul style={{ listStyle: 'none', margin: 0, padding: 0 }}>
-            {PLUS_NAV.map(group => (
-              <GroupEntry key={group.key} group={group} active={group.key === activeKey}
-                open={openKeys.has(group.key)} onToggle={() => toggle(group.key)} />
-            ))}
-          </ul>
+    <div className={`wrap${isMain ? ' main' : ''}`}>
+      <header>
+        <article className="header">
+          <div className="inner">
+            <a href="https://www.instagram.com/cwnu_jobcenter/" className="insta" target="_blank" rel="noreferrer"><span className="hide">인스타그램</span></a>
+            <h1 className="logo"><Link to="/"><img src={logo} alt="고용노동부 국립창원대학교 대학일자리플러스센터" /></Link></h1>
+            <div className="-right">
+              <Link to="/login" className="bttn ico -login"><span>로그인</span></Link>
+              <button type="button" className={`ico -menu${menuOpen ? ' on' : ''}`} onClick={() => setMenuOpen(open => !open)}>
+                <span className="hide">메뉴</span>
+              </button>
+            </div>
+          </div>
+        </article>
+
+        <nav className={menuOpen ? 'on' : undefined}>
+          <div className="inner">
+            <ul className="gnb">
+              {PLUS_NAV.map(group => {
+                const to = groupEntry(group)
+                const cls = showing === group.key ? 'is-showing' : undefined
+                return (
+                  <li key={group.key} className={group.subNone ? 'sub-none' : undefined}>
+                    {isExternal(to)
+                      ? <a href={to} target="_blank" rel="noreferrer">{group.label}</a>
+                      : <Link to={to} className={cls} onClick={onGroupClick(group.key, group.subNone)}>{group.label}</Link>}
+                    {group.items.length > 0 && (
+                      <ul className="depth2">
+                        {group.items.map(item => <li key={item.to}><MenuLink link={item} /></li>)}
+                      </ul>
+                    )}
+                  </li>
+                )
+              })}
+              <li className="-mo-ver sub-none">
+                <Link to="/login" className="bttn ico -login"><span>로그인</span></Link>
+              </li>
+            </ul>
+          </div>
         </nav>
-        <div className="plus-side-foot">
-          <Link to="/login" className="plus-login"><LuLogIn aria-hidden /> 로그인</Link>
-          <a href="https://www.instagram.com/cwnu_jobcenter/" target="_blank" rel="noreferrer">
-            <LuInstagram aria-hidden /> cwnu_jobcenter
-          </a>
-          <br />
-          <a href="mailto:cwjob@changwon.ac.kr"><LuMail aria-hidden /> cwjob@changwon.ac.kr</a>
-        </div>
-      </aside>
-      <div className="plus-main">
-        <main className="plus-content"><Outlet /></main>
-        <footer className="plus-footer">
-          <strong>국립창원대학교 대학일자리플러스센터</strong> · 51140 경상남도 창원시 의창구 창원대학로 20<br />
-          COPYRIGHT CHANGWON NATIONAL UNIVERSITY. ALL RIGHTS RESERVED.
-        </footer>
+
+        <article className="visual">
+          <div className="inner">
+            <p className="-desc">지역청년 여러분의 내일을 같이해요.</p>
+            <div className="-tit">국립창원대학교<br />대학일자리플러스센터</div>
+          </div>
+        </article>
+      </header>
+
+      <div id="container" className={`container${!isMain && !route ? ' -full' : ''}`}>
+        {isMain ? <Outlet /> : (
+          <div className="inner">
+            {route && (
+              <article className="lnb">
+                <div className="lnb-1depth">
+                  <span>대학일자리플러스센터</span>
+                  <strong>{route.group.label}</strong>
+                </div>
+                <ul className="lnb-2depth">
+                  {route.group.items.map(item => (
+                    <li key={item.to} className={item.to === pathname ? 'is-selected' : undefined}><MenuLink link={item} /></li>
+                  ))}
+                </ul>
+              </article>
+            )}
+            <section className="content-wrap">
+              <div className="title-box">
+                <h2 className="title">{title}</h2>
+                <ul className="location">
+                  <li className="-home"><span className="hide">home</span></li>
+                  {route?.item && <li>{route.group.label}</li>}
+                  <li>{title}</li>
+                </ul>
+              </div>
+              <Outlet />
+            </section>
+          </div>
+        )}
       </div>
-    </>
+
+      <footer>
+        <div className="inner">
+          <div>
+            <img src={footerLogo} alt="국립창원대학교 logo" />
+            <div className="-txt-box">
+              <a href="mailto:cwjob@changwon.ac.kr" className="-email">E-MAIL : cwjob@changwon.ac.kr</a>
+              <address>51140) 경상남도 창원시 의창구 창원대학로 20</address>
+              <div>COPYRIGHT © CHANGWON NATIONAL UNIVERSITY. ALL RIGHTS RESERVED.</div>
+            </div>
+          </div>
+          <ul className="-link-li">
+            <li><a href="https://www.changwon.ac.kr/kor/cm/cntnts/cntntsView.do?mi=11445&cntntsId=4305" target="_blank" rel="noreferrer"><span>개인정보처리방침</span></a></li>
+            <li><a href="http://w3.changwon.ac.kr/kor/html/00_main/email_rejection.html" target="_blank" rel="noreferrer"><span>이메일무단수집거부</span></a></li>
+          </ul>
+        </div>
+      </footer>
+    </div>
   )
 }
