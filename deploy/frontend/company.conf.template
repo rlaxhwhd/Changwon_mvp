@@ -84,6 +84,8 @@ server {
     location /v2/ { try_files $uri /v2.html; }
     location = /admin { try_files /admin.html =404; }
     location /admin/ { try_files $uri /admin.html; }
+    location = /plus { try_files /plus.html =404; }
+    location /plus/ { try_files $uri /plus.html; }
     location / { try_files $uri $uri/ /index.html; }
 }
 

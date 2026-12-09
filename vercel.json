@@ -7,6 +7,8 @@
     { "source": "/v2/:path*", "destination": "/v2.html" },
     { "source": "/admin", "destination": "/admin.html" },
     { "source": "/admin/:path*", "destination": "/admin.html" },
+    { "source": "/plus", "destination": "/plus.html" },
+    { "source": "/plus/:path*", "destination": "/plus.html" },
     { "source": "/:path*", "destination": "/index.html" }
   ]
 }

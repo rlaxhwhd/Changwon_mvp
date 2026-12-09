@@ -6,9 +6,11 @@
 !index.html
 !v2.html
 !admin.html
+!plus.html
 !src_landing/**
 !src_v2/**
 !src_admin/**
+!src_plus/**
 !shared/**
 !public/**
 !font/**

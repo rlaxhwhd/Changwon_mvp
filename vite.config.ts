@@ -40,6 +40,8 @@ export default defineConfig(({ mode }) => {
               req.url = '/v2.html'
             } else if (url === '/admin' || url.startsWith('/admin/')) {
               req.url = '/admin.html'
+            } else if (url === '/plus' || url.startsWith('/plus/')) {
+              req.url = '/plus.html'
             }
             next()
           })
@@ -80,6 +82,7 @@ export default defineConfig(({ mode }) => {
           main:  resolve(__dirname, 'index.html'),
           v2:    resolve(__dirname, 'v2.html'),
           admin: resolve(__dirname, 'admin.html'),
+          plus:  resolve(__dirname, 'plus.html'),
         },
       },
     },

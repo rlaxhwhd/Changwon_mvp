@@ -43,6 +43,8 @@ class Settings(BaseSettings):
     deep_key_file: str | None = None
     deep_api_url: str = 'https://testapi.deepresume.kr'
     deep_school_code: str = 'changwon.ac.kr'
+    # 고용24 채용정보(210L01) 인증키 파일 — 대학일자리플러스센터 공채속보(work24.py). 없으면 그 목록만 503.
+    work24_job_key_file: str | None = None
     # 학사 증명사진 서버(0025). 파일명(학사 뷰 photo)을 뒤에 붙여 서버가 받아 권한 검사 뒤 내려준다.
     # 빈 문자열이면 사진 기능이 꺼진다(photoUrl=null, 사진 엔드포인트 404) — 서버가 이 주소에 못 닿을 때 끈다.
     academic_photo_base_url: str = 'http://chains.changwon.ac.kr/onestop/haksa/photo/'

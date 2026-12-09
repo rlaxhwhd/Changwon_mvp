@@ -44,12 +44,15 @@ services:
       DC_FILE_ROOT: /var/lib/dreamcatch/files
       # DeepResume 외부 연동 서비스 키(docs/Deep_API_v7.xlsx). 기본 API 주소는 테스트 서버다.
       DC_DEEP_KEY_FILE: /run/secrets/deep_service_key
+      # 고용24 채용정보(210L01) 키 — 대학일자리플러스센터 공채속보.
+      DC_WORK24_JOB_KEY_FILE: /run/secrets/work24_job_key
     ports:
       - "127.0.0.1:18101:8000"
     secrets:
       - api_db_password
       - api_token
       - deep_service_key
+      - work24_job_key
     volumes:
       - ./backend/var/files:/var/lib/dreamcatch/files
     depends_on:
@@ -116,6 +119,8 @@ secrets:
     file: ./deploy/secrets/api_token
   deep_service_key:
     file: ./deploy/secrets/deep_service_key_local
+  work24_job_key:
+    file: ./deploy/secrets/work24_job_key_local
 
 volumes:
   pgdata:
