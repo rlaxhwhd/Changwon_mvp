@@ -401,3 +401,4 @@ footer img{vertical-align:middle}
   .login .-login-box{padding:40px}
   .login .-login-wrap{margin-top:20px}
 }
+input[type=password]{font-family:'맑은 고딕','Tahoma',sans-serif;letter-spacing:2px}
