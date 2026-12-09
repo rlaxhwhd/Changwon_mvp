@@ -114,7 +114,7 @@ export default function PlusLayout() {
                 </div>
                 <ul className="lnb-2depth">
                   {route.group.items.map(item => (
-                    <li key={item.to} className={item.to === pathname ? 'is-selected' : undefined}><MenuLink link={item} /></li>
+                    <li key={item.to} className={item.to === route.item?.to ? 'is-selected' : undefined}><MenuLink link={item} /></li>
                   ))}
                 </ul>
               </article>

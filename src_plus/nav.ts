@@ -87,5 +87,13 @@ export function findRoute(pathname: string): { group: PlusGroup; item?: PlusLink
     const item = group.items.find(link => link.to === pathname)
     if (item) return { group, item }
   }
-  return undefined
+  // 상세·등록·수정 화면(/notice/12, /admin/programs/new …)은 그 목록 메뉴에 속한다 — 가장 긴 접두 경로를 고른다.
+  let best: { group: PlusGroup; item: PlusLink } | undefined
+  for (const group of PLUS_NAV) {
+    for (const item of group.items) {
+      if (isExternal(item.to) || !pathname.startsWith(item.to + '/')) continue
+      if (!best || item.to.length > best.item.to.length) best = { group, item }
+    }
+  }
+  return best
 }

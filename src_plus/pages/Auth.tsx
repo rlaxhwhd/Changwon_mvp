@@ -1,5 +1,5 @@
 import { useState, type FormEvent, type ReactNode } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { api } from '../../shared/api'
 import { login } from '../auth'
 import logo from '../assets/img/logo-reg.png'
@@ -44,6 +44,7 @@ function AuthShell({ join, children }: { join?: boolean; children: ReactNode }) 
 
 export function LoginPage() {
   const navigate = useNavigate()
+  const location = useLocation()
   const [loginId, setLoginId] = useState('')
   const [password, setPassword] = useState('')
   const [busy, setBusy] = useState(false)
@@ -55,7 +56,9 @@ export function LoginPage() {
     setBusy(true)
     try {
       await login(loginId, password)
-      navigate('/')
+      // 로그인이 필요한 화면에서 보낸 경우(RequireLogin) 그 화면으로 돌아간다 — 내부 경로만 허용한다.
+      const from = (location.state as { from?: unknown } | null)?.from
+      navigate(typeof from === 'string' && /^\/(?!\/)/.test(from) ? from : '/')
     } catch (error) {
       setLoginId(''); setPassword('')
       alert(message(error))

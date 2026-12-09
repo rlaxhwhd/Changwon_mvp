@@ -20,6 +20,10 @@ from .academic_directory import router as academic_directory_router
 from .department_assignments import router as department_assignments_router
 from .company_members import router as company_members_router
 from .plus_auth import router as plus_auth_router
+from .plus_boards import router as plus_boards_router
+from .plus_files import router as plus_files_router
+from .plus_programs import router as plus_programs_router
+from .plus_admin import router as plus_admin_router
 from .students import router as students_router
 from .lounge import router as lounge_router
 from .academic_students import router as academic_students_router
@@ -105,6 +109,10 @@ app.include_router(academic_directory_router, prefix='/api/v1')
 app.include_router(department_assignments_router, prefix='/api/v1')
 app.include_router(company_members_router, prefix='/api/v1')
 app.include_router(plus_auth_router, prefix='/api/v1')
+app.include_router(plus_files_router, prefix='/api/v1')
+app.include_router(plus_boards_router, prefix='/api/v1')
+app.include_router(plus_programs_router, prefix='/api/v1')
+app.include_router(plus_admin_router, prefix='/api/v1')
 app.include_router(students_router, prefix='/api/v1')
 app.include_router(lounge_router, prefix='/api/v1')
 app.include_router(academic_students_router, prefix='/api/v1')

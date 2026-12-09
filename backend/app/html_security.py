@@ -19,7 +19,12 @@ def attribute_filter(tag, attr, value):
     return value
 
 
-def clean_html(value: str) -> str:
+def clean_html(value: str, image_src_pattern=None) -> str:
+    """image_src_pattern(compiled regex)을 주면 그 패턴에 fullmatch 하는 <img src> 만 남긴다(나머지 src 는 제거)."""
+    def filter_(tag, attr, value):
+        if image_src_pattern is not None and tag == 'img' and attr == 'src' and not image_src_pattern.fullmatch(value):
+            return None
+        return attribute_filter(tag, attr, value)
     return nh3.clean(value, tags=TAGS,
                      attributes={'*': {'style', 'title', 'align'}, 'a': {'href'},
                                  'img': {'src', 'alt', 'width', 'height'},
@@ -27,5 +32,5 @@ def clean_html(value: str) -> str:
                                  'font': {'color', 'size', 'face'}},
                      clean_content_tags={'script', 'style', 'iframe', 'object', 'svg', 'math'},
                      url_schemes={'http', 'https', 'mailto', 'data'},
-                     attribute_filter=attribute_filter, filter_style_properties=STYLES,
+                     attribute_filter=filter_, filter_style_properties=STYLES,
                      link_rel='noopener noreferrer')

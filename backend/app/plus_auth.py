@@ -157,6 +157,20 @@ def plus_member(request: Request, conn=Depends(connection, scope='function')):
     return member
 
 
+def plus_member_optional(request: Request, conn=Depends(connection, scope='function')):
+    """공개 API 에서 작성자·운영자 예외 판정용. 쿠키가 없거나 만료면 None 이다(401 이 아니다)."""
+    token = request.cookies.get(COOKIE, '')
+    return conn.execute('''SELECT m.* FROM dc.plus_login_session s JOIN dc.plus_member m ON m.id=s.member_id
+      WHERE s.token_hash=%s AND s.expires_at>now() AND m.status='ACTIVE' ''', (token_hash(token),)).fetchone() if token else None
+
+
+def require_operator(member=Depends(plus_member, scope='function')):
+    # 요청마다 DB 에서 다시 읽은 행이므로 운영자 해제는 즉시 반영된다.
+    if not member['is_operator']:
+        raise HTTPException(403, '운영자 권한이 필요합니다.')
+    return member
+
+
 @router.get('/me')
 def me(response: Response, member=Depends(plus_member, scope='function')):
     response.headers['Cache-Control'] = 'no-store'

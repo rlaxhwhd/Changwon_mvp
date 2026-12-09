@@ -6,6 +6,21 @@ import { CenterIntro, CenterLocation } from './pages/Center'
 import { CenterEnrolled, CenterGraduate, CenterOrg } from './pages/CenterInfo'
 import { Embed, Pending } from './pages/Page'
 import { JoinPage, LoginPage } from './pages/Auth'
+import { BoardDetailPage, BoardFormPage, BoardListPage } from './pages/Board'
+import { ProgramDetailPage, ProgramListPage } from './pages/Program'
+import {
+  AdminApplicantsPage, AdminBannersPage, AdminMembersPage, AdminPopupFormPage, AdminPopupsPage,
+  AdminProgramFormPage, AdminProgramsPage, AdminReviewsPage,
+} from './pages/AdminPages'
+import type { BoardCode } from './plusApi'
+
+/** 게시판 한 종류의 목록·상세·등록·수정 라우트. 관리자 화면은 같은 컴포넌트를 mode='admin' 으로 쓴다. */
+const boardRoutes = (path: string, code: BoardCode, mode: 'public' | 'admin' = 'public') => [
+  { path, element: <BoardListPage code={code} mode={mode} /> },
+  { path: `${path}/new`, element: <BoardFormPage code={code} mode={mode} /> },
+  { path: `${path}/:id`, element: <BoardDetailPage code={code} mode={mode} /> },
+  { path: `${path}/:id/edit`, element: <BoardFormPage code={code} mode={mode} /> },
+]
 
 /* 대학일자리플러스센터 SPA(/plus). 드림캐치(CARE 7+)와 별개 시스템이다 — 진단·로드맵·상담 게이트를 쓰지 않는다.
    Pending 의 기능 목록은 현행 dreamcatch.changwon.ac.kr 대플센터 메뉴에서 확인한 것이다(2026-12-09). */
@@ -28,27 +43,35 @@ const router = createBrowserRouter([
       { path: 'center/location', element: <CenterLocation /> },
       { path: 'center/org', element: <CenterOrg /> },
 
-      pending('program/apply', ['모집 중인 진로·취업프로그램 목록·신청', '모집기간·진행기간·모집인원 표시', '프로그램 일정 달력']),
-      pending('program/promo', ['홍보게시판 목록·상세']),
+      { path: 'program/apply', element: <ProgramListPage /> },
+      { path: 'program/apply/:id', element: <ProgramDetailPage /> },
+      ...boardRoutes('program/promo', 'PROMO'),
       pending('program/ai-resume', ['DeepResume AI 자기소개서 — 로그인 후 이용']),
       pending('program/ai-interview', ['DeepInterview AI 면접 — 로그인 후 이용']),
 
       { path: 'jobs/flash', element: <Work24Jobs /> },
       { path: 'jobs/events', element: <Embed title="채용행사" src="https://work24.njob.net/worknetapi/empEventApi/do.asp" /> },
       { path: 'jobs/occupations', element: <Embed title="직업정보" src="https://work24.njob.net/worknetapi/jobSrch/do.asp" /> },
-      pending('jobs/board', ['센터가 등록한 채용정보 게시판 — 상세는 고용24 공고로 연결']),
+      ...boardRoutes('jobs/board', 'JOBS'),
 
-      pending('policy/reviews', ['프로그램 참여후기 목록·작성']),
-      pending('notice', ['공지사항 목록·상세']),
+      ...boardRoutes('policy/reviews', 'REVIEW'),
+      ...boardRoutes('notice', 'NOTICE'),
 
-      pending('admin/programs', ['진로·취업프로그램 등록·수정', '신청자 관리']),
-      pending('admin/reviews', ['참여후기 공개·숨김 관리']),
-      pending('admin/jobs', ['채용정보 게시글 등록·수정(고용24 공고 URL 연결)']),
-      pending('admin/promo', ['홍보게시판 글 등록·수정']),
-      pending('admin/notice', ['공지사항 등록·수정']),
-      pending('admin/banners', ['메인 배너 등록·순서']),
-      pending('admin/popups', ['메인 팝업 등록·게시 기간']),
-      pending('admin/members', ['지역청년 회원 조회·관리']),
+      { path: 'admin/programs', element: <AdminProgramsPage /> },
+      { path: 'admin/programs/new', element: <AdminProgramFormPage /> },
+      { path: 'admin/programs/:id/edit', element: <AdminProgramFormPage /> },
+      { path: 'admin/programs/:id/applicants', element: <AdminApplicantsPage /> },
+      { path: 'admin/reviews', element: <AdminReviewsPage /> },
+      { path: 'admin/reviews/:id', element: <BoardDetailPage code="REVIEW" mode="admin" /> },
+      { path: 'admin/reviews/:id/edit', element: <BoardFormPage code="REVIEW" mode="admin" /> },
+      ...boardRoutes('admin/jobs', 'JOBS', 'admin'),
+      ...boardRoutes('admin/promo', 'PROMO', 'admin'),
+      ...boardRoutes('admin/notice', 'NOTICE', 'admin'),
+      { path: 'admin/banners', element: <AdminBannersPage /> },
+      { path: 'admin/popups', element: <AdminPopupsPage /> },
+      { path: 'admin/popups/new', element: <AdminPopupFormPage /> },
+      { path: 'admin/popups/:id/edit', element: <AdminPopupFormPage /> },
+      { path: 'admin/members', element: <AdminMembersPage /> },
 
       { path: '*', element: <Navigate to="/" replace /> },
     ],
