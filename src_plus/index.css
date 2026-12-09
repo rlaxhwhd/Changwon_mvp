@@ -2854,3 +2854,23 @@ input[type=file][hidden]{display:none !important}
 .tableView td,.searchTable td{padding-top:6px;padding-bottom:6px}
 /* 접근성용 caption·legend 는 화면에 그리지 않는다(원본은 별도 board 스타일이 숨겼다). 스크린리더에는 남긴다. */
 .content .searchTable caption,.content .tableList caption,.content .tableListScrollSmall caption,.content .tableView caption,.content .bbsList caption,.content .viewPN caption,.content fieldset>legend{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+/* 게시물 검색 한 줄 배치 — 원본 content.css(1287~1347·767px) 의 배치 규칙. 색·모서리는 위 content-v2 규칙(--main-color·6px)을 따른다. */
+.common_search{margin-bottom:20px;overflow:hidden}
+.common_search>ul{display:flex;align-items:center;gap:1%;width:100%}
+.common_search>ul>li.common_schF{flex:1 1 auto;min-width:0}
+.common_search>ul>li.common_schF>ul{display:flex;gap:1%}
+.common_search>ul>li.common_schF>ul>li.schF_innerCL,.common_search>ul>li.common_schF>ul>li.schF_innerCR{display:flex;gap:2%;flex:1 1 0;min-width:0}
+.common_search>ul>li.common_schF>ul>li>select,.common_search>ul>li.common_schF>ul>li>input{flex:1 1 0;min-width:0;width:100% !important;box-sizing:border-box}
+.common_search>ul>li.common_schB{flex:0 0 11%}
+/* 원본 option.css .hidden(라벨 숨김)·bbsTable.css 목록 표 폭. 라벨은 스크린리더에 남긴다. */
+.content label.hidden{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+.bbsList table{width:100%;table-layout:fixed}
+.bbsList tbody td{text-align:center;border-bottom:1px solid var(--gray30)}
+.bbsList tbody td.left{text-align:left}
+.bbsList tbody td.ellipsis{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.common_search>ul>li.common_schB>a{display:block;box-sizing:border-box;padding:0;font-size:15px;font-weight:500;letter-spacing:-0.5px;color:#fff}
+@media all and (max-width:767px){
+  .common_search>ul,.common_search>ul>li.common_schF>ul{display:block}
+  .common_search>ul>li.common_schF>ul>li.schF_innerCL{margin-bottom:5px}
+  .common_search>ul>li.common_schB{margin-top:5px}
+}
