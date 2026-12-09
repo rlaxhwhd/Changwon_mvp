@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
 import { LuSearch } from 'react-icons/lu'
 import { PROGRAM_AUDIENCES, PROGRAM_ORDERS, PROGRAM_STATE_FILTERS, programAudiences, programNoticeState, sortPrograms } from '../../../src_admin/data/programs'
@@ -6,6 +6,10 @@ import type { ProgramAudience, ProgramOrder } from '../../../src_admin/data/prog
 import { PROGRAM_STATUSES, programStatusLabel } from '../../../src_admin/data/schema/program'
 import type { Program, ProgramStatus } from '../../../src_admin/data/schema/program'
 import ProgramCardGrid from './ProgramCardGrid'
+import { pageNumbers } from '../../../shared/pagination'
+
+// 가로 4 × 세로 3 — 한 페이지 12장.
+const PAGE_SIZE = 12
 import './ProgramBrowser.css'
 
 const ALL = '전체'
@@ -31,6 +35,9 @@ export default function ProgramBrowser({ programs, onSelect, empty, actions, wis
   const [status, setStatus] = useState<ProgramStatus | typeof ALL>(ALL)
   const [stateFilter, setStateFilter] = useState<(typeof PROGRAM_STATE_FILTERS)[number] | null>(null)
   const [order, setOrder] = useState<ProgramOrder>('recommended')
+  const [page, setPage] = useState(1)
+  // 조건이 바뀌면 첫 페이지부터 본다.
+  useEffect(() => { setPage(1) }, [query, audience, status, stateFilter, order])
 
   const list = useMemo(() => {
     const q = query.trim().toLowerCase()
@@ -43,6 +50,10 @@ export default function ProgramBrowser({ programs, onSelect, empty, actions, wis
     })
     return sortPrograms(filtered, order)
   }, [programs, query, audience, status, stateFilter, order])
+
+  // 필터·정렬이 바뀌어 페이지 수가 줄면 마지막 페이지로 붙인다.
+  const pages = Math.max(1, Math.ceil(list.length / PAGE_SIZE))
+  const current = Math.min(page, pages)
 
   return (
     <div className="pb">
@@ -117,7 +128,18 @@ export default function ProgramBrowser({ programs, onSelect, empty, actions, wis
 
       <section className="pb-card">
         {list.length === 0 ? empty : (
-          <ProgramCardGrid programs={list} onSelect={onSelect} wished={wished} onToggleWish={onToggleWish} />
+          <>
+            <ProgramCardGrid programs={list.slice((current - 1) * PAGE_SIZE, current * PAGE_SIZE)} onSelect={onSelect} wished={wished} onToggleWish={onToggleWish} />
+            {pages > 1 && (
+              <nav className="pb-pagination" aria-label="프로그램 목록 페이지">
+                <button type="button" aria-label="이전 페이지" disabled={current === 1} onClick={() => setPage(current - 1)}>‹</button>
+                {pageNumbers(current, pages).map(n => (
+                  <button type="button" key={n} aria-current={n === current ? 'page' : undefined} onClick={() => setPage(n)}>{n}</button>
+                ))}
+                <button type="button" aria-label="다음 페이지" disabled={current === pages} onClick={() => setPage(current + 1)}>›</button>
+              </nav>
+            )}
+          </>
         )}
       </section>
     </div>

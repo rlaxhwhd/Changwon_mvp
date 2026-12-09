@@ -219,7 +219,5 @@
 .pn-rounds-table .jd-apply-btn { width: auto; height: 38px; padding: 0 18px; }
 .pn-round-state { color: var(--text-3, #8a91a0); }
 
-/* 대상 진단유형이 아닌 학생 — 누르면 상담 안내 팝업을 연다. */
-.jd-apply-btn.jd-apply-btn-blocked { background: #9aa3ae; color: #fff; }
 a.jd-apply-btn { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; }
 .pd-type-notice-actions .jd-apply-btn-ghost { background: #fff; color: #333; border: 1px solid #d0d5dc; }

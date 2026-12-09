@@ -67,7 +67,7 @@ export default function ProgramDetail() {
     if (participation) return <span className="pn-round-state">{myRound === round.round ? '신청완료' : '—'}</span>
     if (isRoundClosed(program, round)) return <span className="pn-round-state">{isRoundFull(round) ? '모집완료' : '마감'}</span>
     if (isRoundUpcoming(round)) return <span className="pn-round-state">접수예정</span>
-    if (typeBlocked) return <button type="button" className="jd-apply-btn jd-apply-btn-blocked" onClick={() => setTypeNoticeOpen(true)}>신청불가</button>
+    if (typeBlocked) return <button type="button" className="jd-apply-btn" onClick={() => setTypeNoticeOpen(true)}>신청하기</button>
     return <button type="button" className="jd-apply-btn" disabled={loading || saving} onClick={() => setApplyRound(round.round)}>신청하기</button>
   }
 
@@ -121,7 +121,7 @@ export default function ProgramDetail() {
           <>
             {loadError ? <div role="alert"><p>{loadError}</p><button type="button" className="jd-apply-btn" onClick={() => setRevision(v => v + 1)}>다시 시도</button></div>
               : !loading && participation ? <ProgramParticipationActions participation={participation} notice />
-              : !loading && typeBlocked && !closed && !upcoming ? <button type="button" className="jd-apply-btn jd-apply-btn-blocked" onClick={() => setTypeNoticeOpen(true)}>신청불가</button>
+              : !loading && typeBlocked && !closed && !upcoming ? <button type="button" className="jd-apply-btn" onClick={() => setTypeNoticeOpen(true)}>신청하기</button>
               : <button
               type="button"
               className="jd-apply-btn"
@@ -148,7 +148,7 @@ export default function ProgramDetail() {
         <p>이 프로그램은 <strong>{careTypes.map(typeLabel).join(' · ')}</strong> 학생만 신청할 수 있습니다.</p>
         <p>현재 진단유형: <strong>{myType ? typeLabel(myType) : '없음(진단 전)'}</strong></p>
         <p>진단유형은 진로·취업 상담을 통해 다시 확인하고 바꿀 수 있습니다. 상담을 예약해 주세요.</p>
-        <div className="pd-type-notice-actions" style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', marginTop: 16 }}>
+        <div className="pd-type-notice-actions" style={{ display: 'flex', gap: 8, justifyContent: 'center', marginTop: 16 }}>
           <button type="button" className="jd-apply-btn jd-apply-btn-ghost" onClick={() => setTypeNoticeOpen(false)}>닫기</button>
           <Link to="/counsel/career" className="jd-apply-btn">상담 예약하기</Link>
         </div>
