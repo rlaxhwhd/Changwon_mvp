@@ -3047,3 +3047,4 @@ footer{background:var(--neutral);border-top:1px solid var(--card-line)}
 .lnb-2depth >li.is-selected >a{background:#e3fafc;color:#087f5b;font-weight:800}
 .lnb-2depth >li.is-selected >a{color:#228be6}
 .lnb-2depth >li.is-selected >a{background:#dee2e6;color:#087f5b}
+.lnb-2depth >li.is-selected >a{color:#087052}
