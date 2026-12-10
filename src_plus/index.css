@@ -3019,3 +3019,15 @@ footer{background:var(--neutral);border-top:1px solid var(--card-line)}
 .main section.inner{padding-bottom:0}
 .main section.inner.hero-wrap{padding-top:28px}
 .main section.bg-gray{margin-top:44px;padding:44px 0}
+
+/* 검색 버튼 글자 흰색 · GNB 가로 꽉 채움 · 하위메뉴 가운데 정렬 · hover 초록 */
+.stBtn a.btnS,.btnS,.common_schB a,.event-btn{color:#fff !important}
+@media screen and (min-width:990px){
+  .gnb{justify-content:stretch}
+  .gnb >li{flex:1 1 0;text-align:center}
+  .gnb >li >a{display:block;width:100%;text-align:center}
+  .gnb >li:hover >a,.gnb >li:focus-within >a{background:var(--main-color);color:#fff}
+  .depth2{left:50%;transform:translateX(-50%);text-align:center}
+  .depth2 >li >a{text-align:center}
+  .depth2 >li >a:hover{background:var(--main-color);color:#fff}
+}
