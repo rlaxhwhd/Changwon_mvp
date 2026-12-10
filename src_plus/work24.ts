@@ -41,6 +41,18 @@ export const WANTED_TYPES = [['', '경력구분'], ['10', '경력무관'], ['20'
 
 export const openJobDetail = (id: string) => api<OpenJobDetail>(`/plus/work24/jobs/${encodeURIComponent(id)}`)
 
+/* 채용행사 — 고용24 210L11 목록 · 210D11 상세(상세는 지역코드가 있어야 열린다). */
+export interface JobEvent { id: string; areaCode: string; area: string; title: string; term: string; startsAt: string }
+export interface JobEventDetail {
+  title: string; term: string; place: string; companies: string; extra: string
+  phone: string; fax: string; manager: string; email: string; directions: string
+}
+export interface JobEventPage { total: number; page: number; size: number; items: JobEvent[] }
+/** 현행 지역 선택지 그대로 */
+export const EVENT_AREAS = [['', '- 지역 -'], ['51', '서울, 강원'], ['52', '부산, 경남'], ['53', '대구, 경북'], ['54', '경기, 인천'], ['55', '광주, 전라, 제주'], ['56', '대전, 충청']] as const
+export const jobEvents = (page: number, area: string) => api<JobEventPage>(`/plus/work24/events?${queryString({ page, size: 10, area })}`)
+export const jobEvent = (area: string, id: string) => api<JobEventDetail>(`/plus/work24/events/${encodeURIComponent(area)}/${encodeURIComponent(id)}`)
+
 /** yyyymmdd → yyyy.mm.dd (모양이 다르면 그대로) */
 export const ymd = (value: string) => /^\d{8}$/.test(value) ? `${value.slice(0, 4)}.${value.slice(4, 6)}.${value.slice(6)}` : value
 

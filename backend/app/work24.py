@@ -150,3 +150,51 @@ def list_jobs(
 def job_detail(seq: str = PathParam(pattern=r'^\d{1,12}$'), x_dc_token: str = Header(default='')):
     validate_development_token(x_dc_token)
     return _fetch(('D', seq), DETAIL_URL, {'callTp': 'D', 'empSeqno': seq}, _parse_detail)
+
+
+# ── 채용행사(210L11 목록 · 210D11 상세) — 현행 work24.njob.net empEventApi iframe 과 같은 API. 상세는 지역코드가 있어야 열린다.
+EVENT_LIST_URL = 'https://www.work24.go.kr/cm/openApi/call/wk/callOpenApiSvcInfo210L11.do'
+EVENT_DETAIL_URL = 'https://www.work24.go.kr/cm/openApi/call/wk/callOpenApiSvcInfo210D11.do'
+EVENT_AREAS = {'', '51', '52', '53', '54', '55', '56'}
+
+
+def _parse_events(body: str) -> dict:
+    root = _root(body, 'empEvList')
+    total = _text(root, 'total')
+    return {'total': int(total) if total.isdigit() else 0, 'items': [{
+        'id': _text(n, 'eventNo'), 'areaCode': _text(n, 'areaCd'), 'area': _text(n, 'area'),
+        'title': _text(n, 'eventNm'), 'term': _text(n, 'eventTerm'), 'startsAt': _text(n, 'startDt'),
+    } for n in root.findall('empEvent')]}
+
+
+def _parse_event(body: str) -> dict:
+    root = _root(body, 'empEventDtl')
+    if not _text(root, 'eventNm'):
+        raise HTTPException(404, _text(root, 'message') or '행사를 찾을 수 없습니다.')
+    fields = {'title': 'eventNm', 'term': 'eventTerm', 'place': 'eventPlc', 'companies': 'joinCoWantedInfo',
+              'extra': 'subMatter', 'phone': 'inqTelNo', 'fax': 'fax', 'manager': 'charger', 'email': 'email', 'directions': 'visitPath'}
+    return {name: _text(root, tag) for name, tag in fields.items()}
+
+
+@router.get('/events')
+def list_events(
+    page: int = Query(1, ge=1, le=1000),
+    size: int = Query(10, ge=1, le=50),
+    area: str = Query(''),
+    x_dc_token: str = Header(default=''),
+):
+    validate_development_token(x_dc_token)
+    if area not in EVENT_AREAS:
+        raise HTTPException(422, '지원하지 않는 지역입니다.')
+    params = {'callTp': 'L', 'startPage': page, 'display': size}
+    if area:
+        params['areaCd'] = area
+    result = _fetch(('EL', page, size, area), EVENT_LIST_URL, params, _parse_events)
+    return {**result, 'page': page, 'size': size}
+
+
+@router.get('/events/{area}/{no}')
+def event_detail(area: str = PathParam(pattern=r'^5[1-6]$'), no: str = PathParam(pattern=r'^\d{1,12}$'),
+                 x_dc_token: str = Header(default='')):
+    validate_development_token(x_dc_token)
+    return _fetch(('ED', area, no), EVENT_DETAIL_URL, {'callTp': 'D', 'eventNo': no, 'areaCd': area}, _parse_event)

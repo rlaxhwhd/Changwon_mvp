@@ -2,6 +2,7 @@ import { Navigate, RouterProvider, createBrowserRouter } from 'react-router-dom'
 import PlusLayout from './layout/PlusLayout'
 import Home from './pages/Home'
 import { OpenJobList, OpenJobView } from './pages/Work24Jobs'
+import { JobEventList, JobEventView } from './pages/JobEvents'
 import { CenterIntro, CenterLocation } from './pages/Center'
 import { CenterEnrolled, CenterGraduate, CenterOrg } from './pages/CenterInfo'
 import { Embed, Pending } from './pages/Page'
@@ -51,7 +52,8 @@ const router = createBrowserRouter([
 
       { path: 'jobs/flash', element: <OpenJobList /> },
       { path: 'jobs/flash/:id', element: <OpenJobView /> },
-      { path: 'jobs/events', element: <Embed title="채용행사" src="https://work24.njob.net/worknetapi/empEventApi/do.asp" /> },
+      { path: 'jobs/events', element: <JobEventList /> },
+      { path: 'jobs/events/:area/:id', element: <JobEventView /> },
       { path: 'jobs/occupations', element: <Embed title="직업정보" src="https://work24.njob.net/worknetapi/jobSrch/do.asp" /> },
       ...boardRoutes('jobs/board', 'JOBS'),
 

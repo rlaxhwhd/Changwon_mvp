@@ -2894,6 +2894,13 @@ input[type=file][hidden]{display:none !important}
 .flash-steps strong{margin-right:10px;font-weight:600;color:var(--gray)}
 .flash-steps span{margin-right:10px}
 .flash-actions{display:flex;justify-content:center;gap:8px;margin-top:30px}
+/* 채용행사 — 현행처럼 지역 선택·검색·초기화를 표 위 오른쪽에 둔다 */
+.event-search{display:flex;justify-content:flex-end;align-items:center;gap:6px;margin-bottom:20px}
+.event-search .select{width:190px;margin:0}
+.event-btn{height:40px;padding:0 20px;font-size:15px;font-weight:500;color:#fff;background:var(--main-color);border:none;border-radius:6px;cursor:pointer}
+.event-btn.-light{color:var(--main-color);background:var(--tbl-bg)}
+a.event-btn{display:inline-flex;align-items:center}
+.event-list tbody td a{color:var(--main-color)}
 @media all and (max-width:767px){
   .flash-view th{width:32%}
 }

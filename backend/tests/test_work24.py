@@ -129,3 +129,43 @@ def test_missing_key_is_503(client, monkeypatch):
     monkeypatch.setattr(settings, 'work24_job_key_file', None)
     work24._cache.clear()
     assert client.get('/api/v1/plus/work24/jobs?page=4', headers=headers('')).status_code == 503
+
+
+EVENTS_XML = '''<?xml version="1.0" encoding="UTF-8"?><empEvList><total>1</total><startPage>1</startPage><display>10</display>
+<empEvent><areaCd>52</areaCd><area>부산/경남 지역</area><eventNo>40001</eventNo><eventNm>가상 채용박람회</eventNm>
+<eventTerm>2026-12-16 ~ 2026-12-16</eventTerm><startDt>2026-12-16</startDt></empEvent></empEvList>'''
+
+EVENT_XML = '''<?xml version="1.0" encoding="UTF-8"?><empEventDtl><eventNm>가상 채용박람회</eventNm>
+<eventTerm>2026-12-16 ~ 2026-12-16 (10:00 ~ 16:00)</eventTerm><eventPlc>창원컨벤션센터</eventPlc>
+<joinCoWantedInfo>참여기업 10곳
+현장 면접</joinCoWantedInfo><subMatter></subMatter><inqTelNo>055-000-0000</inqTelNo><fax>--</fax>
+<charger>담당자</charger><email>job@example.com</email><visitPath></visitPath></empEventDtl>'''
+
+
+def test_events_list_and_detail(client, work24_key, monkeypatch):
+    calls = []
+
+    def fake_get(url, params, timeout):
+        calls.append((url, params))
+        return Reply(EVENTS_XML if url == work24.EVENT_LIST_URL else EVENT_XML)
+
+    monkeypatch.setattr(work24.httpx, 'get', fake_get)
+    body = client.get('/api/v1/plus/work24/events?area=52', headers=headers('')).json()
+    assert body['total'] == 1 and body['page'] == 1 and body['size'] == 10
+    assert body['items'][0] == {'id': '40001', 'areaCode': '52', 'area': '부산/경남 지역', 'title': '가상 채용박람회',
+                                'term': '2026-12-16 ~ 2026-12-16', 'startsAt': '2026-12-16'}
+    assert calls[0][0] == work24.EVENT_LIST_URL and calls[0][1]['areaCd'] == '52'
+
+    detail = client.get('/api/v1/plus/work24/events/52/40001', headers=headers('')).json()
+    assert calls[1][0] == work24.EVENT_DETAIL_URL and calls[1][1]['eventNo'] == '40001' and calls[1][1]['areaCd'] == '52'
+    assert detail['place'] == '창원컨벤션센터' and detail['companies'] == '참여기업 10곳\n현장 면접' and detail['phone'] == '055-000-0000'
+
+
+def test_events_reject_bad_input_and_missing(client, work24_key, monkeypatch):
+    assert client.get('/api/v1/plus/work24/events?area=99', headers=headers('')).status_code == 422
+    assert client.get('/api/v1/plus/work24/events/99/1', headers=headers('')).status_code == 422
+    missing = ('<?xml version="1.0" encoding="UTF-8"?><empEventDtl><message>정보가 존재하지 않습니다.</message>'
+               '<messageCd>006</messageCd></empEventDtl>')
+    monkeypatch.setattr(work24.httpx, 'get', lambda url, params, timeout: Reply(missing))
+    response = client.get('/api/v1/plus/work24/events/51/1', headers=headers(''))
+    assert response.status_code == 404 and '존재하지 않습니다' in response.json()['detail']
