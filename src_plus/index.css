@@ -239,7 +239,7 @@ body{min-width:auto}
 .titleGB{display:flex;justify-content:space-between;align-items:end;gap:10px}
 .titleEaB.-right{flex-flow:row-reverse}
 .titleGbigB dt,
-.titleGB dt{margin:0;padding:5px 0 5px 24px;color:var(--gray70);font-size:16px;font-weight:400;letter-spacing:0;background-image: url(./assets/img/info.png);background-position: 0px 5px;float:none;flex:1}
+.titleGB dt{margin:0;padding:5px 0 5px 24px;color:var(--gray70);font-size:16px;font-weight:400;letter-spacing:0;background:url(./assets/img/info.png) no-repeat 0 5px;background-position: 0px 5px;float:none;flex:1}
 .titleEaB dd,
 .titleGbigB dd,
 .titleGB dd{float:none;flex:1;text-align:right}/* 비교과페이지 : 모바일 버전 flex 변경 */
