@@ -3031,3 +3031,8 @@ footer{background:var(--neutral);border-top:1px solid var(--card-line)}
   .depth2 >li >a{text-align:center}
   .depth2 >li >a:hover{background:var(--main-color);color:#fff}
 }
+
+/* 하위메뉴로 내려가는 동안 hover 가 끊기지 않게 메뉴 막대와 목록 사이를 투명하게 이어 준다 */
+@media screen and (min-width:990px){
+  .depth2::before{content:"";position:absolute;left:0;right:0;top:-16px;height:16px}
+}
