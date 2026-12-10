@@ -1,39 +1,61 @@
 import { useEffect, useState } from 'react'
 import { api, queryString } from '../shared/api'
 
-/* 공채속보 — 고용24 채용정보(210L01)를 서버가 대신 불러온다(backend/app/work24.py).
-   우리 DB 에 저장하지 않고, 상세는 고용24 공고 화면으로 보낸다. */
+/* 공채속보 — 고용24 공채속보(210L21 목록 · 210D21 상세)를 서버가 대신 불러온다(backend/app/work24.py).
+   현행 대플센터 iframe(work24.njob.net dhsOpenEmpInfoAPI)과 같은 API 다. 우리 DB 에 저장하지 않는다. */
 
-export interface Work24Job {
+export interface OpenJob {
   id: string
-  company: string
   title: string
-  industry: string
-  salaryType: string
-  salary: string
-  region: string
-  education: string
-  career: string
-  registeredAt: string
-  closesAt: string
-  url: string
+  company: string
+  companyType: string
+  startsAt: string
+  endsAt: string
+  employmentType: string
+  logoUrl: string
+  applyUrl: string
+  mobileApplyUrl: string
 }
 
-export interface Work24Page { total: number; page: number; size: number; items: Work24Job[] }
-export interface Work24Query { page: number; size: number; region: string; keyword: string }
+export interface OpenJobDetail extends OpenJob {
+  homepage: string
+  submitDocs: string
+  receiptMethod: string
+  announcement: string
+  inquiry: string
+  etc: string
+  summary: string
+  common: string
+  questions: string[]
+  steps: { name: string; schedule: string; content: string; memo: string }[]
+  jobs: string[]
+  recruits: { name: string; duty: string; career: string; education: string; qualification: string; headcount: string; memo: string; region: string }[]
+}
 
-interface Loaded { key: string; data?: Work24Page; error?: string }
+export interface OpenJobPage { total: number; page: number; size: number; items: OpenJob[] }
+export interface OpenJobQuery { page: number; size: number; companyType: string; wantedType: string; keyword: string }
+
+/** 현행 검색 선택지 그대로(값 = 고용24 코드). 경력구분 라벨은 현행 화면 문구를 따른다. */
+export const COMPANY_TYPES = [['', '기업구분'], ['10', '대기업'], ['20', '공기업'], ['30', '공공기관'], ['40', '중견기업'], ['50', '외국계기업']] as const
+export const WANTED_TYPES = [['', '경력구분'], ['10', '경력무관'], ['20', '경력'], ['30', '신입'], ['40', '인턴']] as const
+
+export const openJobDetail = (id: string) => api<OpenJobDetail>(`/plus/work24/jobs/${encodeURIComponent(id)}`)
+
+/** yyyymmdd → yyyy.mm.dd (모양이 다르면 그대로) */
+export const ymd = (value: string) => /^\d{8}$/.test(value) ? `${value.slice(0, 4)}.${value.slice(4, 6)}.${value.slice(6)}` : value
+
+interface Loaded { key: string; data?: OpenJobPage; error?: string }
 
 /** 조건이 바뀌면 다시 부른다. 진행 중 여부는 마지막 응답의 조건과 현재 조건을 비교해 얻는다. */
-export function useWork24Jobs(query: Work24Query) {
+export function useOpenJobs(query: OpenJobQuery) {
   const key = queryString(query)
   const [loaded, setLoaded] = useState<Loaded | null>(null)
   useEffect(() => {
     let alive = true
-    api<Work24Page>(`/plus/work24/jobs?${key}`)
+    api<OpenJobPage>(`/plus/work24/jobs?${key}`)
       .then(data => { if (alive) setLoaded({ key, data }) })
       .catch((reason: unknown) => {
-        if (alive) setLoaded({ key, error: reason instanceof Error ? reason.message : '채용정보를 불러오지 못했습니다.' })
+        if (alive) setLoaded({ key, error: reason instanceof Error ? reason.message : '공채속보를 불러오지 못했습니다.' })
       })
     return () => { alive = false }
   }, [key])

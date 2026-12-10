@@ -1,4 +1,4 @@
-"""고용24 채용정보(210L01) 중계 — 실제 고용24는 부르지 않는다. 응답 모양은 2026-12-09 관측값을 가공했다."""
+"""고용24 공채속보(210L21·210D21) 중계 — 실제 고용24는 부르지 않는다. 응답 모양은 2026-12-10 관측값을 가공했다."""
 import httpx
 import pytest
 
@@ -6,12 +6,29 @@ from app import work24
 from app.settings import settings
 from test_api import headers
 
-LIST_XML = '''<?xml version="1.0" encoding="UTF-8"?><wantedRoot><total>2</total><startPage>1</startPage><display>10</display>
-<wanted><wantedAuthNo>K000000000000001</wantedAuthNo><company>가상기계</company><indTpNm>기계 제조업</indTpNm>
-<title>설계 신입 모집</title><salTpNm>연봉</salTpNm><sal>3000만원</sal><region>경남 창원시 의창구</region>
-<minEdubg>대졸(4년)</minEdubg><career>신입</career><regDt>26-12-09</regDt><closeDt>26-12-31</closeDt>
-<wantedInfoUrl>https://www.work24.go.kr/wk/a/b/1500/empDetailAuthView.do?wantedAuthNo=K000000000000001&amp;infoTypeCd=VALIDATION</wantedInfoUrl></wanted>
-<wanted><wantedAuthNo>K000000000000002</wantedAuthNo><company>가상물류</company><title>물류 관리</title></wanted></wantedRoot>'''
+LIST_XML = '''<?xml version="1.0" encoding="UTF-8"?><dhsOpenEmpInfoList><total>2</total><startPage>1</startPage><display>10</display>
+<dhsOpenEmpInfo><empSeqno>100001</empSeqno><empWantedTitle>설계 신입 모집</empWantedTitle><empBusiNm>가상기계</empBusiNm>
+<coClcdNm>중견기업</coClcdNm><empWantedStdt>20261207</empWantedStdt><empWantedEndt>20261220</empWantedEndt>
+<empWantedTypeNm>정규직|기간제</empWantedTypeNm><regLogImgNm>http://www.work.go.kr/framework/filedownload/getImage.do?filePathName=abc%3D</regLogImgNm>
+<empWantedHomepgDetail>https://example.com/apply</empWantedHomepgDetail><empWantedMobileUrl></empWantedMobileUrl></dhsOpenEmpInfo>
+<dhsOpenEmpInfo><empSeqno>100002</empSeqno><empWantedTitle>물류 관리</empWantedTitle><empBusiNm>가상물류</empBusiNm></dhsOpenEmpInfo>
+</dhsOpenEmpInfoList>'''
+
+DETAIL_XML = '''<?xml version="1.0" encoding="UTF-8"?><dhsOpenEmpInfoDetailRoot><empSeqno>100001</empSeqno>
+<empWantedTitle>설계 신입 모집</empWantedTitle><empBusiNm>가상기계</empBusiNm><coClcdNm>중견기업</coClcdNm>
+<empWantedStdt>20261207</empWantedStdt><empWantedEndt>20261220</empWantedEndt><empWantedHomepg>https://example.com</empWantedHomepg>
+<empWantedHomepgDetail>https://example.com/apply</empWantedHomepgDetail><empWantedMobileUrl></empWantedMobileUrl>
+<regLogImgNm></regLogImgNm><empWantedTypeNm>정규직</empWantedTypeNm>
+<empSelfintroList><empSelsListInfo><selfintroQstCont></selfintroQstCont></empSelsListInfo></empSelfintroList>
+<empSelsList><empSelsListInfo><selsNm>서류전형</selsNm><selsSchdCont></selsSchdCont><selsCont></selsCont><selsMemoCont></selsMemoCont></empSelsListInfo>
+<empSelsListInfo><selsNm>면접전형</selsNm><selsSchdCont>12월</selsSchdCont><selsCont>대면</selsCont><selsMemoCont></selsMemoCont></empSelsListInfo></empSelsList>
+<empRecrList><empRecrListInfo><empRecrNm>설계팀</empRecrNm><jobCont>- 기계 설계&#xd;
+- 도면 관리</jobCont><empWantedCareerNm>신입</empWantedCareerNm><empWantedEduNm>대졸(4)</empWantedEduNm><sptCertEtc>- 기계 전공</sptCertEtc>
+<recrPsncnt>0</recrPsncnt><empRecrMemoCont></empRecrMemoCont><workRegionNm>창원</workRegionNm></empRecrListInfo></empRecrList>
+<empJobsList><empJobsListInfo><jobsCd>028406</jobsCd><jobsCdKorNm>기계 설계 기술자</jobsCdKorNm></empJobsListInfo></empJobsList>
+<empnRecrSummaryCont></empnRecrSummaryCont><recrCommCont>공통</recrCommCont><empSubmitDocCont></empSubmitDocCont>
+<empRcptMthdCont>- 온라인 지원</empRcptMthdCont><empAcptPsnAnncCont></empAcptPsnAnncCont><inqryCont>- 인사팀</inqryCont>
+<empnEtcCont></empnEtcCont></dhsOpenEmpInfoDetailRoot>'''
 
 
 class Reply:
@@ -38,38 +55,56 @@ def test_list_maps_xml_and_caches(client, work24_key, monkeypatch):
     calls = []
 
     def fake_get(url, params, timeout):
-        calls.append(params)
+        calls.append((url, params))
         return Reply(LIST_XML)
 
     monkeypatch.setattr(work24.httpx, 'get', fake_get)
-    query = '/api/v1/plus/work24/jobs?page=1&size=10&region=48000&keyword=설계'
+    query = '/api/v1/plus/work24/jobs?page=1&size=10&companyType=40&wantedType=10&keyword=설계'
     response = client.get(query, headers=headers(''))
     assert response.status_code == 200
     body = response.json()
     assert body['total'] == 2 and body['page'] == 1 and body['size'] == 10
-    first = body['items'][0]
-    assert first == {
-        'id': 'K000000000000001', 'company': '가상기계', 'title': '설계 신입 모집', 'industry': '기계 제조업',
-        'salaryType': '연봉', 'salary': '3000만원', 'region': '경남 창원시 의창구', 'education': '대졸(4년)',
-        'career': '신입', 'registeredAt': '26-12-09', 'closesAt': '26-12-31',
-        'url': 'https://www.work24.go.kr/wk/a/b/1500/empDetailAuthView.do?wantedAuthNo=K000000000000001&infoTypeCd=VALIDATION',
+    assert body['items'][0] == {
+        'id': '100001', 'title': '설계 신입 모집', 'company': '가상기계', 'companyType': '중견기업',
+        'startsAt': '20261207', 'endsAt': '20261220', 'employmentType': '정규직|기간제',
+        # 로고는 https 로 바꿔 준다(혼합 콘텐츠).
+        'logoUrl': 'https://www.work.go.kr/framework/filedownload/getImage.do?filePathName=abc%3D',
+        'applyUrl': 'https://example.com/apply', 'mobileApplyUrl': '',
     }
-    assert body['items'][1]['salary'] == '' and body['items'][1]['url'] == ''
-    assert calls[0]['authKey'] == 'test-key' and calls[0]['region'] == '48000' and calls[0]['keyword'] == '설계'
+    assert body['items'][1]['logoUrl'] == '' and body['items'][1]['companyType'] == ''
+    url, params = calls[0]
+    assert url == work24.LIST_URL and params['authKey'] == 'test-key' and params['callTp'] == 'L'
+    assert params['coClcd'] == '40' and params['empWantedTypeCd'] == '10' and params['empWantedTitle'] == '설계'
     # 같은 조건은 캐시에서 — 고용24를 다시 부르지 않는다.
     assert client.get(query, headers=headers('')).json() == body
     assert len(calls) == 1
 
 
-def test_nationwide_omits_region(client, work24_key, monkeypatch):
+def test_list_without_filters_omits_params(client, work24_key, monkeypatch):
     calls = []
     monkeypatch.setattr(work24.httpx, 'get', lambda url, params, timeout: calls.append(params) or Reply(LIST_XML))
-    assert client.get('/api/v1/plus/work24/jobs?region=', headers=headers('')).status_code == 200
-    assert 'region' not in calls[0] and 'keyword' not in calls[0]
+    assert client.get('/api/v1/plus/work24/jobs', headers=headers('')).status_code == 200
+    assert not {'coClcd', 'empWantedTypeCd', 'empWantedTitle'} & set(calls[0])
 
 
-def test_rejects_unknown_region_and_missing_token(client, work24_key):
-    assert client.get('/api/v1/plus/work24/jobs?region=99999', headers=headers('')).status_code == 422
+def test_detail_maps_nested_lists(client, work24_key, monkeypatch):
+    calls = []
+    monkeypatch.setattr(work24.httpx, 'get', lambda url, params, timeout: calls.append((url, params)) or Reply(DETAIL_XML))
+    response = client.get('/api/v1/plus/work24/jobs/100001', headers=headers(''))
+    assert response.status_code == 200
+    body = response.json()
+    assert calls[0][0] == work24.DETAIL_URL and calls[0][1]['empSeqno'] == '100001' and calls[0][1]['callTp'] == 'D'
+    assert body['homepage'] == 'https://example.com' and body['receiptMethod'] == '- 온라인 지원'
+    assert body['questions'] == []
+    assert [s['name'] for s in body['steps']] == ['서류전형', '면접전형'] and body['steps'][1]['schedule'] == '12월'
+    assert body['jobs'] == ['기계 설계 기술자(028406)']
+    assert body['recruits'][0]['duty'] == '- 기계 설계\n- 도면 관리' and body['recruits'][0]['region'] == '창원'
+
+
+def test_rejects_bad_input_and_missing_token(client, work24_key):
+    assert client.get('/api/v1/plus/work24/jobs?companyType=99', headers=headers('')).status_code == 422
+    assert client.get('/api/v1/plus/work24/jobs?wantedType=99', headers=headers('')).status_code == 422
+    assert client.get('/api/v1/plus/work24/jobs/abc', headers=headers('')).status_code == 422
     assert client.get('/api/v1/plus/work24/jobs').status_code == 401
 
 
@@ -78,6 +113,10 @@ def test_upstream_errors(client, work24_key, monkeypatch):
     monkeypatch.setattr(work24.httpx, 'get', lambda url, params, timeout: Reply(error_xml))
     response = client.get('/api/v1/plus/work24/jobs?page=2', headers=headers(''))
     assert response.status_code == 502 and '존재하지 않습니다' in response.json()['detail']
+
+    empty = '<?xml version="1.0" encoding="UTF-8"?><dhsOpenEmpInfoDetailRoot><empSeqno></empSeqno></dhsOpenEmpInfoDetailRoot>'
+    monkeypatch.setattr(work24.httpx, 'get', lambda url, params, timeout: Reply(empty))
+    assert client.get('/api/v1/plus/work24/jobs/999', headers=headers('')).status_code == 404
 
     def unreachable(url, params, timeout):
         raise httpx.ConnectError('down')
