@@ -2910,3 +2910,8 @@ a.event-btn{display:inline-flex;align-items:center}
   .common_search>ul>li.common_schF>ul>li.schF_innerCL{margin-bottom:5px}
   .common_search>ul>li.common_schB{margin-top:5px}
 }
+
+/* 메인 프로그램 카드 — 한 장이어도 가로로 늘어나지 않게 4열 격자(285px 안팎)로 둔다. */
+.card02:not(.-t02) > ul{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:20px;margin:0;padding:0;list-style:none}
+@media (max-width:1023px){.card02:not(.-t02) > ul{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:599px){.card02:not(.-t02) > ul{grid-template-columns:minmax(0,1fr)}}
