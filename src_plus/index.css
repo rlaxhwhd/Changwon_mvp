@@ -2912,6 +2912,22 @@ a.event-btn{display:inline-flex;align-items:center}
 }
 
 /* 메인 프로그램 카드 — 한 장이어도 가로로 늘어나지 않게 4열 격자(285px 안팎)로 둔다. */
-.card02:not(.-t02) > ul{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:20px;margin:0;padding:0;list-style:none}
-@media (max-width:1023px){.card02:not(.-t02) > ul{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media (max-width:599px){.card02:not(.-t02) > ul{grid-template-columns:minmax(0,1fr)}}
+.card02:not(.-t02):not(.-slide) > ul{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:20px;margin:0;padding:0;list-style:none}
+@media (max-width:1023px){.card02:not(.-t02):not(.-slide) > ul{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:599px){.card02:not(.-t02):not(.-slide) > ul{grid-template-columns:minmax(0,1fr)}}
+
+/* 메인 프로그램 슬라이드 — 4장 초과일 때 */
+.card02.-slide{--cols:4;position:relative}
+.card02.-slide .card-viewport{overflow:hidden;padding:2px}
+.card02.-slide .card-track{display:flex;gap:20px;margin:0;padding:0;list-style:none;transform:translateX(calc(var(--shift,0) * -1 * ((100% - (var(--cols) - 1) * 20px) / var(--cols) + 20px)))}
+.card02.-slide .card-track.-anim{transition:transform .45s ease}
+.card02.-slide .card-track > li{flex:0 0 calc((100% - (var(--cols) - 1) * 20px) / var(--cols));min-width:0}
+.card02.-slide .card-nav{position:absolute;top:50%;width:40px;height:40px;margin-top:-20px;border:1px solid #DEE2E6;border-radius:50%;background:#fff;box-shadow:0 2px 8px rgba(0,0,0,.12);cursor:pointer;z-index:2}
+.card02.-slide .card-nav.-prev{left:-20px}
+.card02.-slide .card-nav.-next{right:-20px}
+.card02.-slide .card-nav i{display:block;width:9px;height:9px;margin:0 auto;border:solid #1d1d1f;border-width:2px 2px 0 0}
+.card02.-slide .card-nav.-prev i{transform:rotate(-135deg);margin-left:15px}
+.card02.-slide .card-nav.-next i{transform:rotate(45deg);margin-left:13px}
+@media (max-width:1023px){.card02.-slide{--cols:2}}
+@media (max-width:599px){.card02.-slide{--cols:1}.card02.-slide .card-nav.-prev{left:-8px}.card02.-slide .card-nav.-next{right:-8px}}
+.card02.-slide .card-track > li{border:1px solid #DEE2E6;border-radius:16px;overflow:hidden;background:#fff}

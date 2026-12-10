@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import banner1 from '../assets/img/main-banner-01.png'
 import banner2 from '../assets/img/main-banner-02.png'
@@ -45,31 +45,83 @@ function Popups({ items }: { items: HomeData['popups'] }) {
   )
 }
 
+function ProgramItem({ item }: { item: ProgramCard }) {
+  const [label, cls] = STATUS[item.status]
+  return (
+    <li>
+      <Link to={`/program/apply/${item.id}`}>
+        <div className="-bttn-box"><span className={`bttn -xs h26 ${cls}`}><span>{label}</span></span></div>
+        <p className="-img-box" style={item.thumbUrl ? { backgroundImage: `url(${item.thumbUrl})`, backgroundSize: 'cover' } : undefined} />
+        <div className="-txt-box">
+          <p className="-desc">대학일자리플러스센터</p>
+          <p className="-tit">{item.title}</p>
+          <ul className="-cont-box">
+            <li><span className="navy">모집기간</span><span className="-val">{fmtShort(item.applyStart)} ~ {fmtShort(item.applyEnd)}</span></li>
+            <li><span className="navy">진행기간</span><span className="-val">{fmtShort(item.runStart)} ~ {fmtShort(item.runEnd)}</span></li>
+            <li><span className="navy">모집인원</span><span className="-val">{item.applied} / {item.capacity}</span></li>
+          </ul>
+        </div>
+      </Link>
+    </li>
+  )
+}
+
+const SLIDE_MS = 450
+const AUTO_MS = 2000
+
+/** 4장을 넘으면 2초마다 한 칸씩 오른쪽 카드가 왼쪽으로 밀려 오며 돈다. 마우스를 올리거나 초점이 있으면 멈추고, 버튼으로 직접 넘길 수 있다. */
+function ProgramSlider({ rows }: { rows: ProgramCard[] }) {
+  const [order, setOrder] = useState(rows)
+  const [shift, setShift] = useState(0)   // 1 = 왼쪽으로 한 칸 밀린 상태, -1 = 오른쪽으로 한 칸 밀린 시작 위치
+  const [animate, setAnimate] = useState(false)
+  const [paused, setPaused] = useState(false)
+  const busy = useRef(false)
+
+  useEffect(() => { setOrder(rows) }, [rows])
+
+  const move = (direction: 1 | -1) => {
+    if (busy.current) return
+    busy.current = true
+    if (direction === 1) {
+      setAnimate(true); setShift(1)
+      window.setTimeout(() => {
+        setAnimate(false); setOrder(list => [...list.slice(1), list[0]]); setShift(0)
+        window.setTimeout(() => { busy.current = false }, 30)
+      }, SLIDE_MS)
+    } else {
+      // 마지막 카드를 맨 앞에 먼저 붙이고(−1칸 위치에서 시작) 0칸으로 밀어 온다.
+      setAnimate(false); setOrder(list => [list[list.length - 1], ...list.slice(0, -1)]); setShift(-1)
+      window.setTimeout(() => { setAnimate(true); setShift(0) }, 30)
+      window.setTimeout(() => { setAnimate(false); busy.current = false }, SLIDE_MS + 30)
+    }
+  }
+
+  const moveRef = useRef(move)
+  useEffect(() => { moveRef.current = move })
+  useEffect(() => {
+    if (paused) return
+    const timer = window.setInterval(() => moveRef.current(1), AUTO_MS)
+    return () => window.clearInterval(timer)
+  }, [paused])
+
+  return (
+    <div className="card02 -slide" onMouseEnter={() => setPaused(true)} onMouseLeave={() => setPaused(false)} onFocus={() => setPaused(true)} onBlur={() => setPaused(false)}>
+      <div className="card-viewport">
+        <ul className={`card-track${animate ? ' -anim' : ''}`} style={{ '--shift': shift } as React.CSSProperties}>
+          {order.map(item => <ProgramItem key={item.id} item={item} />)}
+        </ul>
+      </div>
+      <button type="button" className="card-nav -prev" aria-label="이전 프로그램" onClick={() => move(-1)}><i aria-hidden="true" /></button>
+      <button type="button" className="card-nav -next" aria-label="다음 프로그램" onClick={() => move(1)}><i aria-hidden="true" /></button>
+    </div>
+  )
+}
+
 function ProgramCards({ rows }: { rows: ProgramCard[] }) {
+  if (rows.length > 4) return <ProgramSlider rows={rows} />
   return (
     <div className="card02">
-      <ul>
-        {rows.map(item => {
-          const [label, cls] = STATUS[item.status]
-          return (
-            <li key={item.id}>
-              <Link to={`/program/apply/${item.id}`}>
-                <div className="-bttn-box"><span className={`bttn -xs h26 ${cls}`}><span>{label}</span></span></div>
-                <p className="-img-box" style={item.thumbUrl ? { backgroundImage: `url(${item.thumbUrl})`, backgroundSize: 'cover' } : undefined} />
-                <div className="-txt-box">
-                  <p className="-desc">대학일자리플러스센터</p>
-                  <p className="-tit">{item.title}</p>
-                  <ul className="-cont-box">
-                    <li><span className="navy">모집기간</span><span className="-val">{fmtShort(item.applyStart)} ~ {fmtShort(item.applyEnd)}</span></li>
-                    <li><span className="navy">진행기간</span><span className="-val">{fmtShort(item.runStart)} ~ {fmtShort(item.runEnd)}</span></li>
-                    <li><span className="navy">모집인원</span><span className="-val">{item.applied} / {item.capacity}</span></li>
-                  </ul>
-                </div>
-              </Link>
-            </li>
-          )
-        })}
-      </ul>
+      <ul>{rows.map(item => <ProgramItem key={item.id} item={item} />)}</ul>
     </div>
   )
 }
@@ -78,7 +130,7 @@ export default function Home() {
   const programList = useRemote(() => programs.list('close', 1), [])
   const noticeList = useRemote(() => boards.list('NOTICE', { page: 1 }), [])
   const extras = useRemote(() => home.get(), [])
-  const cards = (programList.data?.rows ?? []).slice(0, 4)
+  const cards = (programList.data?.rows ?? []).slice(0, 12)
   const notices = (noticeList.data?.rows ?? []).slice(0, 4)
 
   return (
