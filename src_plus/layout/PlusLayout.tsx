@@ -95,12 +95,6 @@ export default function PlusLayout() {
           </div>
         </nav>
 
-        <article className="visual">
-          <div className="inner">
-            <p className="-desc">지역청년 여러분의 내일을 같이해요.</p>
-            <div className="-tit">국립창원대학교<br />대학일자리플러스센터</div>
-          </div>
-        </article>
       </header>
 
       <div id="container" className={`container${!isMain && !route ? ' -full' : ''}`}>

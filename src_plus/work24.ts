@@ -79,3 +79,16 @@ export function useOpenJobs(query: OpenJobQuery) {
     loading: !current,
   }
 }
+
+/* 최근 조회한 공채 — 이 브라우저에서 공채속보 상세를 연 기록. 메인의 활동 로그가 읽는다(서버에 보내지 않는다). */
+export interface ViewedJob { id: string; title: string; company: string; viewedAt: number }
+const VIEWED_KEY = 'plus_recent_jobs'
+export function recentJobs(): ViewedJob[] {
+  try { return (JSON.parse(localStorage.getItem(VIEWED_KEY) ?? '[]') as ViewedJob[]).filter(row => row && row.id) } catch { return [] }
+}
+export function recordViewed(job: { id: string; title: string; company: string }) {
+  try {
+    const rest = recentJobs().filter(row => row.id !== job.id)
+    localStorage.setItem(VIEWED_KEY, JSON.stringify([{ ...job, viewedAt: Date.now() }, ...rest].slice(0, 10)))
+  } catch { /* 저장 불가 환경 — 기록만 못 남긴다 */ }
+}

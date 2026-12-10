@@ -2,8 +2,12 @@ import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import banner1 from '../assets/img/main-banner-01.png'
 import banner2 from '../assets/img/main-banner-02.png'
-import { boards, fmtDate, fmtShort, home, programs, type HomeData, type ProgramCard } from '../plusApi'
+import { boards, fmtDate, fmtShort, home, programs, type HomeData, type PostRow, type ProgramCard } from '../plusApi'
 import { useRemote } from '../remote'
+import { recentJobs, useOpenJobs } from '../work24'
+import { FlashCard } from './Work24Jobs'
+
+const FLASH_QUERY = { page: 1, size: 8, companyType: '', wantedType: '', keyword: '' }
 
 /* 메인 — 현행 regMain.jsp 구성(진로·취업프로그램 → 공지사항 → AI 배너) 그대로.
    프로그램·공지는 DB 의 최근 글을 보여 주고, 없으면 현행의 "데이터 없음" 모양을 쓴다. 배너·팝업은 관리자 화면(배너관리·팝업관리)에서 온다. */
@@ -126,16 +130,76 @@ function ProgramCards({ rows }: { rows: ProgramCard[] }) {
   )
 }
 
+interface LogEntry { key: string; kind: '조회' | '등록'; title: string; sub: string; to: string; at: number }
+
+/** 활동 로그 — 이 브라우저에서 최근 연 공채속보와, 이 시스템에 등록된 채용공고(채용정보 게시판)를 시간순으로 섞어 보여 준다. */
+function ActivityLog({ posts }: { posts: PostRow[] }) {
+  const viewed = recentJobs()
+  const entries: LogEntry[] = [
+    ...viewed.map(job => ({ key: `v${job.id}`, kind: '조회' as const, title: job.title, sub: job.company, to: `/jobs/flash/${job.id}`, at: job.viewedAt })),
+    ...posts.map(post => ({ key: `p${post.id}`, kind: '등록' as const, title: post.title, sub: post.writer, to: `/jobs/board/${post.id}`, at: new Date(post.createdAt).getTime() })),
+  ].sort((a, b) => b.at - a.at).slice(0, 7)
+  const when = (at: number) => new Date(at).toLocaleString('ko-KR', { timeZone: 'Asia/Seoul', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false })
+
+  return (
+    <aside className="hero-log" aria-label="최근 활동">
+      <div className="hero-log-head"><strong>최근 활동</strong><Link to="/jobs/board">채용정보 전체 ›</Link></div>
+      {entries.length === 0
+        ? <p className="-no-data">최근 조회한 공채와 등록된 채용공고가 여기에 쌓입니다.</p>
+        : (
+          <ol>
+            {entries.map(entry => (
+              <li key={entry.key}>
+                <Link to={entry.to}>
+                  <span className={`log-kind ${entry.kind === '조회' ? '-view' : '-post'}`}>{entry.kind === '조회' ? '조회한 공채' : '등록 채용공고'}</span>
+                  <span className="log-title">{entry.title}</span>
+                  <span className="log-meta">{entry.sub} · {when(entry.at)}</span>
+                </Link>
+              </li>
+            ))}
+          </ol>
+        )}
+    </aside>
+  )
+}
+
 export default function Home() {
   const programList = useRemote(() => programs.list('close', 1), [])
   const noticeList = useRemote(() => boards.list('NOTICE', { page: 1 }), [])
+  const jobPosts = useRemote(() => boards.list('JOBS', { page: 1 }), [])
   const extras = useRemote(() => home.get(), [])
+  const flash = useOpenJobs(FLASH_QUERY)
   const cards = (programList.data?.rows ?? []).slice(0, 12)
   const notices = (noticeList.data?.rows ?? []).slice(0, 4)
 
   return (
     <>
       {extras.data && <Popups items={extras.data.popups} />}
+      <section className="inner hero-wrap">
+        <div className="hero">
+          <div className="hero-copy">
+            <p className="-desc">지역청년 여러분의 내일을 같이해요.</p>
+            <h2 className="-tit">국립창원대학교<br />대학일자리플러스센터</h2>
+            <div className="hero-go">
+              <Link to="/program/apply" className="hero-btn -main">프로그램 신청</Link>
+              <Link to="/jobs/flash" className="hero-btn">공채속보 보기</Link>
+            </div>
+          </div>
+          <ActivityLog posts={(jobPosts.data?.rows ?? []).slice(0, 5)} />
+        </div>
+      </section>
+
+      <section className="inner">
+        <h2 className="arrow-tit"><Link to="/jobs/flash"><span>공채속보</span></Link></h2>
+        {flash.error && <p className="-no-data">{flash.error}</p>}
+        {!flash.error && !flash.data && <p className="-no-data">불러오는 중입니다…</p>}
+        {flash.data && flash.data.items.length === 0 && <p className="-no-data">진행 중인 공채속보가 없습니다.</p>}
+        {flash.data && flash.data.items.length > 0 && (
+          <ul className="recruit flash-cards">{flash.data.items.map(job => <FlashCard key={job.id} job={job} />)}</ul>
+        )}
+        <p className="-source">출처: 고용24 공채속보</p>
+      </section>
+
       <section className="inner">
         <h2 className="arrow-tit"><Link to="/program/apply"><span>진로·취업프로그램</span></Link></h2>
         <div className="relative">

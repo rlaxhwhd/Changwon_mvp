@@ -1,7 +1,7 @@
-import { useState, type FormEvent, type ReactNode } from 'react'
+import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom'
 import { useRemote } from '../remote'
-import { COMPANY_TYPES, WANTED_TYPES, openJobDetail, useOpenJobs, ymd, type OpenJob } from '../work24'
+import { COMPANY_TYPES, WANTED_TYPES, openJobDetail, recordViewed, useOpenJobs, ymd, type OpenJob } from '../work24'
 
 /* 공채속보 — 현행 ReJob010L(iframe: work24.njob.net dhsOpenEmpInfoAPI)과 같은 고용24 공채속보 API·검색 조건·상세 항목.
    목록만 현행 표 대신 채용 카드(.recruit)로 그린다. 검색 조건은 주소에 두어 상세에서 돌아와도 유지된다. */
@@ -10,7 +10,7 @@ const SIZE = 12
 const types = (value: string) => value.split('|').filter(Boolean).join(', ')
 const shortDay = (value: string) => /^\d{8}$/.test(value) ? `${value.slice(4, 6)}/${value.slice(6)}` : value
 
-function Logo({ job }: { job: OpenJob }) {
+export function Logo({ job }: { job: OpenJob }) {
   const [broken, setBroken] = useState(false)
   return (
     <span className="flash-logo">
@@ -18,6 +18,24 @@ function Logo({ job }: { job: OpenJob }) {
         ? <img src={job.logoUrl} alt={`${job.company} 로고`} loading="lazy" onError={() => setBroken(true)} />
         : <span className="flash-logo-name">{job.company}</span>}
     </span>
+  )
+}
+
+/** 공채속보 카드 한 장 — 공채속보 목록과 메인이 같이 쓴다. */
+export function FlashCard({ job, list }: { job: OpenJob; list?: string }) {
+  return (
+    <li>
+      <Link to={`/jobs/flash/${job.id}`} state={list === undefined ? undefined : { list }}>
+        <Logo job={job} />
+        <div>
+          {job.companyType && <span className="-badge">{job.companyType}</span>}
+          <span className="-d-day">{shortDay(job.startsAt)} ~ {shortDay(job.endsAt)}</span>
+        </div>
+        <p className="-tit">{job.title}</p>
+        <p className="-gray">{job.company}</p>
+        <span className="-txt-box">{types(job.employmentType)}</span>
+      </Link>
+    </li>
   )
 }
 
@@ -77,18 +95,7 @@ export function OpenJobList() {
       {!error && data && data.items.length > 0 && (
         <ul className="recruit flash-cards">
           {data.items.map(job => (
-            <li key={job.id}>
-              <Link to={`/jobs/flash/${job.id}`} state={{ list: params.toString() }}>
-                <Logo job={job} />
-                <div>
-                  {job.companyType && <span className="-badge">{job.companyType}</span>}
-                  <span className="-d-day">{shortDay(job.startsAt)} ~ {shortDay(job.endsAt)}</span>
-                </div>
-                <p className="-tit">{job.title}</p>
-                <p className="-gray">{job.company}</p>
-                <span className="-txt-box">{types(job.employmentType)}</span>
-              </Link>
-            </li>
+            <FlashCard key={job.id} job={job} list={params.toString()} />
           ))}
         </ul>
       )}
@@ -117,6 +124,7 @@ export function OpenJobView() {
   const location = useLocation()
   const listSearch = (location.state as { list?: string } | null)?.list ?? ''
   const { data, error, loading } = useRemote(() => openJobDetail(id), [id])
+  useEffect(() => { if (data) recordViewed({ id: data.id, title: data.title, company: data.company }) }, [data])
   const back = <Link to={`/jobs/flash${listSearch ? `?${listSearch}` : ''}`} className="bttn-tertiary">목록</Link>
 
   if (loading) return <div className="content"><div className="cont-no-data">불러오는 중입니다…</div></div>
