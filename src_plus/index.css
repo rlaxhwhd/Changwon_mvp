@@ -3045,3 +3045,4 @@ footer{background:var(--neutral);border-top:1px solid var(--card-line)}
   .header .-right{justify-self:end;margin-left:0}
 }
 .lnb-2depth >li.is-selected >a{background:#e3fafc;color:#087f5b;font-weight:800}
+.lnb-2depth >li.is-selected >a{color:#228be6}
