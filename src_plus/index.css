@@ -3048,3 +3048,15 @@ footer{background:var(--neutral);border-top:1px solid var(--card-line)}
 .lnb-2depth >li.is-selected >a{color:#228be6}
 .lnb-2depth >li.is-selected >a{background:#dee2e6;color:#087f5b}
 .lnb-2depth >li.is-selected >a{color:#087052}
+
+/* 공채속보 회전 — 4장만 보이고 2초마다 한 칸씩 왼쪽으로 민다(JS가 0.5초 뒤 순서를 돌린다) */
+.flash-rotator{overflow:hidden;margin:0 -10px}
+.flash-rotator .recruit{flex-wrap:nowrap;margin:0}
+.flash-rotator .recruit >li{flex:none;width:25%;max-width:none;min-height:0;margin:0;padding:0 10px;border:0;border-radius:0;box-sizing:border-box}
+.flash-rotator .recruit >li >a{border:1px solid #DEE2E6;border-radius:12px;background:#fff}
+.flash-rotator .recruit >li >a:hover{border-color:var(--primary)}
+.flash-rotator .recruit.is-sliding{transform:translateX(-25%);transition:transform .5s ease}
+@media screen and (max-width:719px){
+  .flash-rotator .recruit >li{width:50%}
+  .flash-rotator .recruit.is-sliding{transform:translateX(-50%)}
+}

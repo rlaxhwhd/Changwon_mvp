@@ -4,7 +4,7 @@ import banner1 from '../assets/img/main-banner-01.png'
 import banner2 from '../assets/img/main-banner-02.png'
 import { boards, fmtDate, fmtShort, home, programs, type HomeData, type PostRow, type ProgramCard } from '../plusApi'
 import { useRemote } from '../remote'
-import { recentJobs, useOpenJobs } from '../work24'
+import { recentJobs, useOpenJobs, type OpenJob } from '../work24'
 import { FlashCard } from './Work24Jobs'
 
 const FLASH_QUERY = { page: 1, size: 8, companyType: '', wantedType: '', keyword: '' }
@@ -163,6 +163,36 @@ function ActivityLog({ posts }: { posts: PostRow[] }) {
   )
 }
 
+/** 공채속보 — 4장만 보이고 2초마다 한 칸씩 왼쪽으로 밀려 맨 앞 카드가 맨 뒤로 돈다. 마우스를 올리면 멈춘다. */
+function FlashRotator({ jobs }: { jobs: OpenJob[] }) {
+  const [order, setOrder] = useState(jobs)
+  const [sliding, setSliding] = useState(false)
+  const paused = useRef(false)
+  const rotating = jobs.length > 4
+  useEffect(() => { setOrder(jobs) }, [jobs])
+  useEffect(() => {
+    if (!rotating || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    let settle = 0
+    const tick = window.setInterval(() => {
+      if (paused.current) return
+      setSliding(true)
+      settle = window.setTimeout(() => {
+        setOrder(list => [...list.slice(1), list[0]])
+        setSliding(false)
+      }, 500)
+    }, 2000)
+    return () => { window.clearInterval(tick); window.clearTimeout(settle) }
+  }, [rotating])
+  const shown = rotating ? order.slice(0, 5) : order
+  return (
+    <div className="flash-rotator" onMouseEnter={() => { paused.current = true }} onMouseLeave={() => { paused.current = false }}>
+      <ul className={`recruit flash-cards${sliding ? ' is-sliding' : ''}`}>
+        {shown.map(job => <FlashCard key={job.id} job={job} />)}
+      </ul>
+    </div>
+  )
+}
+
 export default function Home() {
   const programList = useRemote(() => programs.list('close', 1), [])
   const noticeList = useRemote(() => boards.list('NOTICE', { page: 1 }), [])
@@ -195,7 +225,7 @@ export default function Home() {
         {!flash.error && !flash.data && <p className="-no-data">불러오는 중입니다…</p>}
         {flash.data && flash.data.items.length === 0 && <p className="-no-data">진행 중인 공채속보가 없습니다.</p>}
         {flash.data && flash.data.items.length > 0 && (
-          <ul className="recruit flash-cards">{flash.data.items.map(job => <FlashCard key={job.id} job={job} />)}</ul>
+          <FlashRotator jobs={flash.data.items} />
         )}
         <p className="-source">출처: 고용24 공채속보</p>
       </section>
