@@ -407,7 +407,7 @@ function BannerEditor({ initial }: { initial: AdminBanner[] }) {
         <dd><button type="button" className="btn3 w100" disabled={items.length >= MAX_BANNERS} onClick={() => setItems([...items, { sortOrder: items.length + 1, title: '', linkUrl: '', imageFileId: null }])}>항목추가</button></dd>
       </dl>
       <div className="tableList">
-        <table cellPadding={0} cellSpacing={0} summary="관리">
+        <table className="grid-fixed" cellPadding={0} cellSpacing={0} summary="관리">
           <caption>관리</caption>
           <colgroup><col width="7%" /><col width="30%" /><col width="*" /></colgroup>
           <thead><tr><th>순서</th><th>미리보기</th><th>파일업로드</th></tr></thead>
@@ -468,9 +468,9 @@ export function AdminPopupsPage() {
     <div className="content">
       <dl className="titleGB"><dd><Link to="/admin/popups/new" className="btn4 w100">팝업 등록</Link></dd></dl>
       <div className="tableList">
-        <table cellPadding={0} cellSpacing={0} summary="목록">
+        <table className="grid-fixed -title-left" cellPadding={0} cellSpacing={0} summary="목록">
           <caption>팝업목록</caption>
-          <colgroup><col style={{ width: 50 }} /><col /><col style={{ width: 90 }} /><col style={{ width: 100 }} /><col style={{ width: 90 }} /><col style={{ width: 150 }} /></colgroup>
+          <colgroup><col style={{ width: '8%' }} /><col /><col style={{ width: '10%' }} /><col style={{ width: '14%' }} /><col style={{ width: '10%' }} /><col style={{ width: '20%' }} /></colgroup>
           <thead><tr><th>번호</th><th>제목</th><th>위치</th><th>등록일</th><th>상태</th><th>관리</th></tr></thead>
           <tbody>
             {data && data.rows.length === 0 && <tr><td colSpan={6}>등록된 팝업이 없습니다.</td></tr>}

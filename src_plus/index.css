@@ -3060,3 +3060,10 @@ footer{background:var(--neutral);border-top:1px solid var(--card-line)}
   .flash-rotator .recruit >li{width:50%}
   .flash-rotator .recruit.is-sliding{transform:translateX(-50%)}
 }
+
+/* 배너관리·팝업관리 목록 — 표를 전체 폭으로 펴고 열 폭을 고정, 값은 가운데 정렬(제목만 왼쪽) */
+.tableList >table.grid-fixed{width:100%;table-layout:fixed}
+.tableList >table.grid-fixed >thead th,.tableList >table.grid-fixed >tbody >tr >td{text-align:center;vertical-align:middle}
+.tableList >table.grid-fixed >tbody >tr >td:nth-child(2):not(:has(img)){text-align:left}
+.tableList >table.grid-fixed >tbody >tr >td a{display:inline}
+.tableList >table.grid-fixed.-title-left >thead th:nth-child(2){text-align:left}
