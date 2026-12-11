@@ -1,5 +1,5 @@
 import { useEffect, useState, type MouseEvent } from 'react'
-import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom'
+import { Link, Outlet, useBlocker, useLocation, useNavigate } from 'react-router-dom'
 import { PLUS_NAV, findRoute, groupEntry, isExternal, type PlusLink } from '../nav'
 import { logout, useMember } from '../auth'
 import logo from '../assets/img/logo-reg.png'
@@ -23,7 +23,13 @@ export default function PlusLayout() {
   const member = useMember()
   const navigate = useNavigate()
   // 비로그인(member === null)은 메인(/)과 센터 소개(/center/*)만 볼 수 있다. 확인 중(undefined)에는 막지 않는다.
-  const locked = member === null && !isMain && !pathname.startsWith('/center')
+  const isOpen = (path: string) => path === '/' || path.startsWith('/center') || path === '/login' || path === '/join'
+  // 화면을 옮기려 할 때는 이동을 막고 지금 화면 위에 팝업을 띄운다.
+  const blocker = useBlocker(({ nextLocation }) => member === null && !isOpen(nextLocation.pathname))
+  // 주소를 직접 열어 들어온 경우처럼 보여줄 이전 화면이 없을 때는 본문을 비우고 팝업만 띄운다.
+  const locked = member === null && !isOpen(pathname)
+  const gated = locked || blocker.state === 'blocked'
+  const targetPath = blocker.state === 'blocked' ? blocker.location.pathname : pathname
   // 현행: 운영자(SESSION_REG_OPTR_AUTH_CD='Y')에게만 「마이페이지(관리자)」.
   const nav = PLUS_NAV.filter(group => group.key !== 'admin' || member?.isOperator)
   const signOut = () => { logout().catch((error: unknown) => alert(error instanceof Error ? error.message : '로그아웃에 실패했습니다.')) }
@@ -131,14 +137,21 @@ export default function PlusLayout() {
         )}
       </div>
 
-      {locked && (
-        <div className="login-gate" role="alertdialog" aria-modal="true" aria-labelledby="login-gate-title">
+      {gated && (
+        <div className="login-gate" role="alertdialog" aria-modal="true" aria-labelledby="login-gate-title"
+          onClick={event => { if (event.target === event.currentTarget && blocker.state === 'blocked') blocker.reset() }}>
           <div className="login-gate-box">
             <strong id="login-gate-title">로그인이 필요합니다</strong>
-            <p>로그인 후 이용할 수 있는 페이지입니다.<br />센터 소개는 로그인 없이 볼 수 있습니다.</p>
+            <p>로그인 후 이용할 수 있는 페이지입니다.</p>
             <div className="login-gate-btns">
-              <button type="button" className="-primary" onClick={() => navigate('/login', { state: { from: pathname } })}>로그인하러가기</button>
-              <Link to="/center/intro">센터 소개 보기</Link>
+              <button type="button" className="-primary" onClick={() => {
+                if (blocker.state === 'blocked') blocker.reset()
+                navigate('/login', { state: { from: targetPath } })
+              }}>로그인하러가기</button>
+              <button type="button" className="-join" onClick={() => {
+                if (blocker.state === 'blocked') blocker.reset()
+                navigate('/join')
+              }}>회원가입</button>
             </div>
           </div>
         </div>

@@ -3093,3 +3093,7 @@ footer{background:var(--neutral);border-top:1px solid var(--card-line)}
 .login-gate-btns .-primary{height:48px;border:0;border-radius:8px;background:#00c471;color:#fff;font-size:16px;font-weight:700;cursor:pointer}
 .login-gate-btns .-primary:hover{background:#00a85f}
 .login-gate-btns a{padding:10px;color:#868e96;font-size:14px;text-decoration:underline}
+
+/* 로그인 팝업 — 회원가입 버튼(로그인 버튼보다 진한 초록) */
+.login-gate-btns .-join{height:48px;border:0;border-radius:8px;background:#00875a;color:#fff;font-size:16px;font-weight:700;cursor:pointer}
+.login-gate-btns .-join:hover{background:#006e49}
