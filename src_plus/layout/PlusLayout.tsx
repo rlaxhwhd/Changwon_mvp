@@ -76,7 +76,8 @@ export default function PlusLayout() {
           </div>
         </article>
 
-        <nav className={menuOpen ? 'on' : undefined}>
+        {/* 메뉴를 누른 뒤에도 링크가 포커스를 쥐고 있으면 :focus-within 때문에 하위 메뉴가 계속 펼쳐진다 — 클릭하면 포커스를 놓는다. */}
+        <nav className={menuOpen ? 'on' : undefined} onClick={event => (event.target as HTMLElement).closest('a')?.blur()}>
           <div className="inner">
             <ul className="gnb">
               {nav.map(group => {
