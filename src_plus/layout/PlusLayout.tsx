@@ -22,8 +22,8 @@ export default function PlusLayout() {
   const route = findRoute(pathname)
   const member = useMember()
   const navigate = useNavigate()
-  // 비로그인(member === null)은 센터 소개(/center/*)만 볼 수 있다. 확인 중(undefined)에는 막지 않는다.
-  const locked = member === null && !pathname.startsWith('/center')
+  // 비로그인(member === null)은 메인(/)과 센터 소개(/center/*)만 볼 수 있다. 확인 중(undefined)에는 막지 않는다.
+  const locked = member === null && !isMain && !pathname.startsWith('/center')
   // 현행: 운영자(SESSION_REG_OPTR_AUTH_CD='Y')에게만 「마이페이지(관리자)」.
   const nav = PLUS_NAV.filter(group => group.key !== 'admin' || member?.isOperator)
   const signOut = () => { logout().catch((error: unknown) => alert(error instanceof Error ? error.message : '로그아웃에 실패했습니다.')) }
