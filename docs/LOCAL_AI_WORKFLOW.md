@@ -1,5 +1,13 @@
 # 로컬 개발과 CentOS 배포
 
+## 2026-12-11 서버 `/plus` 빈 화면 복구 및 배포 확인 절차 정정
+
+- 증상: 인증된 브라우저에서 `/plus`를 열면 일반 랜딩 HTML(`main-*.js`, 제목 「창원대학교 진로·취업 통합 지원 시스템」)이 내려와 root가 빈 상태로 남았다. 서버/포트·API·웹 health는 정상이었고 `plus.html`과 번들도 존재했다. 비인증 요청의 `/__demo/login` 303은 기존 데모 인증 동작이며 빈 화면의 원인이 아니다.
+- 원인: 회사 웹은 `/opt/dreamcatch/nginx.conf.template`을 `/etc/nginx/templates/default.conf.template`에 읽기 전용 bind mount한다. 12/09·12/10 이미지 안의 company template에는 `/plus`가 있었지만 실제 호스트 템플릿에는 두 경로가 없어 일반 `/index.html` fallback이 실행됐다. 이전 배포 기록의 nginx 반영/정상 기동 확인은 이미지 산출물과 health/문법에 한정됐으며, 실제 마운트된 경로 설정 검증을 누락했다.
+- 복구: `/opt/dreamcatch/ai/plus-access-20261211/nginx.template.before`에 호스트 템플릿을 백업하고 `location = /plus { try_files /plus.html =404; }`와 `location /plus/ { try_files $uri /plus.html; }`만 추가했다. 파일 bind mount는 원자 교체 후 기존 inode를 계속 볼 수 있으므로 웹만 같은 `plus-ui-20261210` 이미지로 force-recreate했다. nginx 문법·실제 렌더링된 두 경로·healthy를 확인했다. API/DB/다른 이미지·데모 인증·고용24 키는 변경하지 않았다.
+- EgoLite에서 수정 전 빈 화면(snapshot/screenshot·일반 랜딩 script)을 확인하고 수정 후 `/plus` 제목/헤더/홈/실제 공채 카드와 `/plus/notice` 직접 진입·공지 목록을 확인했다. 전체 회귀·회원 데이터 변경은 수행하지 않았다. Atlas 도구 미제공으로 공유 기억 조회·저장은 미수행이다.
+- **이후 회사 웹 배포 필수 확인**: 이미지의 template COPY만으로 반영됐다고 판단하지 않는다. `docker inspect`의 실제 mount와 호스트 template을 확인하고, 버전별 template 변경이 있으면 기존 호스트 수정사항·환경 설정을 보존해 백업 후 적용한다. 컨테이너 재생성 후 렌더링된 실제 경로와 대상 HTML의 제목/entry script를 확인한다. `nginx -T` 전체에는 프록시 인증값이 포함될 수 있으므로 전체 출력 대신 필요한 location/timeout 줄만 조회한다. health200·nginx 문법 통과만으로 신규 SPA 경로 반영을 보장하지 않는다.
+
 ## 2026-12-10 플러스센터 홈·공채속보·채용행사 API/웹 배포 완료
 
 - 사용자 요청으로 원격 `dev`의 `10da33b` 이후 14커밋(`ed7ef99`~`d5b3254`)을 확인하고 깨끗한 `d5b3254` 아카이브로 API·웹 `plus-ui-20261210`을 배포했다. `/plus` 홈/활동 로그·프로그램/공채 카드 슬라이드·GNB/서브메뉴·로고·검색 버튼·관리 목록 간격과 공채속보 210L21/210D21 및 채용행사 210L11/210D11 목록/내부 상세 API를 함께 포함한다. 다른 세션의 미추적 mockups/자료는 포함하지 않았다.
