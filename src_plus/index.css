@@ -3083,3 +3083,13 @@ footer{background:var(--neutral);border-top:1px solid var(--card-line)}
 .flash-nav.-prev{left:-20px}
 .flash-nav.-next{right:-20px}
 @media screen and (max-width:1300px){.flash-nav.-prev{left:-8px}.flash-nav.-next{right:-8px}}
+
+/* 비로그인 접근 차단 팝업(센터 소개 /center/* 제외) */
+.login-gate{position:fixed;inset:0;z-index:2000;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(33,37,41,.55)}
+.login-gate-box{width:100%;max-width:400px;padding:32px 28px 24px;background:#fff;border-radius:16px;text-align:center;box-shadow:0 12px 40px rgba(0,0,0,.2)}
+.login-gate-box strong{display:block;margin-bottom:12px;color:#212529;font-size:20px;font-weight:700}
+.login-gate-box p{margin:0 0 24px;color:#495057;font-size:15px;line-height:1.6}
+.login-gate-btns{display:flex;flex-direction:column;gap:10px}
+.login-gate-btns .-primary{height:48px;border:0;border-radius:8px;background:#00c471;color:#fff;font-size:16px;font-weight:700;cursor:pointer}
+.login-gate-btns .-primary:hover{background:#00a85f}
+.login-gate-btns a{padding:10px;color:#868e96;font-size:14px;text-decoration:underline}

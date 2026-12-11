@@ -1,5 +1,5 @@
 import { useEffect, useState, type MouseEvent } from 'react'
-import { Link, Outlet, useLocation } from 'react-router-dom'
+import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { PLUS_NAV, findRoute, groupEntry, isExternal, type PlusLink } from '../nav'
 import { logout, useMember } from '../auth'
 import logo from '../assets/img/logo-reg.png'
@@ -21,6 +21,9 @@ export default function PlusLayout() {
   const isMain = pathname === '/'
   const route = findRoute(pathname)
   const member = useMember()
+  const navigate = useNavigate()
+  // 비로그인(member === null)은 센터 소개(/center/*)만 볼 수 있다. 확인 중(undefined)에는 막지 않는다.
+  const locked = member === null && !pathname.startsWith('/center')
   // 현행: 운영자(SESSION_REG_OPTR_AUTH_CD='Y')에게만 「마이페이지(관리자)」.
   const nav = PLUS_NAV.filter(group => group.key !== 'admin' || member?.isOperator)
   const signOut = () => { logout().catch((error: unknown) => alert(error instanceof Error ? error.message : '로그아웃에 실패했습니다.')) }
@@ -98,7 +101,7 @@ export default function PlusLayout() {
       </header>
 
       <div id="container" className={`container${!isMain && !route ? ' -full' : ''}`}>
-        {isMain ? <Outlet /> : (
+        {locked ? null : isMain ? <Outlet /> : (
           <div className="inner">
             {route && (
               <article className="lnb">
@@ -127,6 +130,19 @@ export default function PlusLayout() {
           </div>
         )}
       </div>
+
+      {locked && (
+        <div className="login-gate" role="alertdialog" aria-modal="true" aria-labelledby="login-gate-title">
+          <div className="login-gate-box">
+            <strong id="login-gate-title">로그인이 필요합니다</strong>
+            <p>로그인 후 이용할 수 있는 페이지입니다.<br />센터 소개는 로그인 없이 볼 수 있습니다.</p>
+            <div className="login-gate-btns">
+              <button type="button" className="-primary" onClick={() => navigate('/login', { state: { from: pathname } })}>로그인하러가기</button>
+              <Link to="/center/intro">센터 소개 보기</Link>
+            </div>
+          </div>
+        </div>
+      )}
 
       <footer>
         <div className="inner">
