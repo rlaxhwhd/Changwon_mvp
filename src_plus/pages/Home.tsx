@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { LuChevronLeft, LuChevronRight } from 'react-icons/lu'
 import { Link } from 'react-router-dom'
 import banner1 from '../assets/img/main-banner-01.png'
 import banner2 from '../assets/img/main-banner-02.png'
@@ -170,25 +171,36 @@ function FlashRotator({ jobs }: { jobs: OpenJob[] }) {
   const paused = useRef(false)
   const rotating = jobs.length > 4
   useEffect(() => { setOrder(jobs) }, [jobs])
+  const busy = useRef(false)
+  const settle = useRef(0)
+  const next = () => {
+    if (busy.current) return
+    busy.current = true
+    setSliding(true)
+    settle.current = window.setTimeout(() => {
+      setOrder(list => [...list.slice(1), list[0]])
+      setSliding(false)
+      busy.current = false
+    }, 500)
+  }
+  const prev = () => { if (!busy.current) setOrder(list => [list[list.length - 1], ...list.slice(0, -1)]) }
   useEffect(() => {
     if (!rotating || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
-    let settle = 0
-    const tick = window.setInterval(() => {
-      if (paused.current) return
-      setSliding(true)
-      settle = window.setTimeout(() => {
-        setOrder(list => [...list.slice(1), list[0]])
-        setSliding(false)
-      }, 500)
-    }, 2000)
-    return () => { window.clearInterval(tick); window.clearTimeout(settle) }
+    const tick = window.setInterval(() => { if (!paused.current) next() }, 2000)
+    return () => { window.clearInterval(tick); window.clearTimeout(settle.current); busy.current = false }
   }, [rotating])
   const shown = rotating ? order.slice(0, 5) : order
   return (
-    <div className="flash-rotator" onMouseEnter={() => { paused.current = true }} onMouseLeave={() => { paused.current = false }}>
-      <ul className={`recruit flash-cards${sliding ? ' is-sliding' : ''}`}>
-        {shown.map(job => <FlashCard key={job.id} job={job} />)}
-      </ul>
+    <div className="flash-wrap" onMouseEnter={() => { paused.current = true }} onMouseLeave={() => { paused.current = false }}>
+      <div className="flash-rotator">
+        <ul className={`recruit flash-cards${sliding ? ' is-sliding' : ''}`}>
+          {shown.map(job => <FlashCard key={job.id} job={job} />)}
+        </ul>
+      </div>
+      {rotating && <>
+        <button type="button" className="flash-nav -prev" aria-label="이전 공채" onClick={prev}><LuChevronLeft size={20} aria-hidden="true" /></button>
+        <button type="button" className="flash-nav -next" aria-label="다음 공채" onClick={next}><LuChevronRight size={20} aria-hidden="true" /></button>
+      </>}
     </div>
   )
 }
