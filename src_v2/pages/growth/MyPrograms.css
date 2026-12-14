@@ -29,9 +29,8 @@
 .mp-table td.mp-wrap { white-space: normal; overflow-wrap: anywhere; word-break: keep-all; }
 .mp-table .mp-manager { display: block; }
 .mp-page .mp-table .cs-cell-text { min-width: 0; max-width: 100%; }
-.mp-survey-link { display: inline-flex; align-items: center; justify-content: center; min-height: 28px; padding: 0; background: none; color: var(--on-blue, #1a5fcc); font-size: 14px; font-weight: 700; line-height: 1.45; white-space: nowrap; text-decoration: none; }
+.mp-survey-link { display: inline-flex; align-items: center; justify-content: center; min-height: 28px; padding: 0; background: none; color: var(--on-blue, #1a5fcc); font-size: 14px; font-weight: 700; line-height: 1.45; white-space: nowrap; text-decoration: underline; text-underline-offset: 3px; }
 .mp-survey-upcoming { color: #F5A524; font-size: 14px; font-weight: 700; }
-.mp-survey-link:hover { text-decoration: underline; }
 .mp-survey-link:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
 .mp-survey-complete { color: var(--blue); font-weight: 800; }
 .mp-survey-muted { color: var(--muted-foreground); }

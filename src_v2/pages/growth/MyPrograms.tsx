@@ -73,7 +73,11 @@ export default function MyPrograms() {
     category: categoryLabel(p.category), hostDept: p.manager || '미등록',
     status: myProgramStatus(p),
   }))
-  const filters = ['전체', ...new Set(programs.map(p => p.status))]
+  // 탭은 고정 5개(2026-12-14). 기타 = 취소·미선발(블랙리스트 포함)·선발 후 미수료·불참.
+  const tabOf = (p: AppliedProgram) => p.outcome === 'COMPLETED' && !p.cancelledAt ? '수료'
+    : !p.cancelledAt && p.selection === 'SELECTED' && !p.outcome ? '선발'
+    : !p.cancelledAt && p.selection === 'PENDING' ? '선발대기' : '기타'
+  const filters = ['전체', '선발', '수료', '선발대기', '기타']
   const [filter, setFilter] = useState('전체')
   const [detailId, setDetailId] = useState<string | null>(null)
   const detail = programs.find(p => p.id === detailId) ?? null
@@ -86,7 +90,7 @@ export default function MyPrograms() {
   const [page, setPage] = useState(1)
   const [size, setSize] = useState(10)
   const reset = () => { setFilter('전체'); setQuery(''); setCategory(''); setFrom(''); setUntil('');  setPage(1) }
-  const filtered = programs.filter(p => (filter === '전체' || p.status === filter)
+  const filtered = programs.filter(p => (filter === '전체' || tabOf(p) === filter)
     && (!category || p.category === category)
     && `${p.title} ${p.hostDept}`.toLowerCase().includes(query.trim().toLowerCase())
     && (!(from || until) || Boolean(p.startDate && p.endDate))
@@ -99,11 +103,7 @@ export default function MyPrograms() {
   // 다가오는 프로그램 — 선발된(수료 전) 프로그램 중 아직 끝나지 않은 것, 시작일 순 최대 3건.
   const upcoming = programs.filter(p => !p.cancelledAt && p.selection === 'SELECTED' && !p.outcome && iso(p.endDate) >= today)
     .sort((a, b) => iso(a.startDate).localeCompare(iso(b.startDate))).slice(0, 3)
-  const done = programs.filter(p => p.outcome === 'COMPLETED' && !p.cancelledAt)
   return <div className="cs-page mp-page"><div className="cs-layout cs-layout--full"><div className="cs-main-column">
-    <section className="cs-stats" aria-label="프로그램 요약">
-      {[{label:'전체 신청',value:loading?'—':`${programs.length}건`},{label:'수료 프로그램',value:`${done.length}건`},{label:'선발 프로그램',value:`${programs.filter(p=>p.selection==='SELECTED'&&!p.cancelledAt).length}건`},{label:'선발 대기',value:`${programs.filter(p=>p.selection==='PENDING'&&!p.cancelledAt).length}건`}].map(s=><div className="cs-stat" key={s.label}><div><p>{s.label}</p><strong>{loading || error ? '—' : s.value}</strong></div></div>)}
-    </section>
     <section className="cs-panel mp-upcoming" aria-label="다가오는 프로그램">
       <h2>다가오는 프로그램</h2>
       {upcoming.length ? <ul>{upcoming.map(p => <li key={p.id}><button type="button" onClick={() => setDetail(p)}>
@@ -113,7 +113,7 @@ export default function MyPrograms() {
         : <p className="mp-upcoming-empty">{loading ? '불러오는 중입니다.' : '예정된 프로그램이 없습니다.'}</p>}
     </section>
     <section className="cs-panel cs-history" aria-label="프로그램 신청 내역">
-      <div className="cs-tabs" role="group" aria-label="프로그램 상태">{filters.map(f=><button type="button" key={f} aria-pressed={filter===f} className={filter===f?'is-active':''} onClick={()=>{setFilter(f);setPage(1)}}>{f} <span>({f==='전체'?programs.length:programs.filter(p=>p.status===f).length})</span></button>)}</div>
+      <div className="cs-tabs" role="group" aria-label="프로그램 상태">{filters.map(f=><button type="button" key={f} aria-pressed={filter===f} className={filter===f?'is-active':''} onClick={()=>{setFilter(f);setPage(1)}}>{f} <span>({f==='전체'?programs.length:programs.filter(p=>tabOf(p)===f).length})</span></button>)}</div>
       <div className="cs-filters"><label className="cs-search"><Icon name="search"/><input aria-label="프로그램명 또는 담당자 검색" placeholder="프로그램명, 담당자 검색" value={query} onChange={e=>{setQuery(e.target.value);setPage(1)}}/></label>
         <select aria-label="프로그램 분류" value={category} onChange={e=>{setCategory(e.target.value);setPage(1)}}><option value="">분류 전체</option>{[...new Set(programs.map(p=>p.category))].map(c=><option key={c}>{c}</option>)}</select>
         <div className="cs-date-range"><input type="date" aria-label="운영 시작일" value={from} max={until||undefined} onChange={e=>{setFrom(e.target.value);setPage(1)}}/><span>~</span><input type="date" aria-label="운영 종료일" value={until} min={from||undefined} onChange={e=>{setUntil(e.target.value);setPage(1)}}/></div>
