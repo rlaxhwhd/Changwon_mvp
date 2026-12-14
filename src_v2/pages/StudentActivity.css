@@ -96,18 +96,8 @@
   background: linear-gradient(115deg, var(--card), var(--blue-soft));
 }
 .qb-page .qb-missions .qb-panel-heading { min-height: 0; margin-bottom: 16px; }
-.qb-page .qb-quest-list { gap: 0; }
-.qb-page .qb-quest-list li { padding: 20px 0; background: transparent; border: 0; border-radius: 0; }
-.qb-page .qb-quest-list li + li { border-top: 1px solid var(--border); }
-.qb-page .qb-quest-list li:first-child { padding-top: 8px; }
-.qb-page .qb-quest-list li:last-child { padding-bottom: 0; }
-.qb-page .qb-quest-list .is-done .qb-quest-symbol { background: var(--mint-soft); color: var(--mint-ink); }
 .qb-page .qb-growth-levels > div { border: 0; background: #f5f7fb; }
 .qb-page .qb-growth-summary { margin-top: 20px; }
-@media (min-width: 1024px) {
-  .qb-page .qb-quest-copy { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 16px; }
-  .qb-page .qb-quest-copy .qb-row-actions { grid-column: 2; grid-row: 1 / 4; align-self: center; margin: 0; }
-}
 @media (max-width: 760px) {
   .student-history .cs-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 16px; }
   .student-history .cs-stat:nth-child(3) { border-left: 0; }

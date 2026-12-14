@@ -143,7 +143,37 @@
 .qb-growth-summary .qb-growth-tier { color: var(--blue); font-weight: 600; }
 @media (max-width: 640px) { .qb-growth-levels { grid-template-columns: 1fr; } }
 /* Completion and weekly attendance on the quest board. */
-.qb-page .qb-quest-list li.is-done { background: var(--mint-soft); border-radius: 12px; padding: 16px; }
+.qb-page .qb-quest-list { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin-top: 20px; }
+.qb-page .qb-quest-list li {
+  display: flex; flex-direction: column; gap: 16px; min-width: 0; padding: 20px;
+  border: 1px solid var(--qb-border); border-radius: 14px; background: var(--card);
+  box-shadow: 0 3px 10px rgb(28 49 91 / 3%);
+}
+.qb-quest-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.qb-page .qb-quest-symbol { width: 40px; height: 40px; font-size: 16px; border-radius: 12px; }
+.qb-quest-state { padding: 4px 9px; border-radius: 6px; font-size: 11px; font-weight: 650; color: var(--qb-sub); background: var(--muted); }
+.qb-page .qb-quest-copy { flex: 1; }
+.qb-page .qb-quest-copy h3 { margin: 0; font-size: 16px; letter-spacing: -.025em; }
+.qb-page .qb-quest-copy p { margin-top: 8px; font-size: 12px; line-height: 1.75; }
+.qb-quest-reward { display: block; margin-bottom: 6px; font-size: 12px; font-weight: 700; color: var(--blue); }
+.qb-page .qb-row-actions { margin-top: 0; }
+.qb-page .qb-quest-action { width: 100%; justify-content: space-between; min-height: 40px; padding: 9px 12px; border-radius: 9px; color: var(--blue); border-color: var(--blue-border); background: var(--blue-soft); font-size: 12px; }
+.qb-page .qb-quest-action:hover { text-decoration: none; background: color-mix(in srgb, var(--blue-soft) 85%, var(--blue)); }
+.qb-quest-action i { font-size: 11px; }
+.qb-page .qb-quest-action:active:not(:disabled) { transform: translateY(1px); }
+.qb-page .qb-quest-list li.is-done { background: color-mix(in srgb, var(--mint-soft) 65%, var(--card)); border-color: var(--mint-border); }
+.qb-page .is-done .qb-quest-symbol { background: var(--mint-soft); color: var(--mint-ink); }
+.qb-page .is-done .qb-quest-state { background: var(--mint-soft); color: var(--mint-ink); }
+.qb-page .qb-quest-list .is-done .qb-quest-action:disabled { background: var(--mint-soft); color: var(--mint-ink); border-color: var(--mint-border); opacity: 1; }
+.qb-quest-progress { display: grid; gap: 8px; }
+.qb-quest-progress > div { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 5px; font-size: 11px; color: var(--qb-sub); }
+.qb-page .is-done .qb-progress { accent-color: var(--mint-ink); }
+.qb-page .is-done .qb-progress::-webkit-progress-value { background: var(--mint-ink); }
+.qb-page .is-done .qb-progress::-moz-progress-bar { background: var(--mint-ink); }
+@media (max-width: 600px) {
+  .qb-page .qb-quest-list { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .qb-page .qb-quest-list li { padding: 16px; gap: 14px; }
+}
 .qb-page .qb-quest-list .is-done .qb-text-button:disabled {
   background: transparent;
   color: var(--mint-ink);
