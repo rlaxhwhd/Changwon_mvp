@@ -2,10 +2,10 @@ param([switch]$SkipImageBuild)
 $ErrorActionPreference = 'Stop'
 $graftRepository = (Resolve-Path (Join-Path $PSScriptRoot '../..')).Path
 if (-not $SkipImageBuild) {
-    & docker build -t dreamcatch-graft:0.18.0 $PSScriptRoot
+    & docker build -t dreamcatch-graft:0.30.1 $PSScriptRoot
     if ($LASTEXITCODE -ne 0) { throw 'Graft image build failed.' }
 }
-$graftArguments = @('run', '--rm', '-i', '--network', 'none', '-e', 'DO_NOT_TRACK=1', '--mount', "type=bind,source=$graftRepository,target=/workspace", '-w', '/workspace', 'dreamcatch-graft:0.18.0')
+$graftArguments = @('run', '--rm', '-i', '--network', 'none', '-e', 'DO_NOT_TRACK=1', '--mount', "type=bind,source=$graftRepository,target=/workspace", '-w', '/workspace', 'dreamcatch-graft:0.30.1')
 & docker @graftArguments build --only-dir src_landing --only-dir src_v2 --only-dir src_admin --only-dir shared --only-dir backend/app --only-dir backend/tests --no-ignore
 if ($LASTEXITCODE -ne 0) { throw 'Graft graph build failed.' }
 & codex mcp add graft-changwon -- docker @graftArguments mcp

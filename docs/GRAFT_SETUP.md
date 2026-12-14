@@ -2,7 +2,8 @@
 
 ## 구성
 
-- Graft `@nanonets/graft@0.18.0`, Docker 이미지 `dreamcatch-graft:0.18.0`.
+- Graft `@nanonets/graft@0.30.1`, Docker 이미지 `dreamcatch-graft:0.30.1` (2026-12-14 0.18.0에서 갱신 — 아래 「0.30.1 갱신 기록」).
+- 업스트림 저장소는 `trailhq/Graft`에서 `trailhq/Trail-Code`로 바뀌었다. npm `@nanonets/graft`(bin `graft`)는 계속 배포되고, 같은 저장소의 `@trailhq/trail-code`(bin `trail`)는 팀 기억·로그인·세션 공유 기능이 붙은 후속 패키지다. 이 프로젝트는 코드 그래프 전용이므로 `graft` 패키지를 고정해 쓴다.
 - Windows 네이티브 npm 설치는 `tree-sitter-kotlin`의 C++ 빌드 도구 부재로 실패했다. 해당 설치는 제거하고 Node 22 Linux 컨테이너로 구성했다.
 - Codex와 Claude Code의 MCP 이름은 `graft-changwon`. 동일한 체크아웃을 `/workspace`에 연결한다.
 - Codex는 사용자 설정에 프로젝트 이름으로 등록한다. Claude는 해당 프로젝트의 local scope로 등록한다. 기존 Chrome 및 다른 MCP는 보존한다.
@@ -67,9 +68,17 @@ Windows에서 upstream `graft init`을 직접 실행하면 이 구성과 다른 
 - 구조 전용 구성에서 `check`는 의미 그래프에 대해 `NO GRAPH` / `meaning tier 0%`를 표시하면서 구조 그래프는 `graph check: OK`로 표시한다. 구조 그래프가 정상이라면 오류나 설치 실패가 아니며, 이 메시지만으로 `--deep`을 실행하지 않는다.
 - 현재 Codex 대화에 새 MCP가 동적으로 노출되지는 않았다. 직접 MCP 호출로 검증했으며, 내장 도구 목록 갱신에는 새 세션이 필요할 수 있다.
 
+## 0.30.1 갱신 기록 (2026-12-14)
+
+- 비교 방법: 같은 소스 사본(627개 파일)을 0.18.0·0.30.1 이미지로 각각 빌드하고 stdio MCP로 같은 요청을 보냈다. 실제 체크아웃의 `graft/` 캐시는 건드리지 않았다.
+- 노드 6,304개 동일, 관계 16,794 → 17,519개(호출자 탐지 개선). 파싱 언어 Python / TypeScript / TSX 동일.
+- MCP 서버 도구 6개(`graft_find_code`·`graft_find_all`·`graft_trace_calls`·`graft_file_api`·`graft_check_freshness`·`graft_repo_map`) 이름·인자 동일. `missionError` 호출자, `random_questions` 검색 결과가 두 버전에서 글자 수까지 같았다.
+- 호환 주의: 0.30의 `trail` 계열 기능(팀 기억·로그인·세션 공유·`init` 훅)과 `@trailhq/trail-code` 패키지는 쓰지 않는다. `graft init`은 실행하지 않는다. 컨테이너는 그대로 `--network none`, `DO_NOT_TRACK=1`.
+- 갱신 후에는 새 이미지로 그래프를 다시 빌드하고 MCP를 다시 등록해야 한다: `powershell -NoProfile -File tools/graft/setup.ps1 -SkipImageBuild`. 새 도구는 새 세션에서 보인다.
+
 ## 제거
 
 프로젝트 루트에서 `codex mcp remove graft-changwon`과 `claude mcp remove --scope local graft-changwon`을 실행하면 연결이 제거된다.
-다른 MCP는 삭제하지 않는다. 이미지가 더 이상 필요 없으면 `docker image rm dreamcatch-graft:0.18.0`으로 제거한다.
+다른 MCP는 삭제하지 않는다. 이미지가 더 이상 필요 없으면 `docker image rm dreamcatch-graft:0.30.1`으로 제거한다.
 
 공식 자료: [Graft](https://github.com/trailhq/Graft).
