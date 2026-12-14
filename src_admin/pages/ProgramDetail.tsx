@@ -1,4 +1,5 @@
 import { studentDisplayName } from '../../shared/studentDisplayName'
+import { downloadProgramCertificate } from '../../shared/programCertificate'
 import {
   LuCheck, LuCircleHelp, LuClipboardCheck, LuDownload,
   LuInfo, LuPaperclip, LuSend, LuTrash2, LuUpload,
@@ -210,7 +211,7 @@ export default function ProgramDetail({ mode }: { mode: Mode }) {
           <div className="admin-program-rates">
             {mode === 'selected' ? <>
               <RateCard label="참여율" rate={rates.participationRate} detail={`참여 ${rates.participants} / 선발 ${rates.selected}명`} tone="info" />
-              <RateCard label="이수율" rate={rates.completionRate} detail={`수료 ${rates.completed} / 참여 ${rates.participants}명`} tone="success" />
+              <RateCard label="이수율" rate={rates.completionRate} detail={`수료 ${rates.completed} / 수료+미수료 ${rates.participants}명`} tone="success" />
             </> : <>
               <RateCard label="취소율" rate={applyRates.cancelRate} detail={`취소 ${applyRates.cancelled} / 신청 ${applyRates.total}명`} tone="danger" />
               <RateCard label="선발율" rate={applyRates.selectionRate} detail={`선발 ${applyRates.selected} / 신청 ${applyRates.total}명`} tone="success" />
@@ -412,6 +413,13 @@ export default function ProgramDetail({ mode }: { mode: Mode }) {
                   </span>
                   <span className="admin-roster-cell">
                     <span className={`admin-chip ${chipCls}`}>{label}</span>
+                    {/* 수료자 참여인증서 — 처음 받을 때 서버가 번호를 매기고, 다시 받으면 같은 증서다. */}
+                    {mode === 'selected' && a.outcomeStatus === 'COMPLETED' && program.certificateIssued !== false && (
+                      <button type="button" className="admin-btn sm" aria-label={`${name} 참여인증서 내려받기`}
+                        onClick={() => downloadProgramCertificate(program.id, a.studentId).catch((e: unknown) => window.alert(e instanceof Error ? e.message : '인증서를 내려받지 못했습니다.'))}>
+                        인증서
+                      </button>
+                    )}
                   </span>
                   <span className="admin-roster-cell"><small>{fmtDateTime(a.appliedAt)}</small></span>
                   {mode === 'applicants' && (

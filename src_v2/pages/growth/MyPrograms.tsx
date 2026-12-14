@@ -1,4 +1,5 @@
 import { pageNumbers } from '../../../shared/pagination'
+import { downloadProgramCertificate } from '../../../shared/programCertificate'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api } from '../../../shared/api'
@@ -132,7 +133,11 @@ export default function MyPrograms() {
             <td className="dc-cell-long"><span className="cs-cell-text" title={p.title}>{p.title}</span></td>
             <td><span className="cs-cell-text" title={p.hostDept}>{p.hostDept}</span></td>
             <td className="cs-table-date">{p.startDate || '일정 미정'}{p.endDate && <small>~ {p.endDate}</small>}</td>
-            <td className="mp-status-cell"><span className={`cs-status cs-status--${tone(p.status)}`}>{p.status}</span></td>
+            <td className="mp-status-cell"><span className={`cs-status cs-status--${tone(p.status)}`}>{p.status}</span>
+              {/* 수료한 프로그램은 참여인증서를 내려받는다 — 번호는 서버가 처음 받을 때 매긴다. */}
+              {p.outcome === 'COMPLETED' && !p.cancelledAt && <button type="button" className="mp-cert-button"
+                aria-label={`${p.title} 참여인증서 내려받기`}
+                onClick={() => downloadProgramCertificate(p.id, getActiveStudentId()).catch((e: unknown) => window.alert(e instanceof Error ? e.message : '인증서를 내려받지 못했습니다.'))}>인증서 다운로드</button>}</td>
             <td>{p.sessions}회</td><td className="cs-table-date">{iso(p.appliedAt)}</td>
             {surveyColumns.map(s=><td className="mp-survey-cell" key={s.phase}><SurveyCell program={p} column={s}/></td>)}
             <td><button type="button" className="cs-detail-button" onClick={()=>setDetail(p)} aria-label={`${p.title} 상세보기`}>상세보기</button></td>

@@ -85,7 +85,7 @@ WRITABLE = ('title,summary,detail,category_code,status_code,apply_start,apply_en
             'competency_survey,competency_areas,include_in_stats,'
             'middle_category_code,target_statuses,target_grades,notice_at,apply_start_time,apply_end_time,'
             'run_start_time,run_end_time,application_questions,selection_method,selection_capacity,'
-            'certificate_issued')
+            'certificate_issued,completion_hours')
 # 프로그램이 선택한 게시본. 해당 종류의 응답이 들어오면 고정한다.
 PIN_COLUMNS = 'competency_form_id,satisfaction_form_id'
 # 유효 신청 수 — 학생 목록의 인기순 정렬용 합계(학생은 신청자 명단을 못 보므로 서버가 센다).
@@ -158,6 +158,7 @@ def program_dto(row, applicants, attachments=None, managers=None, rounds=None):
         # 이 프로그램이 붙잡은 설문지 — 수정 화면의 영역 선택지가 최신이 아니라 이 버전을 따라야 한다.
         'competencyFormId': row['competency_form_id'], 'satisfactionFormId': row['satisfaction_form_id'],
         'includeInStats': row['include_in_stats'], 'certificateIssued': row['certificate_issued'],
+        'completionHours': float(row['completion_hours']) if row['completion_hours'] is not None else None,
         'createdAt': row['created_at'], 'version': row['version'], 'applicants': applicants, 'applyCount': row['apply_count'],
         'noticeAt': row['notice_at'], 'startTime': row['apply_start_time'], 'endTime': row['apply_end_time'],
         'runStartTime': row['run_start_time'], 'runEndTime': row['run_end_time'],
@@ -397,7 +398,8 @@ def export_row(number, row, labels):
             ('남' if row['sex_code'] == '0' else '여') if row['sex_code'] else '',
             'Y' if any(answer.get('files') for answer in answers) else 'N',
             row['motive'] or '', row['apply_path'] or '',
-            CONSENT_LABEL.get(consents.get('agreeCollect'), ''), CONSENT_LABEL.get(consents.get('agree3rd'), '')]
+            CONSENT_LABEL.get(consents.get('agreeCollect'), ''), CONSENT_LABEL.get(consents.get('agree3rd') or next(
+                (a.get('value') for a in answers if (a.get('question') or {}).get('type') == 'THIRD_PARTY'), None), '')]
 
 
 @router.post('/programs/export')
@@ -571,6 +573,7 @@ class ProgramBody(BaseModel):
     competencyAreas: list[str] = Field(default_factory=list, max_length=100)
     includeInStats: bool = True
     certificateIssued: bool = True
+    completionHours: float | None = Field(default=None, ge=0, le=9999)
     noticeAt: datetime | None = None
     startTime: time | None = None
     endTime: time | None = None
@@ -623,7 +626,7 @@ def program_values(body: ProgramBody):
             body.middleCategory, body.targetStatuses, body.targetGrades, body.noticeAt,
             body.startTime, body.endTime, body.runStartTime, body.runEndTime,
             Jsonb([q.model_dump() for q in body.applicationQuestions]),body.selectionMethod,body.selectionCapacity,
-            body.certificateIssued)
+            body.certificateIssued, body.completionHours)
 
 
 def check_category(conn, code):
@@ -724,7 +727,7 @@ def update_program(program_id: str, body: ProgramUpdate, user=Depends(principal,
                           ('endTime', 'apply_end_time'), ('selectionMethod', 'selection_method'),
                           ('selectionCapacity', 'selection_capacity'), ('runStartTime', 'run_start_time'),
                           ('runEndTime', 'run_end_time'), ('applicationQuestions', 'application_questions'),
-                          ('certificateIssued', 'certificate_issued')):
+                          ('certificateIssued', 'certificate_issued'), ('completionHours', 'completion_hours')):
         if field not in body.model_fields_set:
             value = before[column]
             setattr(body, field, [ApplicationQuestion(**q) for q in value] if field == 'applicationQuestions' else value)
@@ -779,6 +782,54 @@ def update_program(program_id: str, body: ProgramUpdate, user=Depends(principal,
     # 0034 §3-5 — 공고·차수 마감이 바뀌면 이 프로그램의 생성·선택 칸(BASE) 만료가 따라간다. AUTO 칸은 위에서 409 로 막는다.
     sync_program_hold(conn, user, None, program_id)
     return full_dto(conn, user, row)
+
+
+def certificate_dto(row):
+    return {'number': f"{row['cert_year']}-{row['cert_seq']}", 'issuedAt': row['issued_at'], **row['snapshot']}
+
+
+@router.post('/programs/{program_id}/certificates/{student_id}')
+def issue_certificate(program_id: str, student_id: str, user=Depends(principal, scope='function'),
+                      conn=Depends(connection, scope='function')):
+    """참여인증서 — 수료자만. 처음 받을 때 그 해의 다음 번호를 1회 매기고 발급 시점 내용을 남긴다(205).
+    다시 받으면 같은 번호·같은 내용이다. PDF 는 화면이 이 값으로 그린다."""
+    student = student_access(conn, user, student_id)
+    if user['kind'] != 'STUDENT':
+        require_staff(user)
+    saved = conn.execute('SELECT * FROM dc.program_certificate WHERE program_id=%s AND student_uid=%s',
+                         (program_id, student['intg_uid'])).fetchone()
+    if saved:
+        return certificate_dto(saved)
+    program = get_program(conn, program_id)
+    apply = conn.execute('SELECT * FROM dc.program_apply WHERE program_id=%s AND student_uid=%s',
+                         (program_id, student['intg_uid'])).fetchone()
+    if not apply or apply['cancelled_at'] or apply['outcome_code'] != 'COMPLETED':
+        raise HTTPException(409, '수료한 학생만 참여인증서를 받을 수 있습니다.')
+    if not program['certificate_issued']:
+        raise HTTPException(409, '인증서를 발급하지 않는 프로그램입니다.')
+    target = round_of(conn, program, apply['round_no'])
+    sessions = conn.execute('SELECT count(*) AS n FROM dc.program_round WHERE program_id=%s', (program_id,)).fetchone()['n']
+    snap = apply['snapshot'] or {}
+    period = lambda d: d.isoformat() if d else ''
+    snapshot = {
+        # 다회차 공고는 현행 증서처럼 제목 뒤에 회차를 붙인다.
+        'programTitle': program['title'] + (f" ({apply['round_no']}회차)" if sessions else ''),
+        'runStart': period(target['run_start']), 'runEnd': period(target['run_end']),
+        'studentName': snap.get('studentName') or student['name'],
+        'studentMajor': snap.get('studentMajor') or student['major_label'] or '',
+        'studentNo': snap.get('studentNo') or student['student_no'] or '',
+        'completionHours': float(program['completion_hours']) if program['completion_hours'] is not None else None,
+    }
+    year = datetime.now(SEOUL).year
+    conn.execute('SELECT pg_advisory_xact_lock(hashtext(%s))', (f'program_certificate:{year}',))
+    seq = conn.execute('SELECT COALESCE(max(cert_seq),0)+1 AS n FROM dc.program_certificate WHERE cert_year=%s',
+                       (year,)).fetchone()['n']
+    row = conn.execute('''INSERT INTO dc.program_certificate(program_id,student_uid,cert_year,cert_seq,issued_by,snapshot)
+      VALUES(%s,%s,%s,%s,%s,%s) ON CONFLICT (program_id,student_uid) DO NOTHING RETURNING *''',
+      (program_id, student['intg_uid'], year, seq, user['intg_uid'], Jsonb(snapshot))).fetchone()
+    # 같은 학생의 동시 요청이 먼저 넣었으면 그 행을 돌려준다.
+    return certificate_dto(row or conn.execute('SELECT * FROM dc.program_certificate WHERE program_id=%s AND student_uid=%s',
+                                               (program_id, student['intg_uid'])).fetchone())
 
 
 @router.delete('/programs/{program_id}', status_code=204)

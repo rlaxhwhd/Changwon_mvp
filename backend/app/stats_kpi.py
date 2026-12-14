@@ -47,7 +47,7 @@ INDICATORS = [
         ('growth_employ', '취업역량향상률', '취업 사전/사후진단 향상률', 30, '%'),
         ('growth_job', '직무역량향상률', '직무 사전/사후진단 향상률', 30, '%'),
         ('program_satisfaction', '프로그램 만족도', '프로그램별 만족도 종합(100점 환산)', 70, '점'),
-        ('program_completion', '프로그램 이수율', '수료 / 선발 × 100', 80, '%'),
+        ('program_completion', '프로그램 이수율', '수료 / (수료 + 미수료) × 100', 80, '%'),
         ('glocal_ratio', '지역특화 프로그램 운영비율', '특화(글로컬) 프로그램 건수 / 연간 프로그램 수 × 100', 30, '%'),
     ]),
     ('company', '기업연계', [
@@ -135,7 +135,9 @@ def kpi(response: Response, dateFrom: date | None = Query(None, alias='from'), d
 
     programs = conn.execute(f'''WITH pop AS ({pop_sql}) SELECT
       count(*) FILTER(WHERE a.selection_code='SELECTED') AS selected,
-      count(*) FILTER(WHERE a.outcome_code='COMPLETED') AS completed
+      count(*) FILTER(WHERE a.outcome_code='COMPLETED') AS completed,
+      -- 미수료 = 참석했지만 수료 못함·진행 중(선발자 관리 탭 programRates 와 같은 기준). 운영 전 취소한 벌점자는 분모에서 빠진다.
+      count(*) FILTER(WHERE a.outcome_code IN ('NOT_COMPLETED','ATTENDED')) AS not_completed
       FROM dc.program_apply a JOIN pop p ON p.student_uid=a.student_uid
       WHERE a.cancelled_at IS NULL AND {KST_DAY.format(col='a.applied_at')}''', [*pop_params, *rng]).fetchone()
     glocal = conn.execute('''SELECT count(*) AS total,count(*) FILTER(WHERE middle_category_code='GLOCAL') AS glocal
@@ -175,7 +177,7 @@ def kpi(response: Response, dateFrom: date | None = Query(None, alias='from'), d
         'iap_progress': pct(row['items_done'], row['items_total']),
         'growth_career': growth.get('CAREER'), 'growth_employ': growth.get('EMPLOY'), 'growth_job': growth.get('JOB'),
         'program_satisfaction': float(satisfaction['score']) if satisfaction['score'] is not None else None,
-        'program_completion': pct(programs['completed'], programs['selected']),
+        'program_completion': pct(programs['completed'], programs['completed'] + programs['not_completed']),
         'glocal_ratio': pct(glocal['glocal'], glocal['total']),
         'platform_companies': int(companies),
     }

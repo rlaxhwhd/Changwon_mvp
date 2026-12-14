@@ -11,8 +11,9 @@ import ProgramSurveySelect from '../components/ProgramSurveySelect'
 import RichEditor from '../components/RichEditor'
 import { DOCUMENT_ACCEPT, IMAGE_ACCEPT, validateUpload } from '../../shared/uploadPolicy'
 import { getActiveUser, STAFF_USERS } from '../data/staff'
-import { CONSENT_QUESTION_TITLE, QUESTION_TYPES, noticeParts, uploadProgramFile, type ApplicationQuestion, type ProgramFile } from '../../shared/programContent'
+import { FIXED_TITLE, QUESTION_TYPES, defaultConsentQuestion, noticeParts, uploadProgramFile, type ApplicationQuestion, type ProgramFile } from '../../shared/programContent'
 import ProgramConsentForm from '../../shared/components/ProgramConsentForm'
+import ProgramThirdPartyConsent from '../../shared/components/ProgramThirdPartyConsent'
 import { addProgram, getProgramById, updateProgram } from '../data/programs'
 import { competencySurveyGroups, pinnedSurveyForm, satisfactionSurveySummary } from '../data/schema/program'
 import type { ProgramRound } from '../data/schema/program'
@@ -136,7 +137,7 @@ export default function ProgramForm() {
   const [selectCount, setSelectCount] = useState(existing ? String(existing.selectionCapacity ?? existing.capacity) : String(DEFAULT_HEADCOUNT))
   const [selectMethod, setSelectMethod] = useState<'FIRST_COME' | 'REVIEW'>(existing?.selectionMethod ?? (existing ? 'REVIEW' : 'FIRST_COME'))
   const [certificate, setCertificate] = useState<'발급' | '미발급'>(existing?.certificateIssued === false ? '미발급' : '발급')
-  const [completeHours, setCompleteHours] = useState('2')
+  const [completeHours, setCompleteHours] = useState(existing?.completionHours != null ? String(existing.completionHours) : '2')
   // 기존 글을 불러온다 — 예전에는 항상 빈 값으로 시작해서, 수정하려고 열면
   // 이미 쓴 상세 내용이 사라진 것처럼 보였다.
   const [detail, setDetail] = useState(existing?.detail ?? '')
@@ -146,7 +147,7 @@ export default function ProgramForm() {
   const [thumb, setThumb] = useState(existing?.image ?? '')
   const [thumbError, setThumbError] = useState('')
   const [extraOpen, setExtraOpen] = useState(false)
-  const [extras, setExtras] = useState<ExtraItem[]>(existing?.applicationQuestions ?? [])
+  const [extras, setExtras] = useState<ExtraItem[]>(existing?.applicationQuestions ?? [defaultConsentQuestion()])
   const [extraDraft, setExtraDraft] = useState<ExtraItem[]>([])
   const [attachments, setAttachments] = useState<ProgramFile[]>(existing?.attachments ?? [])
   const attachmentInput = useRef<HTMLInputElement>(null)
@@ -244,6 +245,7 @@ export default function ProgramForm() {
       competencyAreas: competency ? competencyAreas : [],
       includeInStats,
       certificateIssued: certificate === '발급',
+      completionHours: completeHours === '' ? null : Number(completeHours),
       // 안 고르면 필드를 만들지 않는다 — 빈 문자열이 남으면 공고가 '이미지 있음'으로 읽는다.
       image: thumb || '',
     }
@@ -283,14 +285,15 @@ export default function ProgramForm() {
   const changeExtraType = (item: ExtraItem, type: ExtraItem['type']) => patchExtra(item.id, {
     type, content: '',
     options: ['SINGLE', 'MULTIPLE'].includes(type) ? [''] : [],
-    question: type === 'CONSENT' ? CONSENT_QUESTION_TITLE : item.type === 'CONSENT' ? '' : item.question,
+    question: FIXED_TITLE[type] ?? (FIXED_TITLE[item.type] ? '' : item.question),
   })
   const patchOption = (item: ExtraItem, index: number, value: string) => patchExtra(item.id, { options: item.options.map((x, i) => (i === index ? value : x)) })
-  const hasConsent = extraDraft.some(q => q.type === 'CONSENT')
+  const taken = (type: string, item: ExtraItem) => !!FIXED_TITLE[type as ExtraItem['type']] && item.type !== type && extraDraft.some(q => q.type === type)
   const extraValid = extraDraft.every(q => q.question.trim()
     && (!['SINGLE', 'MULTIPLE'].includes(q.type) || (q.options.length > 0 && q.options.every(x => x.trim()) && new Set(q.options.map(x => x.trim())).size === q.options.length))
     )
     && extraDraft.filter(q => q.type === 'CONSENT').length <= 1
+    && extraDraft.filter(q => q.type === 'THIRD_PARTY').length <= 1
   const addAttachments = async (selected: File[]) => {
     if (uploading) return
     if (attachments.length + selected.length > 20) { setSaveError('첨부파일은 최대 20개입니다.'); return }
@@ -905,13 +908,13 @@ export default function ProgramForm() {
                   <div className="pf-extra-col">
                     <span>유형 선택</span>
                     <select aria-label="질문 유형" className="pf-select" value={item.type} onChange={e => changeExtraType(item, e.target.value as ExtraItem['type'])}>
-                      {Object.entries(QUESTION_TYPES).map(([key, label]) => <option key={key} value={key} disabled={key === 'CONSENT' && hasConsent && item.type !== 'CONSENT'}>{label}</option>)}
+                      {Object.entries(QUESTION_TYPES).map(([key, label]) => <option key={key} value={key} disabled={taken(key, item)}>{label}</option>)}
                     </select>
                     <label><input type="checkbox" checked={item.required} onChange={e => patchExtra(item.id, { required: e.target.checked })} /> 필수 응답</label>
                   </div>
                   <div className="pf-extra-col">
                     <span>질문 내용</span>
-                    <input className="pf-input" value={item.question} disabled={item.type === 'CONSENT'} onChange={e => patchExtra(item.id, { question: e.target.value })} placeholder="질문 내용을 입력해주세요." />
+                    <input className="pf-input" value={item.question} disabled={!!FIXED_TITLE[item.type]} onChange={e => patchExtra(item.id, { question: e.target.value })} placeholder="질문 내용을 입력해주세요." />
                     {['SINGLE', 'MULTIPLE'].includes(item.type) && <div className="pf-extra-options">
                       <span>답변 항목</span>
                       {item.options.map((option, index) => <div key={index} className="pf-extra-option">
@@ -925,6 +928,9 @@ export default function ProgramForm() {
                   <button type="button" className="pf-btn-danger-soft pf-extra-del" onClick={() => removeExtra(item.id)}>삭제</button>
                   {item.type === 'CONSENT' && <div className="pf-extra-consent">
                     <ProgramConsentForm />
+                  </div>}
+                  {item.type === 'THIRD_PARTY' && <div className="pf-extra-consent">
+                    <ProgramThirdPartyConsent org={item.content} onOrgChange={org => patchExtra(item.id, { content: org })} />
                   </div>}
                 </div>
               ))}

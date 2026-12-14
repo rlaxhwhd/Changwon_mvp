@@ -8,6 +8,7 @@ import { questionsAnswered, type ApplicationAnswers, type ApplicationQuestion } 
 import ProgramApplicationQuestions from '../../shared/components/ProgramApplicationQuestions'
 import Button from '../../shared/ui/Button'
 import ProgramConsentForm, { PROGRAM_CONSENT_KEYS, type ProgramConsentAnswers } from '../../shared/components/ProgramConsentForm'
+import ProgramThirdPartyConsent from '../../shared/components/ProgramThirdPartyConsent'
 import { catalogOptions } from '../data/growthInputCatalog'
 
 interface Props {
@@ -57,7 +58,8 @@ export default function ProgramApplyModal({ open, onClose, programTitle, onSubmi
   // 동의서(수집·이용·고유식별·불이익 안내 — 현행 양식 그대로)는 상담사가 「신청 시 추가 정보」에 동의서 항목을 넣은
   // 공고에서만 나온다(2026-11-24 사용자 지시). 세 항목이 모두 「예」면 그 CONSENT 질문의 답을 yes, 하나라도 「아니오」면 no 로 남긴다.
   const consentQuestion = questions.find(q => q.type === 'CONSENT')
-  const otherQuestions = questions.filter(q => q.type !== 'CONSENT')
+  const thirdQuestion = questions.find(q => q.type === 'THIRD_PARTY')
+  const otherQuestions = questions.filter(q => q.type !== 'CONSENT' && q.type !== 'THIRD_PARTY')
   const changeConsents = (next: ProgramConsentAnswers) => {
     setConsents(next)
     if (!consentQuestion) return
@@ -149,6 +151,14 @@ export default function ProgramApplyModal({ open, onClose, programTitle, onSubmi
       {otherQuestions.length > 0 && <div className="pam-section">
         <h3 className="pam-section-title">신청 시 추가정보</h3>
         <ProgramApplicationQuestions questions={otherQuestions} answers={answers} onChange={setAnswers} onBusyChange={setUploading} />
+      </div>}
+
+      {thirdQuestion && <div className="pam-section">
+        <div className="pam-section-title">
+          <i className="fa-regular fa-file-lines" /> 개인정보 제3자 제공 동의서{thirdQuestion.required && <span className="pam-req"> *</span>}
+        </div>
+        <ProgramThirdPartyConsent org={thirdQuestion.content} value={answers[thirdQuestion.id] as 'yes' | 'no' | undefined}
+          onChange={v => setAnswers(prev => ({ ...prev, [thirdQuestion.id]: v }))} />
       </div>}
 
       {consentQuestion && <div className="pam-section">

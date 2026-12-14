@@ -10,7 +10,7 @@ from . import files
 class ApplicationQuestion(BaseModel):
     model_config = ConfigDict(extra='forbid', str_strip_whitespace=True)
     id: str = Field(min_length=1, max_length=80, pattern=r'^[a-zA-Z0-9_-]+$')
-    type: Literal['SINGLE', 'MULTIPLE', 'TEXT', 'CONSENT', 'FILE']
+    type: Literal['SINGLE', 'MULTIPLE', 'TEXT', 'CONSENT', 'THIRD_PARTY', 'FILE']
     question: str = Field(min_length=1, max_length=500)
     required: bool = False
     options: list[str] = Field(default_factory=list, max_length=30)
@@ -74,7 +74,7 @@ def validate_answers(conn, user, program, answers):
         elif kind == 'MULTIPLE':
             valid = isinstance(value, list) and all(isinstance(v, str) and v in question['options'] for v in value)
             valid = valid and len(value) == len(set(value))
-        elif kind == 'CONSENT':
+        elif kind in ('CONSENT', 'THIRD_PARTY'):
             valid = isinstance(value, str) and value in ('yes', 'no')
         elif kind == 'FILE':
             valid = isinstance(value, list) and len(value) <= question['maxFiles'] and all(isinstance(v, str) for v in value)

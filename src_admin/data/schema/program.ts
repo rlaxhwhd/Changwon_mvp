@@ -290,6 +290,8 @@ export interface Program {
   includeInStats?: boolean
   /** 참여 인증서 발급 여부 */
   certificateIssued?: boolean
+  /** 수료시간(시간) — 참여인증서에 찍힌다. 205 전 공고는 null. */
+  completionHours?: number | null
   /** 신청자 목록 (출석 포함) */
   applicants: ProgramApplicant[]
   /** 취소되지 않은 신청 수 — 서버 합계(학생은 신청자 명단 없이 인기순을 이 값으로 정렬한다) */

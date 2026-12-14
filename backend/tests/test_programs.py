@@ -401,3 +401,29 @@ def test_student_outside_target_care_types_cannot_apply(client):
     assert blocked.status_code == 403 and '진단유형' in blocked.text
     ensure_type('chaewon', 'T1')
     assert apply_as(client, 'chaewon', program['id']).status_code == 201
+
+
+def test_completion_certificate_numbers_once_and_only_for_completed(client):
+    """참여인증서(205) — 수료자만, 처음 받을 때 연도별 번호를 1회 매기고 다시 받아도 같은 번호."""
+    from test_program_survey import select_and_complete
+    program = new_program(client, title='인증서 검증', completionHours=3, runStartDate='2026-12-02', runEndDate='2026-12-02')
+    assert program['completionHours'] == 3
+    assert apply_as(client, 'chaewon', program['id']).status_code == 201
+    url = f"/api/v1/programs/{program['id']}/certificates/chaewon"
+    assert client.post(url, headers=headers('chaewon')).status_code == 409, '수료 전에는 발급하지 않는다'
+    select_and_complete(client, program['id'], 'chaewon', complete=True)
+    first = client.post(url, headers=headers('chaewon'))
+    assert first.status_code == 200, first.text
+    cert = first.json()
+    assert cert['completionHours'] == 3 and cert['runStart'] == '2026-12-02' and cert['studentName']
+    again = client.post(url, headers=headers('career_kim')).json()
+    assert again['number'] == cert['number'], '교직원이 다시 받아도 같은 증서다'
+    assert client.post(url, headers=headers('jiwoo')).status_code == 404, '다른 학생은 받을 수 없다'
+
+
+def test_third_party_consent_question_accepts_yes_no(client):
+    question = {'id': 'third', 'type': 'THIRD_PARTY', 'question': '개인정보 제3자 제공 동의서', 'required': True, 'content': '경남청년센터'}
+    program = new_program(client, title='제3자 동의 검증', applicationQuestions=[question])
+    assert program['applicationQuestions'][0]['content'] == '경남청년센터'
+    assert apply_as(client, 'chaewon', program['id'], answers={'third': 'maybe'}).status_code == 422
+    assert apply_as(client, 'chaewon', program['id'], answers={'third': 'yes'}).status_code == 201
