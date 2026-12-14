@@ -125,20 +125,22 @@ export default function MyPrograms() {
       {error && <div className="cs-load-state" role="alert"><p>{error}</p><button type="button" className="cs-button" onClick={()=>setRevision(value=>value+1)}>다시 시도</button></div>}
       <div className="cs-table-scroll" tabIndex={0} role="region" aria-label="프로그램 신청 내역 표">
         <table className="dc-list-table cs-table mp-table">
-          <colgroup><col className="mp-col-number"/><col className="mp-col-category"/><col/><col className="mp-col-manager"/><col className="mp-col-date"/><col className="mp-col-status"/><col className="mp-col-sessions"/><col className="mp-col-date"/>{surveyColumns.map(s=><col key={s.phase} className="mp-col-survey"/>)}<col className="mp-col-detail"/></colgroup>
-          <thead><tr>{['No.','분류','프로그램명','담당자','운영 기간','상태','운영 회차','신청일'].map(h=><th scope="col" rowSpan={2} key={h}>{h}</th>)}<th scope="colgroup" colSpan={3}>설문조사 현황</th><th scope="col" rowSpan={2}>상세</th></tr>
+          <colgroup><col className="mp-col-number"/><col className="mp-col-category"/><col/><col className="mp-col-manager"/><col className="mp-col-date"/><col className="mp-col-status"/><col className="mp-col-sessions"/><col className="mp-col-date"/><col className="mp-col-cert"/>{surveyColumns.map(s=><col key={s.phase} className="mp-col-survey"/>)}<col className="mp-col-detail"/></colgroup>
+          <thead><tr>{['No.','분류','프로그램명','담당자','운영 기간','상태','운영 회차','신청일','인증서'].map(h=><th scope="col" rowSpan={2} key={h}>{h}</th>)}<th scope="colgroup" colSpan={3}>설문조사 현황</th><th scope="col" rowSpan={2}>상세</th></tr>
             <tr>{surveyColumns.map(s=><th scope="col" key={s.phase}>{s.label}</th>)}</tr></thead>
           <tbody>{rows.map((p,i)=><tr key={p.id}>
             <td>{filtered.length-(current-1)*size-i}</td><td>{p.category}</td>
-            <td className="dc-cell-long"><span className="cs-cell-text" title={p.title}>{p.title}</span></td>
-            <td><span className="cs-cell-text" title={p.hostDept}>{p.hostDept}</span></td>
+            <td className="dc-cell-long mp-wrap">{p.title}</td>
+            <td className="mp-wrap">{(p.hostDept || '').split(',').map(n => n.trim()).filter(Boolean).map(n => <span className="mp-manager" key={n}>{n}</span>)}</td>
             <td className="cs-table-date">{p.startDate || '일정 미정'}{p.endDate && <small>~ {p.endDate}</small>}</td>
-            <td className="mp-status-cell"><span className={`cs-status cs-status--${tone(p.status)}`}>{p.status}</span>
+            <td className="mp-status-cell"><span className={`cs-status cs-status--${tone(p.status)}`}>{p.status}</span></td>
+            <td>{p.sessions}회</td><td className="cs-table-date">{iso(p.appliedAt)}</td>
+            <td>
               {/* 수료한 프로그램은 참여인증서를 내려받는다 — 번호는 서버가 처음 받을 때 매긴다. */}
               {p.outcome === 'COMPLETED' && !p.cancelledAt && <button type="button" className="mp-cert-button"
                 aria-label={`${p.title} 참여인증서 내려받기`}
-                onClick={() => downloadProgramCertificate(p.id, getActiveStudentId()).catch((e: unknown) => window.alert(e instanceof Error ? e.message : '인증서를 내려받지 못했습니다.'))}>인증서 다운로드</button>}</td>
-            <td>{p.sessions}회</td><td className="cs-table-date">{iso(p.appliedAt)}</td>
+                onClick={() => downloadProgramCertificate(p.id, getActiveStudentId()).catch((e: unknown) => window.alert(e instanceof Error ? e.message : '인증서를 내려받지 못했습니다.'))}>인증서</button>}
+              {!(p.outcome === 'COMPLETED' && !p.cancelledAt) && <span className="mp-survey-muted">-</span>}</td>
             {surveyColumns.map(s=><td className="mp-survey-cell" key={s.phase}><SurveyCell program={p} column={s}/></td>)}
             <td><button type="button" className="cs-detail-button" onClick={()=>setDetail(p)} aria-label={`${p.title} 상세보기`}>상세보기</button></td>
           </tr>)}</tbody>
