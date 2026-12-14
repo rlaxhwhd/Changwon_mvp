@@ -78,7 +78,7 @@ function meterVars(pct: number): CSSProperties {
   return { '--value': `${pct}%`, '--accent': 'var(--stat-color)' } as CSSProperties
 }
 
-export default function StudentStatCards({ stats }: { stats: StudentStat[] }) {
+export default function StudentStatCards({ stats, renderFooter }: { stats: StudentStat[]; renderFooter?: (stat: StudentStat) => ReactNode }) {
   // 래퍼는 컨테이너 쿼리 기준점이다 — 이 컴포넌트는 좁은 모달(학생정보 '보기') 안에도 들어간다.
   return (
     <div className="ssc-wrap">
@@ -97,6 +97,7 @@ export default function StudentStatCards({ stats }: { stats: StudentStat[] }) {
             {stat.lockedReason ? <div className="ssc-locked"><div className="ssc-lock-placeholder" aria-hidden="true"><i /><i /><i /></div><p><span aria-hidden="true">🔒</span><span>{stat.lockedReason}</span></p></div> : stat.kind === 'counsel' ? <CounselBody stat={stat} />
               : stat.kind === 'level' ? <LevelBody stat={stat} />
               : <MetricBody stat={stat} />}
+            {renderFooter?.(stat)}
           </div>
         </article>
       ))}

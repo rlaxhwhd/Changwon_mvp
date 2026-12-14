@@ -30,7 +30,7 @@ export default function QuestBoard() {
   usePageHead('퀘스트 대시보드', '기간별 퀘스트와 출석을 확인하고, 나의 성장을 경험치로 기록하세요.')
   const [period, setPeriod] = useState<QuestPeriod>('DAILY')
   const [today, setToday] = useState(dayKey)
-  const [monthOffset, setMonthOffset] = useState(0)
+  const [previousDates, setPreviousDates] = useState<string[] | null>(null)
   const [guide, setGuide] = useState(false)
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
@@ -46,10 +46,23 @@ export default function QuestBoard() {
     return () => { window.clearInterval(timer); window.removeEventListener('focus', focus) }
   }, [])
   const [year, month, day] = today.split('-').map(Number)
-  const calendar = new Date(year, month - 1 + monthOffset, 1)
-  const calendarYear = calendar.getFullYear(), calendarMonth = calendar.getMonth() + 1
-  const monthKey = `${calendarYear}-${String(calendarMonth).padStart(2, '0')}`
-  const daysInMonth = new Date(calendarYear, calendarMonth, 0).getDate()
+  const monthKey = today.slice(0, 7)
+  const monday = new Date(Date.UTC(year, month - 1, day))
+  monday.setUTCDate(monday.getUTCDate() - (monday.getUTCDay() + 6) % 7)
+  const week = Array.from({ length: 7 }, (_, index) => {
+    const date = new Date(monday)
+    date.setUTCDate(date.getUTCDate() + index)
+    return date.toISOString().slice(0, 10)
+  })
+  const previousMonth = week[0].slice(0, 7) !== monthKey ? week[0].slice(0, 7) : null
+  useEffect(() => {
+    const abort = new AbortController()
+    setPreviousDates(null)
+    if (previousMonth) api<QuestDashboard>(`/quests/dashboard?month=${previousMonth}`, { signal: abort.signal })
+      .then(result => { if (!abort.signal.aborted) setPreviousDates(result.attendance.dates) })
+      .catch(() => { /* Unknown dates remain explicitly unavailable. */ })
+    return () => abort.abort()
+  }, [previousMonth, revision])
   useEffect(() => {
     const abort = new AbortController()
     setLoading(true); setError('')
@@ -88,7 +101,20 @@ export default function QuestBoard() {
   return <div className="qb-page" aria-busy={loading}>
     <header className="qb-toolbar"><div><small className="qb-welcome-meta">{student.major}{student.grade ? ` ${student.grade}학년` : ''} · {year}.{String(month).padStart(2, '0')}.{String(day).padStart(2, '0')}</small><h2><span>{studentDisplayName(student.name, student.id)}</span>님의 성장 퀘스트</h2></div><button className="qb-button" onClick={() => setGuide(true)}><i className="fa-regular fa-circle-question" aria-hidden="true" /> 퀘스트 가이드</button></header>
     {error && <div className="qb-error" role="alert">{error}<button className="qb-text-button" onClick={() => setRevision(value => value + 1)}>다시 불러오기</button></div>}
-    <StudentStatCards stats={stats} />
+    <StudentStatCards stats={stats} renderFooter={stat => stat.kind === 'counsel' ? (
+      <ol className="qb-week" aria-label="이번 주 출석 현황">
+        {week.map((date, index) => {
+          const known = !!data && (date.slice(0, 7) === monthKey || previousDates !== null)
+          const checked = dates.includes(date) || (previousDates ?? []).includes(date)
+          const future = date > today
+          const status = future ? '예정' : !known ? '조회 중 또는 조회 불가' : checked ? '출석 완료' : '미출석'
+          return <li key={date} className={checked ? 'is-checked' : future ? 'is-future' : ''} aria-label={`${date} ${status}`} aria-current={date === today ? 'date' : undefined}>
+            <span>{['월', '화', '수', '목', '금', '토', '일'][index]}</span>
+            <b aria-hidden="true">{checked ? '✓' : !known && !future ? '·' : Number(date.slice(-2))}</b>
+          </li>
+        })}
+      </ol>
+    ) : null} />
     <div className="qb-dashboard">
       <section data-slot="card" className="qb-panel qb-missions" aria-labelledby="qb-missions-title">
         <div className="qb-panel-heading" data-slot="card-header"><div><h2 id="qb-missions-title" data-slot="card-title">나의 퀘스트</h2></div><span className="qb-subtle">{data?.semester?.label ?? '학기 일정 미설정'}</span></div>
@@ -120,17 +146,6 @@ export default function QuestBoard() {
         </div>}
       </section>
       <aside className="qb-side">
-        <section data-slot="card" className="qb-panel qb-attendance" aria-labelledby="qb-attendance-title"><div className="qb-panel-heading" data-slot="card-header"><div><h2 id="qb-attendance-title" data-slot="card-title">출석체크</h2><p data-slot="card-description">매일의 시작을 달력에 남겨보세요.</p></div><span className="qb-subtle">한국 시간 기준</span></div>
-          <div className="qb-calendar-heading"><button aria-label="이전 달" disabled={busy} onClick={() => setMonthOffset(value => value - 1)}><i className="fa-solid fa-chevron-left" aria-hidden="true" /></button><strong>{calendarYear}년 {calendarMonth}월</strong><button aria-label="다음 달" disabled={busy} onClick={() => setMonthOffset(value => value + 1)}><i className="fa-solid fa-chevron-right" aria-hidden="true" /></button></div>
-          <table className="qb-calendar"><caption className="qb-sr-only">{calendarYear}년 {calendarMonth}월 출석 현황</caption><thead><tr>{['일', '월', '화', '수', '목', '금', '토'].map(label => <th key={label} scope="col">{label}</th>)}</tr></thead><tbody>{Array.from({ length: Math.ceil((calendar.getDay() + daysInMonth) / 7) }, (_, week) => <tr key={week}>{Array.from({ length: 7 }, (_, weekday) => {
-            const date = week * 7 + weekday - calendar.getDay() + 1
-            if (date < 1 || date > daysInMonth) return <td key={weekday} />
-            const key = `${monthKey}-${String(date).padStart(2, '0')}`, checked = dates.includes(key)
-            return <td key={weekday}><span className={`${key === today ? 'is-today' : ''} ${checked ? 'is-checked' : ''}`} aria-current={key === today ? 'date' : undefined} aria-label={`${calendarMonth}월 ${date}일${checked ? ', 출석 완료' : ''}`}>{date}{checked && <i className="fa-solid fa-check" aria-hidden="true" />}</span></td>
-          })}</tr>)}</tbody></table>
-          <div className="qb-calendar-footer"><span>{loading ? '기록 불러오는 중…' : data ? `이 달 출석 ${dates.length}일` : '기록 조회 실패'}</span>{monthOffset !== 0 && <button className="qb-text-button" disabled={busy} onClick={() => setMonthOffset(0)}>이번 달</button>}</div>
-          <button className="qb-button qb-button--primary qb-attend-button" disabled={busy || attended || !data} onClick={checkIn}>{saving ? '출석 기록 중…' : attended ? '오늘 출석 완료' : '오늘 출석체크'}</button><p className="qb-attendance-note">매일 자정에 오늘의 출석 버튼이 초기화됩니다.<br />{attendanceNote}</p>
-        </section>
         <section data-slot="card" className="qb-panel qb-growth" aria-labelledby="qb-growth-title"><div className="qb-panel-heading" data-slot="card-header"><div><h2 id="qb-growth-title" data-slot="card-title">퀘스트 성장 그래프</h2><p data-slot="card-description">기간 동안 누적된 경험치로 성장을 확인해요.</p></div></div>{data ? <QuestGrowthChart days={data.graph} /> : <p className="qb-pending-note">{loading ? '성장 기록을 불러오는 중입니다.' : '성장 기록을 불러오지 못했습니다.'}</p>}</section>
       </aside>
     </div>
