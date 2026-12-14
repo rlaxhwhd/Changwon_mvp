@@ -1,3 +1,4 @@
+import '../StudentActivity.css'
 import { pageNumbers } from '../../../shared/pagination'
 import { downloadProgramCertificate } from '../../../shared/programCertificate'
 import { useEffect, useState } from 'react'
@@ -103,9 +104,9 @@ export default function MyPrograms() {
   // 다가오는 프로그램 — 선발된(수료 전) 프로그램 중 아직 끝나지 않은 것, 시작일 순 최대 3건.
   const upcoming = programs.filter(p => !p.cancelledAt && p.selection === 'SELECTED' && !p.outcome && iso(p.endDate) >= today)
     .sort((a, b) => iso(a.startDate).localeCompare(iso(b.startDate))).slice(0, 3)
-  return <div className="cs-page mp-page"><div className="cs-layout cs-layout--full"><div className="cs-main-column">
+  return <div className="cs-page mp-page student-history"><div className="cs-layout cs-layout--full"><div className="cs-main-column">
     <section className="cs-panel mp-upcoming" aria-label="다가오는 프로그램">
-      <h2>다가오는 프로그램</h2>
+      <h2><i className="fa-regular fa-calendar-days" aria-hidden="true" />다가오는 프로그램</h2>
       {upcoming.length ? <ul>{upcoming.map(p => <li key={p.id}><button type="button" onClick={() => setDetail(p)}>
         <span className="mp-upcoming-date">{p.startDate}{p.endDate && p.endDate !== p.startDate ? ` ~ ${p.endDate}` : ''}</span>
         <strong>{p.title}</strong><span className="mp-upcoming-meta">{p.hostDept}</span>

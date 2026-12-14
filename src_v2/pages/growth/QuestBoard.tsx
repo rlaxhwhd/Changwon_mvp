@@ -1,3 +1,4 @@
+import '../StudentActivity.css'
 import { studentDisplayName } from '../../../shared/studentDisplayName'
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
@@ -66,11 +67,11 @@ export default function QuestBoard() {
     const count = data?.completed[item.id] ?? 0
     const quota = data?.rules[item.id]?.quota ?? 0
     return { kind: (['diagnosis', 'roadmap', 'program'] as const)[index], label: item.label,
-      kicker: '나의 퀘스트', value: data ? String(count) : '—', unit: data ? `/ ${quota}개` : '',
+      value: data ? String(count) : '—', unit: data ? `/ ${quota}개` : '',
       pct: quota ? Math.min(100, Math.round(count / quota * 100)) : 0,
       foot: data ? item.id === 'DAILY' ? `완료 보상 ${data.rules[item.id].xp.toLocaleString()} XP` : '퀘스트별 설정된 XP 지급' : '기록 불러오는 중' }
   })
-  stats.push({ kind: 'counsel', label: '연속 출석', kicker: '꾸준한 성장', total: data ? String(data.attendance.streak) : '—', unit: '일', foot: attended ? '오늘 출석 완료' : '오늘도 출석을 이어가세요', channels: [] },
+  stats.push({ kind: 'counsel', label: '연속 출석', total: data ? String(data.attendance.streak) : '—', unit: '일', foot: attended ? '오늘 출석 완료' : '오늘도 출석을 이어가세요', channels: [] },
     questLevelStat(data, error))
   async function checkIn() {
     if (busy || attended || !data) return
@@ -85,21 +86,26 @@ export default function QuestBoard() {
   const attendanceNote = data ? attendanceXpNote(data) : ''
   const growth = data?.growth
   return <div className="qb-page" aria-busy={loading}>
-    <header className="qb-toolbar"><div><small className="qb-welcome-meta">{student.major}{student.grade ? ` ${student.grade}학년` : ''} · {year}.{String(month).padStart(2, '0')}.{String(day).padStart(2, '0')}</small><h2><span>{studentDisplayName(student.name, student.id)}</span>님의 성장 퀘스트<br />오늘의 작은 실천을 시작해 볼까요?</h2></div><button className="qb-button" onClick={() => setGuide(true)}><i className="fa-regular fa-circle-question" aria-hidden="true" /> 퀘스트 가이드</button></header>
+    <header className="qb-toolbar"><div><small className="qb-welcome-meta">{student.major}{student.grade ? ` ${student.grade}학년` : ''} · {year}.{String(month).padStart(2, '0')}.{String(day).padStart(2, '0')}</small><h2><span>{studentDisplayName(student.name, student.id)}</span>님의 성장 퀘스트</h2></div><button className="qb-button" onClick={() => setGuide(true)}><i className="fa-regular fa-circle-question" aria-hidden="true" /> 퀘스트 가이드</button></header>
     {error && <div className="qb-error" role="alert">{error}<button className="qb-text-button" onClick={() => setRevision(value => value + 1)}>다시 불러오기</button></div>}
     <StudentStatCards stats={stats} />
     <div className="qb-dashboard">
       <section data-slot="card" className="qb-panel qb-missions" aria-labelledby="qb-missions-title">
-        <div className="qb-panel-heading" data-slot="card-header"><div><h2 id="qb-missions-title" data-slot="card-title">나의 퀘스트</h2><p data-slot="card-description">활동을 완료하고 경험치를 쌓아보세요.</p></div><span className="qb-subtle">{data?.semester?.label ?? '학기 일정 미설정'}</span></div>
+        <div className="qb-panel-heading" data-slot="card-header"><div><h2 id="qb-missions-title" data-slot="card-title">나의 퀘스트</h2></div><span className="qb-subtle">{data?.semester?.label ?? '학기 일정 미설정'}</span></div>
         <div className="qb-tabs" role="tablist" aria-label="퀘스트 기간">{periods.map((item, index) => <button key={item.id} id={`qb-tab-${item.id}`} role="tab" aria-controls="qb-quest-panel" aria-selected={period === item.id} tabIndex={period === item.id ? 0 : -1} onKeyDown={event => {
           const next = event.key === 'ArrowRight' ? (index + 1) % 3 : event.key === 'ArrowLeft' ? (index + 2) % 3 : event.key === 'Home' ? 0 : event.key === 'End' ? 2 : -1
           if (next < 0) return
           event.preventDefault(); setPeriod(periods[next].id); document.getElementById(`qb-tab-${periods[next].id}`)?.focus()
-        }} onClick={() => setPeriod(item.id)}>{item.label}</button>)}</div>
+        }} onClick={() => setPeriod(item.id)}>
+          {item.label}
+          {data && data.rules[item.id]?.quota > 0 && (
+            <span className="qb-count">{data.completed[item.id]} / {data.rules[item.id].quota}</span>
+          )}
+        </button>)}</div>
         <div id="qb-quest-panel" role="tabpanel" aria-labelledby={`qb-tab-${period}`} tabIndex={0}>
           {period === 'DAILY' ? <ul className="qb-quest-list">
-            <li className={attended ? 'is-done' : ''}><span className="qb-quest-symbol" aria-hidden="true"><i className={`fa-solid ${attended ? 'fa-check' : 'fa-calendar-check'}`} /></span><div className="qb-quest-copy"><span className="qb-subtle">일일 · 1 / 2</span><h3>오늘의 출석 남기기</h3><p>{attendanceNote}</p><div className="qb-row-actions"><button className="qb-text-button" disabled={busy || attended || !data} onClick={checkIn}>{saving ? '기록 중…' : attended ? '오늘 출석 완료' : '출석체크'}</button></div></div></li>
-            <li className={data?.toeic.done ? 'is-done' : ''}><span className="qb-quest-symbol" aria-hidden="true"><i className={`fa-solid ${data?.toeic.done ? 'fa-check' : 'fa-book'}`} /></span><div className="qb-quest-copy"><span className="qb-subtle">일일 · 2 / 2</span><h3>TOEIC 영단어 맞추기</h3><p>{data?.toeic.done ? '오늘의 영단어 퀘스트를 완료했습니다.' : data?.toeic.threshold ? `${data.toeic.threshold}개 이상 정답이면 완료 · 오늘 최고 ${data.toeic.correct}개 정답` : '오늘의 TOEIC 미션 게시를 기다리고 있습니다.'}</p><div className="qb-row-actions"><Link className="qb-text-button" to="/growth/mission">영단어 학습하기</Link></div></div></li>
+            <li className={attended ? 'is-done' : ''}><span className="qb-quest-symbol" aria-hidden="true"><i className={`fa-solid ${attended ? 'fa-check' : 'fa-calendar-check'}`} /></span><div className="qb-quest-copy"><span className="qb-subtle">출석</span><h3>오늘의 출석 남기기</h3><p>{attendanceNote}</p><div className="qb-row-actions"><button className="qb-text-button" disabled={busy || attended || !data} onClick={checkIn}>{saving ? '기록 중…' : attended ? '오늘 출석 완료' : '출석체크'}</button></div></div></li>
+            <li className={data?.toeic.done ? 'is-done' : ''}><span className="qb-quest-symbol" aria-hidden="true"><i className={`fa-solid ${data?.toeic.done ? 'fa-check' : 'fa-book'}`} /></span><div className="qb-quest-copy"><span className="qb-subtle">영어</span><h3>TOEIC 영단어 맞추기</h3><p>{data?.toeic.done ? '오늘의 영단어 퀘스트를 완료했습니다.' : data?.toeic.threshold ? `${data.toeic.threshold}개 이상 정답이면 완료 · 오늘 최고 ${data.toeic.correct}개 정답` : '오늘의 TOEIC 미션 게시를 기다리고 있습니다.'}</p><div className="qb-row-actions"><Link className="qb-text-button" to="/growth/mission">영단어 학습하기</Link></div></div></li>
           </ul> : data?.assigned.some(q => q.period === period) ? <ul className="qb-quest-list">{data.assigned.filter(q => q.period === period).map(q => <li key={`${q.assignment_id}-${q.quest_id}`} className={q.done ? 'is-done' : ''}><span className="qb-quest-symbol" aria-hidden="true"><i className={`fa-solid ${q.done ? 'fa-check' : 'fa-flag'}`} /></span><div className="qb-quest-copy"><span className="qb-subtle">{q.done ? '완료' : '진행 중'} · {q.xp.toLocaleString()} XP</span><h3>{q.title}</h3><p>{q.description}</p><p>{Math.min(q.current, q.target_count)} / {q.target_count} 달성{q.done ? ` · 지급 ${q.granted_xp ?? 0} XP` : ''}</p></div>{!q.done && activityPath[q.activity] && <Link className="qb-button qb-quest-start" to={activityPath[q.activity]}>시작하기</Link>}</li>)}</ul> : <div className="qb-empty"><i className="fa-regular fa-clipboard" aria-hidden="true" /><h3>배정된 {periods.find(item => item.id === period)?.label}가 없습니다</h3><p>관리자가 해당 기간과 학생 대상에 맞춰 게시하면 이곳에 표시됩니다.</p></div>}
 
         </div>

@@ -1,0 +1,136 @@
+/* Student activity views only. CounselHistory is also used by staff. */
+.student-history .cs-panel,
+.student-history .cs-stats,
+.qb-page .qb-panel,
+.qb-page .ssc-card {
+  border-radius: 16px;
+  box-shadow: 0 3px 12px rgb(28 49 91 / 4%);
+}
+
+.student-history .cs-stats {
+  gap: 0;
+  padding: 18px 0;
+  background: var(--card);
+  border: 1px solid var(--border);
+}
+.student-history .cs-stat {
+  padding: 0 clamp(14px, 2vw, 28px);
+  border: 0;
+  border-radius: 0;
+}
+.student-history .cs-stat + .cs-stat { border-left: 1px solid var(--border); }
+.student-history .cs-stat p { font-size: 14px; margin-bottom: 5px; }
+.student-history .cs-stat strong { font-size: clamp(17px, 2vw, 23px); letter-spacing: -.03em; }
+.student-history .cs-stat:nth-child(2) strong { color: var(--mint-ink); }
+.student-history .cs-stat:nth-child(3) strong { color: var(--blue); }
+
+.student-history .mp-upcoming { padding: 16px 20px; }
+.student-history .mp-upcoming h2 { display: flex; align-items: center; gap: 10px; margin: 0; }
+.student-history .mp-upcoming h2 i {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  background: var(--blue-soft);
+  color: var(--blue);
+  border-radius: 11px;
+}
+.student-history .mp-upcoming-empty { font-size: 14px; }
+.student-history .mp-upcoming:has(.mp-upcoming-empty) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 20px;
+}
+.student-history .mp-upcoming-date { color: var(--blue); font-weight: 600; }
+.student-history .cs-history { padding-top: 18px; }
+.student-history .cs-tabs,
+.qb-page .qb-tabs {
+  display: flex;
+  width: fit-content;
+  max-width: 100%;
+  padding: 4px;
+  gap: 3px;
+  background: #f0f3f8;
+  border: 0;
+  border-radius: 13px;
+  overflow-x: auto;
+}
+.student-history .cs-history .cs-tabs button,
+.qb-page .qb-tabs button {
+  flex: none;
+  padding: 8px 15px;
+  min-height: 36px;
+  border: 0;
+  border-radius: 10px;
+  font-size: 14px;
+  font-weight: 600;
+  color: #53627a;
+  white-space: nowrap;
+}
+.student-history .cs-tabs button span, .qb-count { font-size: 13px; font-variant-numeric: tabular-nums; }
+.qb-count { margin-left: 8px; }
+.student-history .cs-history .cs-tabs button:is(.is-active, :hover),
+.qb-page .qb-tabs button:is([aria-selected="true"], :hover) { color: var(--blue); }
+.student-history .cs-history .cs-tabs button.is-active,
+.qb-page .qb-tabs button[aria-selected="true"] {
+  background: white;
+  box-shadow: 0 1px 4px rgb(27 46 80 / 14%);
+}
+.student-history .cs-tabs button:focus-visible,
+.qb-page .qb-tabs button:focus-visible { outline: 2px solid var(--blue); outline-offset: -2px; }
+.student-history .cs-filters { padding: 14px 0 16px; }
+.student-history .cs-filters :is(.cs-search, select, input) { border-radius: 9px; min-height: 40px; }
+.student-history .cs-search:focus-within { outline: 2px solid var(--blue); }
+.student-history .cs-history .cs-table { border-top: 0; }
+.student-history .cs-table thead th { background: #f4f7fb; color: #41516b; }
+.student-history .cs-table tbody tr:hover td { background: #f8faff; }
+.student-history .cs-table .cs-status { border-radius: 20px; padding: 5px 9px; }
+.student-history .mp-table .dc-cell-long { font-weight: 600; }
+
+.qb-page .qb-toolbar { align-items: center; margin-bottom: 16px; gap: 12px; }
+.qb-page .qb-toolbar h2 { font-size: 22px; line-height: 1.35; }
+.qb-page .qb-welcome-meta { margin-bottom: 3px; font-size: 13px; }
+.qb-page .ssc-body { padding: 16px; }
+.qb-page .ssc-card.is-level {
+  background: linear-gradient(115deg, var(--card), var(--blue-soft));
+}
+.qb-page .qb-missions .qb-panel-heading { min-height: 0; margin-bottom: 16px; }
+.qb-page .qb-quest-list { gap: 0; }
+.qb-page .qb-quest-list li { padding: 20px 0; background: transparent; border: 0; border-radius: 0; }
+.qb-page .qb-quest-list li + li { border-top: 1px solid var(--border); }
+.qb-page .qb-quest-list li:first-child { padding-top: 8px; }
+.qb-page .qb-quest-list li:last-child { padding-bottom: 0; }
+.qb-page .qb-quest-list .is-done .qb-quest-symbol { background: var(--mint-soft); color: var(--mint-ink); }
+.qb-page .qb-growth-levels > div { border: 0; background: #f5f7fb; }
+.qb-page .qb-growth-summary { margin-top: 20px; }
+@media (min-width: 1024px) {
+  .qb-page .qb-quest-copy { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 16px; }
+  .qb-page .qb-quest-copy .qb-row-actions { grid-column: 2; grid-row: 1 / 4; align-self: center; margin: 0; }
+}
+@media (max-width: 760px) {
+  .student-history .cs-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 16px; }
+  .student-history .cs-stat:nth-child(3) { border-left: 0; }
+  .student-history .cs-history .cs-tabs button, .qb-page .qb-tabs button { padding-inline: 10px; }
+  .qb-page .qb-tabs { width: 100%; }
+  .qb-page .qb-tabs button { flex: 1; }
+  .qb-page .qb-count { display: block; margin: 3px 0 0; }
+  .student-history .mp-upcoming-empty { flex-basis: 100%; }
+}
+@media (max-width: 600px) {
+  .student-history .cs-history .cs-tabs { width: 100%; }
+  .student-history .cs-history .cs-tabs button { flex: 1; padding: 6px 3px; font-size: 13px; }
+  .student-history .cs-tabs button span { display: block; margin-top: 2px; font-size: 12px; }
+  .student-history .mp-upcoming:has(.mp-upcoming-empty) { padding: 12px 14px; gap: 4px; }
+  .student-history .mp-upcoming-empty { padding-left: 46px; }
+  .qb-page .qb-toolbar h2 { font-size: 17px; }
+  .qb-page .qb-toolbar .qb-button { padding: 7px 10px; font-size: 12px; }
+  .qb-page .ssc-body { padding: 12px; }
+  .qb-page .ssc-value { margin: 5px 0; font-size: 20px; line-height: 24px; }
+  .qb-page .ssc .is-level { grid-column: 1 / -1; }
+  .qb-page .is-level .ssc-body { display: grid; grid-template-columns: auto 1fr; gap: 8px 16px; }
+  .qb-page .is-level .ssc-icon { display: none; }
+  .qb-page .is-level .ssc-level { margin: 0; }
+  .qb-page .is-level .ssc-xp { grid-column: 1 / -1; }
+  .qb-page .qb-tabs button { padding-inline: 4px; font-size: 13px; }
+}

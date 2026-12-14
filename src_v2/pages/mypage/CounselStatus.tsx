@@ -1,3 +1,4 @@
+import '../StudentActivity.css'
 import CounselHistory, { type CounselHistoryRow } from '../../../shared/components/CounselHistory'
 import { getActiveStudentId, getStudentCounselRequests } from '../../data/students'
 import { getCounselorLabel } from '../../data/counselorsRead'
@@ -33,6 +34,6 @@ export default function CounselStatus() {
       time: r.slot?.start ?? '',
     }
   })
-  return <CounselHistory rows={rows} onCancel={cancelCounselRequest}
-    mainFooter={<AiCommentCard studentId={getActiveStudentId()} kind="counsel" readOnly />} />
+  return <div className="student-history"><CounselHistory rows={rows} onCancel={cancelCounselRequest}
+    mainFooter={<AiCommentCard studentId={getActiveStudentId()} kind="counsel" readOnly />} /></div>
 }
