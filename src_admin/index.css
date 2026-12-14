@@ -1802,7 +1802,7 @@ input, textarea, select { font-family: var(--font); }
 .admin-program-manage-roster .admin-roster-head,
 .admin-program-manage-roster .admin-roster-row {
   min-width: 1216px;
-  grid-template-columns: 36px 0.5fr 0.45fr 0.8fr 2fr 0.7fr 1.55fr 0.8fr 0.8fr 0.9fr 0.85fr;
+  grid-template-columns: 36px 0.5fr 0.45fr 0.6fr 2.2fr 0.55fr 1.3fr 0.6fr 0.6fr 0.6fr 0.6fr 0.8fr 0.85fr;
 }
 .admin-program-manage-roster .admin-roster-row { cursor: pointer; }
 .admin-program-manage-roster .admin-roster-row.is-pinned { background: rgba(6, 83, 182, 0.045); }
@@ -1812,8 +1812,10 @@ input, textarea, select { font-family: var(--font); }
 .admin-pin-toggle input { cursor: pointer; }
 .admin-pin-toggle svg { width: 15px; height: 15px; color: var(--color-text-secondary); }
 .admin-program-manage-roster .admin-roster-row.is-pinned .admin-pin-toggle svg { color: var(--color-primary); }
-.admin-program-manage-roster .admin-roster-row strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.admin-program-manage-roster .admin-roster-cell small { white-space: nowrap; }
+.admin-program-manage-roster .admin-roster-row strong { white-space: normal; overflow-wrap: anywhere; word-break: keep-all; }
+.admin-program-manage-roster .admin-roster-cell small { white-space: normal; }
+.admin-program-manage-roster .admin-nowrap { white-space: nowrap; }
+.admin-program-manage-roster .admin-manager-cell { display: flex; flex-direction: column; gap: 2px; }
 .admin-program-info { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
 .admin-program-info > div { min-width: 0; padding: 12px 14px; border: 1px solid var(--color-divider); border-radius: var(--radius-sm); background: var(--color-section-bg); }
 .admin-program-info dt { display: flex; align-items: center; gap: 5px; margin-bottom: 6px; color: var(--color-text-secondary); font-size: 12px; font-weight: 800; }

@@ -213,11 +213,16 @@ export default function ProgramManage() {
               <span>운영기간</span>
               <span>모집인원</span>
               <span>신청인원</span>
+              <span>선발인원</span>
+              <span>수료인원</span>
               <span>운영상태</span>
               <span>담당자</span>
             </div>
             {visible.map((program, index) => {
               const operationStatus = getOperationStatus(program, today)
+              // 선발·수료는 취소되지 않은 신청자에서 센다(선발자 관리 탭과 같은 기준).
+              const active = program.applicants.filter(a => !a.canceledAt)
+              const managers = program.managers?.length ? program.managers.map(m => m.name) : (program.manager || '').split(',').map(n => n.trim()).filter(Boolean)
               return (
                 <div
                   key={program.id}
@@ -262,11 +267,13 @@ export default function ProgramManage() {
                   <span className="admin-roster-cell">{program.fiscalYear}</span>
                   <span className="admin-roster-cell dc-cell-long"><strong>{program.title}</strong></span>
                   <span className="admin-roster-cell">{program.sessions}회</span>
-                  <span className="admin-roster-cell"><small>{period(program)}</small></span>
+                  <span className="admin-roster-cell"><small>{period(program).split(' ~ ').map((d, i) => <span key={i} className="admin-nowrap">{i ? ` ~ ${d}` : d}</span>)}</small></span>
                   <span className="admin-roster-cell">{program.capacity}명</span>
                   <span className="admin-roster-cell">{program.applyCount}명</span>
+                  <span className="admin-roster-cell">{active.filter(a => a.selectionStatus === 'SELECTED').length}명</span>
+                  <span className="admin-roster-cell">{active.filter(a => a.outcomeStatus === 'COMPLETED').length}명</span>
                   <span><span className={`admin-chip ${statusClass(operationStatus)}`}>{operationStatus}</span></span>
-                  <span className="admin-roster-cell">{program.manager || '미지정'}</span>
+                  <span className="admin-roster-cell admin-manager-cell">{managers.length ? managers.map(name => <span key={name}>{name}</span>) : '미지정'}</span>
                 </div>
               )
             })}
