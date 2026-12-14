@@ -1,5 +1,12 @@
 # 로컬 개발과 CentOS 배포
 
+## 2026-12-14 상담·비교과 현황·퀘스트 누적 웹 배포 완료
+
+- 서버 실행 웹의 HTML 지문이 앞선 `program-certificate-20261214` 배포와 같음을 확인하고, 이후 원격 dev의 `b95762d`~`af926a1` 누적 화면 변경을 깨끗한 `af926a1` Git 아카이브로 빌드했다. 상담 이력 기본 5건·캘린더 제거, 비교과 현황 탭/인증서/표, 퀘스트 개별 가로 카드·출석 스트릭·아이콘 정리를 포함한다. Graft 도구 업데이트는 개발 도구 변경으로 서버 서비스 배포 대상이 아니다.
+- 타입/Vite 빌드 후 로컬 Docker에 동일 웹을 반영했다. `npm run docker:up -- --no-build`로 로컬 DB 백업(`local-before-migrate-20261214083221069.dump`)·마이그레이션 no-op·healthy를 확인했다. 읽기 전용 release parity로 로컬/서버 API91파일·205개 마이그레이션 파일/원장 체크섬·전체 DB 구조 원본 hash 일치를 확인했다. API/DB 변경이 없어 서버 웹만 `student-cards-20261214`로 교체하고 다른 컨테이너 이미지는 모두 유지했다.
+- 서버 웹 healthy·nginx 문법·실제 `/plus` 두 경로·호스트 template 바이트 보존·실행 admin/v2/plus HTML의 산출물 SHA256 일치를 확인했다. 기존 지시대로 기능/화면 테스트는 생략했다. API `program-certificate-20261214`·DB205와 환경별 비밀·업무 데이터·새벽 복제 설정은 변경하지 않았다. 서버 종료·이미지 정리는 하지 않았다.
+- compose/template 원본·이미지 목록·산출물·manifest는 `/opt/dreamcatch/ai/student-cards-20261214/`. 웹 산출물 SHA256 `1c4ec3c1f5f8d2147758ef0879ee8119c58e79baabe8907ddd0a76b614fe452a`, 서버 웹 image ID `fee1e93189e4`. 복구는 보존 compose의 직전 웹 `program-certificate-20261214`만 사용하고 API/DB/복구된 Plus 경로를 유지한다. Atlas 도구 미제공으로 공유 기억 조회·저장은 미수행이다.
+
 ## 2026-12-14 비교과 참여인증서·신청 동의·이수율 API/웹/DB 배포 완료
 
 - 원격 `dev`의 `305daf1`·`e9964a4`를 확인하고 깨끗한 `e9964a4` 아카이브로 API·웹 `program-certificate-20261214`를 빌드·배포했다. 비교과 참여인증서 발급/PDF·수료시간 저장, 제3자 제공 동의 문항, 수료/(수료+미수료) 이수율, 관리자 목록의 선발/수료 인원·긴 제목/복수 담당자 표시를 포함한다. 이전 Plus 웹 변경도 전체 웹 산출물에 포함됐다.
