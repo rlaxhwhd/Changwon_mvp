@@ -24,6 +24,7 @@ const dayKey = (date: Date) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asi
 const prettyDate = (date: string) => date ? date.replaceAll('-', '. ') + '.' : '일정 미정'
 interface Props {
   rows: CounselHistoryRow[]
+  pageSizes?: readonly [number, ...number[]]
   onExport?: (rows: CounselHistoryRow[]) => void
   onOpenDetail?: (row: CounselHistoryRow) => void
   showStudent?: boolean
@@ -32,7 +33,7 @@ interface Props {
   mainFooter?: ReactNode
 }
 /** Presentation and local filters only. Each portal owns data scope and write permissions. */
-export default function CounselHistory({ rows, showStudent = false, onCancel, detailActions, mainFooter, onExport, onOpenDetail }: Props) {
+export default function CounselHistory({ rows, pageSizes = [10, 20, 50], showStudent = false, onCancel, detailActions, mainFooter, onExport, onOpenDetail }: Props) {
   const [selectedDate, setSelectedDate] = useState('')
   const [tab, setTab] = useState<Tab>('전체')
   const [query, setQuery] = useState('')
@@ -42,7 +43,7 @@ export default function CounselHistory({ rows, showStudent = false, onCancel, de
   const [until, setUntil] = useState('')
   const [order, setOrder] = useState('desc')
   const [page, setPage] = useState(1)
-  const [pageSize, setPageSize] = useState(10)
+  const [pageSize, setPageSize] = useState(pageSizes[0])
   const [detailId, setDetailId] = useState<string | null>(null)
   const [cancelling, setCancelling] = useState(false)
   const [reason, setReason] = useState('')
@@ -113,7 +114,7 @@ export default function CounselHistory({ rows, showStudent = false, onCancel, de
           </div>
           <div className="cs-pagination"><span>총 <strong>{filtered.length}</strong>건 <span className="cs-page-divider">|</span> {currentPage} / {pages} 페이지</span>
             <nav aria-label="상담 내역 페이지"><button type="button" aria-label="이전 페이지" disabled={currentPage === 1} onClick={() => setPage(currentPage - 1)}><Icon name="chevron-left" /></button>{pageNumbers.map(number => <button key={number} type="button" aria-label={`${number}페이지`} aria-current={number === currentPage ? 'page' : undefined} onClick={() => setPage(number)}>{number}</button>)}<button type="button" aria-label="다음 페이지" disabled={currentPage === pages} onClick={() => setPage(currentPage + 1)}><Icon name="chevron-right" /></button></nav>
-            <select aria-label="페이지당 상담 수" value={pageSize} onChange={e => { setPageSize(Number(e.target.value)); setPage(1) }}>{[10, 20, 50].map(n => <option value={n} key={n}>{n}개씩 보기</option>)}</select>
+            <select aria-label="페이지당 상담 수" value={pageSize} onChange={e => { setPageSize(Number(e.target.value)); setPage(1) }}>{pageSizes.map(n => <option value={n} key={n}>{n}개씩 보기</option>)}</select>
           </div>
         </section>
         {mainFooter}

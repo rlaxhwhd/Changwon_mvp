@@ -34,6 +34,6 @@ export default function CounselStatus() {
       time: r.slot?.start ?? '',
     }
   })
-  return <div className="student-history"><CounselHistory rows={rows} onCancel={cancelCounselRequest}
+  return <div className="student-history"><CounselHistory rows={rows} pageSizes={[5, 10, 20, 50]} onCancel={cancelCounselRequest}
     mainFooter={<AiCommentCard studentId={getActiveStudentId()} kind="counsel" readOnly />} /></div>
 }
