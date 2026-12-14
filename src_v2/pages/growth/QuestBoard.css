@@ -152,7 +152,6 @@
 }
 .qb-quest-heading { grid-column: 1; grid-row: 1 / span 2; display: flex; flex-direction: column; align-items: center; gap: 6px; }
 .qb-page .qb-quest-symbol { width: 40px; height: 40px; font-size: 16px; border-radius: 12px; }
-.qb-quest-state { padding: 2px 4px; border-radius: 4px; font-size: 10px; font-weight: 650; white-space: nowrap; color: var(--qb-sub); background: var(--muted); }
 .qb-page .qb-quest-copy { grid-column: 2; grid-row: 1; }
 .qb-page .qb-quest-copy h3 { margin: 0; font-size: 16px; letter-spacing: -.025em; }
 .qb-page .qb-quest-copy p { margin-top: 5px; font-size: 12px; line-height: 1.75; overflow-wrap: anywhere; }
@@ -164,7 +163,6 @@
 .qb-page .qb-quest-action:active:not(:disabled) { transform: translateY(1px); }
 .qb-page .qb-quest-list li.is-done { background: color-mix(in srgb, var(--mint-soft) 65%, var(--card)); border-color: var(--mint-border); }
 .qb-page .is-done .qb-quest-symbol { background: var(--mint-soft); color: var(--mint-ink); }
-.qb-page .is-done .qb-quest-state { background: var(--mint-soft); color: var(--mint-ink); }
 .qb-page .qb-quest-list .is-done .qb-quest-action:disabled { background: var(--mint-soft); color: var(--mint-ink); border-color: var(--mint-border); opacity: 1; }
 .qb-quest-progress { grid-column: 2; grid-row: 2; display: grid; gap: 8px; }
 .qb-quest-progress > div { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 5px; font-size: 11px; color: var(--qb-sub); }
