@@ -1,5 +1,13 @@
 # 로컬 개발과 CentOS 배포
 
+## 2026-12-14 비교과 참여인증서·신청 동의·이수율 API/웹/DB 배포 완료
+
+- 원격 `dev`의 `305daf1`·`e9964a4`를 확인하고 깨끗한 `e9964a4` 아카이브로 API·웹 `program-certificate-20261214`를 빌드·배포했다. 비교과 참여인증서 발급/PDF·수료시간 저장, 제3자 제공 동의 문항, 수료/(수료+미수료) 이수율, 관리자 목록의 선발/수료 인원·긴 제목/복수 담당자 표시를 포함한다. 이전 Plus 웹 변경도 전체 웹 산출물에 포함됐다.
+- Astra 승인 후 새벽 복제 flock·API 쓰기 중지 상태에서 전체 DB dump와 복원 목차를 확인하고 205를 정상 migration runner로 적용했다(lock_timeout3초, statement_timeout120초). 기존 프로그램은 수료시간 NULL이며 새 인증서 대장은 비어 있다. 원장 이외 기존 모든 업무표의 건수/행 fingerprint를 비교하고, 프로그램은 신규 컬럼을 제외한 원래 필드 전체의 일치를 확인했다. 기존 Plus 계정·세션·권한 및 relation owner/ACL이 보존됐다. 로컬/서버8구역 DB 구조의 원본 hash와 205 전체 SQL 체크섬이 일치한다.
+- 로컬 실행 API91파일이 릴리스와 일치했고 `npm run docker:up -- --no-build`의 DB 백업(`local-before-migrate-20261214020618202.dump`)·205 no-op·healthy를 확인했다. 서버 API/웹/DB/RAG/LLM healthy, nginx 정상, 실행 admin/v2/plus HTML의 릴리스 hash 일치와 실제 `/plus` 경로를 확인했다. 새 API 로그 Traceback/ERROR0. 환경별 비밀·고용24 키·호스트 nginx template·sync runner/env·테스트 학생 registry·03:30KST/일요일 수강 포함 cron을 보존했으며 crond active·flock 해제를 확인했다.
+- 기존 사용자 지시대로 기능·화면 시험은 생략했다. Astra 정적 검토에서 최초 인증서 발급 시 자격/프로그램 정보 조회와 관리자 동시 수정 간 경쟁 가능성을 기록했으며 이번 배포에서 동시 동작 재현/코드 변경은 수행하지 않았다. 실제 PDF 내려받기·동의 문항·변경 이수율 화면의 동작 검증은 미수행이다.
+- 전체 백업·복원 목차·compose/template 원본·데이터/구조 audit·Astra 승인·manifest·산출물은 `/opt/dreamcatch/ai/program-certificate-20261214/`. 복구 시 API `plus-ui-20261210`·웹 `plus-login-gate-20261211`과 보존 compose를 사용하되 additive DB205·이후 발급 이력은 유지한다. 원천 수집·회원 복사·서버 종료·이미지 정리는 하지 않았다. Atlas 도구 미제공으로 공유 기억 조회·저장은 미수행이다.
+
 ## 2026-12-11 Plus 비로그인 팝업·메뉴 닫힘 웹 배포 완료
 
 - 원격 `dev`의 `385c85d`·`3e069fb`·`ec0936a`·`eb1b881`을 확인하고 깨끗한 `eb1b881` Git 아카이브로 웹 `plus-login-gate-20261211`을 빌드했다. 최종 동작은 비로그인 메인/센터 소개 공개, 제한 페이지 이동 시 현재 화면 위 로그인·회원가입 팝업, 메뉴 클릭 후 포커스 해제로 하위 메뉴 닫힘이다. 제품 변경은 `src_plus/index.css`·`src_plus/layout/PlusLayout.tsx`이며 API·DB·의존성 변경은 없다.
