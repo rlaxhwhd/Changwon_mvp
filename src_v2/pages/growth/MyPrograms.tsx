@@ -95,10 +95,22 @@ export default function MyPrograms() {
   const pages = Math.max(1, Math.ceil(filtered.length / size))
   const current = Math.min(page, pages)
   const rows = filtered.slice((current - 1) * size, current * size)
+  const today = kstDate.format(new Date())
+  // 다가오는 프로그램 — 선발된(수료 전) 프로그램 중 아직 끝나지 않은 것, 시작일 순 최대 3건.
+  const upcoming = programs.filter(p => !p.cancelledAt && p.selection === 'SELECTED' && !p.outcome && iso(p.endDate) >= today)
+    .sort((a, b) => iso(a.startDate).localeCompare(iso(b.startDate))).slice(0, 3)
   const done = programs.filter(p => p.outcome === 'COMPLETED' && !p.cancelledAt)
   return <div className="cs-page mp-page"><div className="cs-layout cs-layout--full"><div className="cs-main-column">
     <section className="cs-stats" aria-label="프로그램 요약">
-      {[{label:'전체 신청',value:loading?'—':`${programs.length}건`,icon:'message' as const},{label:'수료 프로그램',value:`${done.length}건`,icon:'check' as const},{label:'선발 프로그램',value:`${programs.filter(p=>p.selection==='SELECTED'&&!p.cancelledAt).length}건`,icon:'calendar' as const},{label:'선발 대기',value:`${programs.filter(p=>p.selection==='PENDING'&&!p.cancelledAt).length}건`,icon:'clock' as const}].map(s=><div className="cs-stat" key={s.label}><Icon name={s.icon}/><div><p>{s.label}</p><strong>{loading || error ? '—' : s.value}</strong></div></div>)}
+      {[{label:'전체 신청',value:loading?'—':`${programs.length}건`},{label:'수료 프로그램',value:`${done.length}건`},{label:'선발 프로그램',value:`${programs.filter(p=>p.selection==='SELECTED'&&!p.cancelledAt).length}건`},{label:'선발 대기',value:`${programs.filter(p=>p.selection==='PENDING'&&!p.cancelledAt).length}건`}].map(s=><div className="cs-stat" key={s.label}><div><p>{s.label}</p><strong>{loading || error ? '—' : s.value}</strong></div></div>)}
+    </section>
+    <section className="cs-panel mp-upcoming" aria-label="다가오는 프로그램">
+      <h2>다가오는 프로그램</h2>
+      {upcoming.length ? <ul>{upcoming.map(p => <li key={p.id}><button type="button" onClick={() => setDetail(p)}>
+        <span className="mp-upcoming-date">{p.startDate}{p.endDate && p.endDate !== p.startDate ? ` ~ ${p.endDate}` : ''}</span>
+        <strong>{p.title}</strong><span className="mp-upcoming-meta">{p.hostDept}</span>
+        <span className={`cs-status cs-status--${tone(p.status)}`}>{p.status}</span></button></li>)}</ul>
+        : <p className="mp-upcoming-empty">{loading ? '불러오는 중입니다.' : '예정된 프로그램이 없습니다.'}</p>}
     </section>
     <section className="cs-panel cs-history" aria-label="프로그램 신청 내역">
       <div className="cs-tabs" role="group" aria-label="프로그램 상태">{filters.map(f=><button type="button" key={f} aria-pressed={filter===f} className={filter===f?'is-active':''} onClick={()=>{setFilter(f);setPage(1)}}>{f} <span>({f==='전체'?programs.length:programs.filter(p=>p.status===f).length})</span></button>)}</div>

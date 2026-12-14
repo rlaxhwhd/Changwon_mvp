@@ -34,6 +34,5 @@ export default function CounselStatus() {
     }
   })
   return <CounselHistory rows={rows} onCancel={cancelCounselRequest}
-    mainFooter={<AiCommentCard studentId={getActiveStudentId()} kind="counsel" readOnly />}
-    hideSidebar />
+    mainFooter={<AiCommentCard studentId={getActiveStudentId()} kind="counsel" readOnly />} />
 }
