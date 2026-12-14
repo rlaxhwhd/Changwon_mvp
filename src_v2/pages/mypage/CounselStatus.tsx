@@ -1,4 +1,3 @@
-import { Link } from 'react-router-dom'
 import CounselHistory, { type CounselHistoryRow } from '../../../shared/components/CounselHistory'
 import { getActiveStudentId, getStudentCounselRequests } from '../../data/students'
 import { getCounselorLabel } from '../../data/counselorsRead'
@@ -7,7 +6,6 @@ import { counselRecords } from '../../../shared/counselStore'
 import { useStore } from '../../../shared/useRoadmapStore'
 import { cancelCounselRequest } from '../../data/counselRequestsWrite'
 import { usePageHead } from '../../components/PageCrumb'
-import { Icon } from '../../components/Icon'
 import AiCommentCard from '../../../shared/AiCommentCard'
 
 function professorLabel(id?: string): string {
@@ -37,7 +35,5 @@ export default function CounselStatus() {
   })
   return <CounselHistory rows={rows} onCancel={cancelCounselRequest}
     mainFooter={<AiCommentCard studentId={getActiveStudentId()} kind="counsel" readOnly />}
-    sidebarFooter={
-    <section className="cs-booking"><Icon name="calendar" /><h2>상담이 필요하신가요?</h2><p>진로와 취업, 대학생활에 대한 고민을<br />전문 상담사와 함께 이야기해 보세요.</p><Link to="/counsel">상담 예약하기 <Icon name="arrow" /></Link></section>
-  } />
+    hideSidebar />
 }

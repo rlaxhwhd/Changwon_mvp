@@ -32,9 +32,11 @@ interface Props {
   detailActions?: (row: CounselHistoryRow) => ReactNode
   sidebarFooter?: ReactNode
   mainFooter?: ReactNode
+  /** 학생 상담현황은 캘린더·다가오는 일정 없이 표만 넓게 쓴다(2026-12-14). */
+  hideSidebar?: boolean
 }
 /** Presentation and local filters only. Each portal owns data scope and write permissions. */
-export default function CounselHistory({ rows, showStudent = false, onCancel, detailActions, sidebarFooter, mainFooter, onExport, onOpenDetail }: Props) {
+export default function CounselHistory({ rows, showStudent = false, onCancel, detailActions, sidebarFooter, mainFooter, onExport, onOpenDetail, hideSidebar = false }: Props) {
   const [now, setNow] = useState(() => Date.now())
   useEffect(() => {
     const timer = window.setInterval(() => setNow(Date.now()), 60000)
@@ -98,8 +100,8 @@ export default function CounselHistory({ rows, showStudent = false, onCancel, de
     calendarMarks.set(row.date, mark)
   }
 
-  return <div className="cs-page">
-    <div className="cs-layout">
+  return <div className={`cs-page${hideSidebar ? ' cs-page--wide' : ''}`}>
+    <div className={`cs-layout${hideSidebar ? ' cs-layout--full' : ''}`}>
       <div className="cs-main-column">
         <section className="cs-stats" aria-label="상담 요약">
           {stats.map(stat => <div className="cs-stat" key={stat.label}><div><p>{stat.label}</p><strong>{stat.value}</strong></div></div>)}
@@ -128,7 +130,7 @@ export default function CounselHistory({ rows, showStudent = false, onCancel, de
                 <td><button type="button" className="cs-detail-button" onClick={() => openDetail(r.id)} aria-label={`${r.topic} 상세보기`}>상세보기</button></td>
               </tr>)}</tbody>
             </table>
-            {!pageRows.length && <div className="cs-empty"><Icon name="message" /><strong>{rows.length ? '조건에 맞는 상담 내역이 없습니다.' : '아직 상담 내역이 없습니다.'}</strong><p>{rows.length ? '다른 날짜를 선택하거나 필터를 초기화해 보세요.' : '등록된 상담 일정과 기록이 이곳에 표시됩니다.'}</p>{rows.length ? <button type="button" className="cs-button" onClick={reset}>전체 내역 보기</button> : null}</div>}
+            {!pageRows.length && <div className="cs-empty"><Icon name="message" /><strong>{rows.length ? '조건에 맞는 상담 내역이 없습니다.' : '아직 상담 내역이 없습니다.'}</strong><p>{rows.length ? (hideSidebar ? '필터를 초기화해 보세요.' : '다른 날짜를 선택하거나 필터를 초기화해 보세요.') : '등록된 상담 일정과 기록이 이곳에 표시됩니다.'}</p>{rows.length ? <button type="button" className="cs-button" onClick={reset}>전체 내역 보기</button> : null}</div>}
           </div>
           <div className="cs-pagination"><span>총 <strong>{filtered.length}</strong>건 <span className="cs-page-divider">|</span> {currentPage} / {pages} 페이지</span>
             <nav aria-label="상담 내역 페이지"><button type="button" aria-label="이전 페이지" disabled={currentPage === 1} onClick={() => setPage(currentPage - 1)}><Icon name="chevron-left" /></button>{pageNumbers.map(number => <button key={number} type="button" aria-label={`${number}페이지`} aria-current={number === currentPage ? 'page' : undefined} onClick={() => setPage(number)}>{number}</button>)}<button type="button" aria-label="다음 페이지" disabled={currentPage === pages} onClick={() => setPage(currentPage + 1)}><Icon name="chevron-right" /></button></nav>
@@ -137,7 +139,7 @@ export default function CounselHistory({ rows, showStudent = false, onCancel, de
         </section>
         {mainFooter}
       </div>
-      <aside className="cs-sidebar" aria-label="상담 일정">
+      {!hideSidebar && <aside className="cs-sidebar" aria-label="상담 일정">
         <HistoryCalendar today={today} selectedDate={selectedDate} onSelect={chooseDate} marks={calendarMarks} title="상담 캘린더" scheduledLabel="상담 예정" doneLabel="상담 완료" />
         <section className="cs-panel cs-upcoming"><div className="cs-panel-head"><h2>다가오는 상담 일정</h2><button type="button" className="cs-text-button" onClick={() => { reset(); setTab('예정') }}>전체 보기 <Icon name="chevron-right" /></button></div>
           {upcoming.length ? <ul>{upcoming.map(r => {
@@ -146,7 +148,7 @@ export default function CounselHistory({ rows, showStudent = false, onCancel, de
           })}</ul> : <p className="cs-side-empty">예정된 상담 일정이 없습니다.<br />일정이 정해지면 여기에 표시됩니다.</p>}
         </section>
         {sidebarFooter}
-      </aside>
+      </aside>}
     </div>
     <Modal open={!!detail} onClose={() => setDetailId(null)} title="상담 상세정보" size="md">{detail && <div className="cs-detail">
       <span className={`cs-status cs-status--${tone(detail)}`}>{detail.status}</span><h3>{detail.topic}</h3>

@@ -15,7 +15,7 @@
 .mp-page .cs-history .cs-load-state,
 .mp-page .cs-history .cs-empty strong { font-size: 16px; }
 .mp-page .cs-history .cs-empty p { font-size: 15px; }
-.mp-page .mp-table { table-layout: fixed; min-width: 1020px; }
+.mp-page .mp-table { table-layout: fixed; min-width: 1180px; }
 .mp-table .mp-col-number { width: 44px; }
 .mp-table .mp-col-category { width: 64px; }
 .mp-table .mp-col-manager { width: 70px; }
@@ -25,9 +25,8 @@
 .mp-table .mp-col-cert { width: 70px; }
 .mp-table .mp-col-survey { width: 76px; }
 .mp-table .mp-col-detail { width: 84px; }
-.mp-table :is(th, td) { padding-left: 6px; padding-right: 6px; }
+.mp-table :is(th, td) { padding-left: 12px; padding-right: 12px; }
 /* 관리자 프로그램 관리 표와 같은 모양 — 좌우 테두리 없이 위 강조선·행 구분선만, 긴 제목·여러 담당자는 줄바꿈 */
-.mp-page .cs-table-scroll { border: 0; border-radius: 0; }
 .mp-table td.mp-wrap { white-space: normal; overflow-wrap: anywhere; word-break: keep-all; }
 .mp-table .mp-manager { display: block; }
 .mp-page .mp-table .cs-cell-text { min-width: 0; max-width: 100%; }
