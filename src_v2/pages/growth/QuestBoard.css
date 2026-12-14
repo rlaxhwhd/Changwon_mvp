@@ -161,3 +161,12 @@
   .qb-week { gap: 1px; }
   .qb-week b { width: 17px; height: 17px; font-size: 9px; }
 }
+@media (min-width: 1051px) {
+  .qb-page .qb-dashboard { align-items: stretch; }
+  .qb-page .qb-side { align-items: stretch; }
+  .qb-page .qb-growth { display: flex; flex-direction: column; }
+  .qb-page .qb-growth .qb-chart-details { margin-top: auto; padding-top: 12px; }
+}
+@media (min-width: 601px) and (max-width: 1050px) {
+  .qb-page .qb-side { grid-template-columns: minmax(0, 1fr); }
+}

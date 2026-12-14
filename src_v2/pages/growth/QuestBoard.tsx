@@ -84,7 +84,8 @@ export default function QuestBoard() {
       pct: quota ? Math.min(100, Math.round(count / quota * 100)) : 0,
       foot: data ? item.id === 'DAILY' ? `완료 보상 ${data.rules[item.id].xp.toLocaleString()} XP` : '퀘스트별 설정된 XP 지급' : '기록 불러오는 중' }
   })
-  stats.push({ kind: 'counsel', label: '연속 출석', total: data ? String(data.attendance.streak) : '—', unit: '일', foot: attended ? '오늘 출석 완료' : '오늘도 출석을 이어가세요', channels: [] },
+  stats.push({ kind: 'counsel', label: '연속 출석',
+    icon: <><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M16 3v4M8 3v4M3 10h18m-13 5 3 3 5-5" /></>, total: data ? String(data.attendance.streak) : '—', unit: '일', foot: attended ? '오늘 출석 완료' : '오늘도 출석을 이어가세요', channels: [] },
     questLevelStat(data, error))
   async function checkIn() {
     if (busy || attended || !data) return

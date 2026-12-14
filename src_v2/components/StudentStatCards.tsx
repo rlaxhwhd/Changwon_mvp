@@ -72,7 +72,7 @@ export interface LevelStat {
   pct: number
 }
 
-export type StudentStat = (MetricStat | CounselStat | LevelStat) & { lockedReason?: string }
+export type StudentStat = (MetricStat | CounselStat | LevelStat) & { lockedReason?: string; icon?: ReactNode }
 
 function meterVars(pct: number): CSSProperties {
   return { '--value': `${pct}%`, '--accent': 'var(--stat-color)' } as CSSProperties
@@ -92,7 +92,7 @@ export default function StudentStatCards({ stats, renderFooter }: { stats: Stude
                 {stat.kicker && <small className="ssc-kicker">{stat.kicker}</small>}
                 <span className="ssc-label">{stat.label}</span>
               </span>
-              <span className="ssc-icon" aria-hidden="true"><svg viewBox="0 0 24 24">{ICON[stat.kind]}</svg></span>
+              <span className="ssc-icon" aria-hidden="true"><svg viewBox="0 0 24 24">{stat.icon ?? ICON[stat.kind]}</svg></span>
             </div>
             {stat.lockedReason ? <div className="ssc-locked"><div className="ssc-lock-placeholder" aria-hidden="true"><i /><i /><i /></div><p><span aria-hidden="true">🔒</span><span>{stat.lockedReason}</span></p></div> : stat.kind === 'counsel' ? <CounselBody stat={stat} />
               : stat.kind === 'level' ? <LevelBody stat={stat} />
