@@ -23,16 +23,16 @@
 .mp-table .mp-col-status { width: 80px; }
 .mp-table .mp-col-sessions { width: 64px; }
 .mp-table .mp-col-cert { width: 70px; }
-.mp-table .mp-col-survey { width: 76px; }
+.mp-table .mp-col-survey { width: 84px; }
 .mp-table .mp-col-detail { width: 84px; }
 .mp-table :is(th, td) { padding-left: 12px; padding-right: 12px; }
 /* 관리자 프로그램 관리 표와 같은 모양 — 좌우 테두리 없이 위 강조선·행 구분선만, 긴 제목·여러 담당자는 줄바꿈 */
 .mp-table td.mp-wrap { white-space: normal; overflow-wrap: anywhere; word-break: keep-all; }
 .mp-table .mp-manager { display: block; }
 .mp-page .mp-table .cs-cell-text { min-width: 0; max-width: 100%; }
-.mp-survey-link { display: inline-flex; align-items: center; justify-content: center; min-height: 28px; padding: 3px 6px; border-radius: 5px; background: var(--blue-soft); color: var(--on-blue, #1a5fcc); font-size: 14px; font-weight: 700; line-height: 1.45; word-break: keep-all; text-decoration: none; }
+.mp-survey-link { display: inline-flex; align-items: center; justify-content: center; min-height: 28px; padding: 0; background: none; color: var(--on-blue, #1a5fcc); font-size: 14px; font-weight: 700; line-height: 1.45; white-space: nowrap; text-decoration: none; }
 .mp-survey-upcoming { color: #F5A524; font-size: 14px; font-weight: 700; }
-.mp-survey-link:hover { background: var(--blue); color: #fff; }
+.mp-survey-link:hover { text-decoration: underline; }
 .mp-survey-link:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
 .mp-survey-complete { color: var(--blue); font-weight: 800; }
 .mp-survey-muted { color: var(--muted-foreground); }
