@@ -1,5 +1,14 @@
 # 로컬 개발과 CentOS 배포
 
+## 2026-12-15 학생 특이사항 메모·상담/비교과 관리 API/웹/DB 배포 완료
+
+- 원격 dev의 `f4bf84a`~`717baa9` 6커밋을 깨끗한 `717baa9` Git 아카이브로 빌드해 API/웹 `student-notes-20261215`에 배포했다. 학생 특이사항 메모 작성/상담사 수정·소프트 삭제·변경 이력, 메모 표시/레이어 팝업, 상담 목록의 기존 취소 API 연결, 비교과 신청/선발 학생 상세 연결·학과 줄바꿈·요약 카드 변경을 포함한다.
+- Astra가 메모 API의 학생 차단·교직원 열람 범위·상담사 변경 권한·행 잠금/버전 검사를 승인한 뒤 206을 적용했다. 서버 새벽 복제 flock과 API 쓰기 중지 상태에서 전체 DB dump/복원 목차를 확인하고 정상 migration runner로 실행했다. 기존 업무표 전체 건수/행 지문·owner/ACL은 그대로이며 새 `student_note`/`student_note_event`는 비어 있었다. 로컬/서버 206 전체 체크섬·8구역 구조 원본 hash `0f69c0580e080fc04ec13bc61fa3ea7583908f629b26b4831a176b40bf7c51eb`가 일치했다.
+- 최초 구조 비교는 로컬 앱 역할과 서버 관리자 역할의 information_schema 가시성 차이로 중단됐다. 로컬을 같은 postgres 역할로 재조회하자 원본 구조가 완전히 일치했으며, 비교 예외 확대나 운영 DB 수정 없이 전환을 재개했다. 로컬은 이미 206/현재 API92파일이 반영되어 있었고, 동일 웹과 `npm run docker:up -- --no-build`로 백업(`local-before-migrate-20261215021653819.dump`)·206 no-op·healthy를 확인했다.
+- 서버 API/웹/DB/RAG/LLM healthy, 새 API 로그 Traceback/ERROR0, nginx 문법·실제 Plus 경로·admin/v2/plus HTML SHA 일치를 확인했다. 환경별 비밀·고용24 키·호스트 nginx template·복제 runner/env/테스트 학생 registry/03:30KST 및 일요일 수강 포함 cron을 보존했으며 crond active·flock 해제를 확인했다. 기존 사용자 지시대로 기능·브라우저 시험은 생략했다.
+- 정적 검토의 후속 제약: 열린 메모 패널에서 대상 학생만 바뀌는 경로가 있으면 이전 응답/초안이 남을 수 있어 실제 전환 확인이 필요하다. 신규 메모 POST에는 요청 멱등 키가 없으므로 불확실한 생성 응답은 목록을 확인한 뒤 재시도한다. 이번 배포에서 이 화면 전환·중복 생성 재현이나 코드 수정은 하지 않았다.
+- 백업·승인·compose/template 원본·데이터/구조 audit·산출물/manifest는 `/opt/dreamcatch/ai/student-notes-20261215/`. API archive SHA256 `565b601a5685f9e4af5ddefa2461e5d9a2485e0290024164729638309f7ee219`, 웹 archive `ca6776bdaa205103395413656a4b2ad362db0a2da84b909da8cc500164560db9`, 서버 웹 image `9d0985286244`. 복구는 API `program-certificate-20261214`·웹 `student-cards-20261214`와 보존 compose를 사용하고 additive DB206 및 이후 메모/이력은 유지한다. 원천 수집·계정 이관·서버 종료·이미지 정리는 하지 않았다. Atlas 도구 미제공으로 공유 기억 조회·저장은 미수행이다.
+
 ## 2026-12-14 상담·비교과 현황·퀘스트 누적 웹 배포 완료
 
 - 서버 실행 웹의 HTML 지문이 앞선 `program-certificate-20261214` 배포와 같음을 확인하고, 이후 원격 dev의 `b95762d`~`af926a1` 누적 화면 변경을 깨끗한 `af926a1` Git 아카이브로 빌드했다. 상담 이력 기본 5건·캘린더 제거, 비교과 현황 탭/인증서/표, 퀘스트 개별 가로 카드·출석 스트릭·아이콘 정리를 포함한다. Graft 도구 업데이트는 개발 도구 변경으로 서버 서비스 배포 대상이 아니다.
