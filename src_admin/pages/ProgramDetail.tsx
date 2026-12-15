@@ -37,6 +37,10 @@ import { typeLabel } from '../../src_v2/data/careerProcess'
 import EmptyState from '../components/EmptyState'
 import StudentPicker from '../components/StudentPicker'
 import AdminModal from '../components/AdminModal'
+import StudentDetailModal from '../components/StudentDetailModal'
+import { StudentNoteButton, StudentNoteMark } from '../components/StudentNotes'
+import { useStudentNoteCounts } from '../data/studentNotes'
+import { getActiveUser } from '../data/staff'
 import ProgramRosterUpload from '../components/ProgramRosterUpload'
 import { downloadApiFile } from '../../shared/api'
 import { downloadXlsx } from '../../shared/xlsx'
@@ -99,6 +103,8 @@ export default function ProgramDetail({ mode }: { mode: Mode }) {
   const [exporting, setExporting] = useState<SurveyPhase | null>(null)
   const [answerApplicant, setAnswerApplicant] = useState<ProgramApplicant | null>(null)
   const [answerError, setAnswerError] = useState('')
+  // 특이사항 메모(206) — 메모가 있는 학생만 이름 아래 표시, 누르면 학생 상세의 메모 탭.
+  const [noteInfoId, setNoteInfoId] = useState<string | null>(null)
 
   // 신청자/선발자 페이지 전환 시 선택 초기화
   const [checkedMode, setCheckedMode] = useState(mode)
@@ -112,6 +118,7 @@ export default function ProgramDetail({ mode }: { mode: Mode }) {
   const selectedList = selectedApplicants(program)
   // 신청자 관리는 상태(대기·선발·탈락·취소)와 관계없이 전체 신청을 보여 준다 — 선발돼도 남는다(2026-11-26, 운영 화면과 같다).
   const currentList = (mode === 'applicants' ? applicants : selectedList).filter(inRound)
+  const noteCounts = useStudentNoteCounts(applicants.map(a => a.studentId))
   const addRound = rounds.length === 1 ? 1 : roundFilter
   const listLabel = mode === 'applicants' ? '신청자' : '선발자'
   const rates = programRates(selectedList)
@@ -370,6 +377,7 @@ export default function ProgramDetail({ mode }: { mode: Mode }) {
               <span>추가정보·첨부</span>
               <span>벌점</span>
               {mode === 'selected' && <><span>만족도조사</span><span>사전</span><span>사후</span></>}
+              <span>메모</span>
             </div>
             {currentList.map((a, index) => {
               const name = a.studentName
@@ -398,7 +406,10 @@ export default function ProgramDetail({ mode }: { mode: Mode }) {
                   </span>
                   <span className="admin-roster-cell">{index + 1}</span>
                   <span className="admin-roster-cell">{a.round ?? 1}차</span>
-                  <span className="admin-roster-cell admin-name-cell"><strong className="admin-name-fixed">{studentDisplayName(name, a.studentId)}</strong></span>
+                  <span className="admin-roster-cell admin-name-cell">
+                    <strong className="admin-name-fixed">{studentDisplayName(name, a.studentId)}</strong>
+                    <StudentNoteMark count={noteCounts[a.studentId]} onClick={() => setNoteInfoId(a.studentId)} />
+                  </span>
                   <span className="admin-roster-cell">{studentNo}</span>
                   <span className="admin-roster-cell">{collegeOf(major)}</span>
                   <span className="admin-roster-cell">{major}</span>
@@ -445,6 +456,10 @@ export default function ProgramDetail({ mode }: { mode: Mode }) {
                       {enabled ? <em className={`admin-ox${done ? ' on' : ''}`}>{done ? 'O' : 'X'}</em> : <small>—</small>}
                     </span>
                   ))}
+                  <span className="admin-roster-cell">
+                    <StudentNoteButton studentId={a.studentId} studentName={studentDisplayName(name, a.studentId)}
+                      context={{ sourceCode: mode === 'applicants' ? 'PROGRAM_APPLICANT' : 'PROGRAM_SELECTED', sourceRef: program.id, sourceLabel: program.title }} />
+                  </span>
                 </div>
               )
             })}
@@ -469,6 +484,7 @@ export default function ProgramDetail({ mode }: { mode: Mode }) {
       </section>
 
       {/* 신청자 직접 추가 — 집단상담 참여자 추가와 같은 학생 검색 피커를 쓴다. */}
+      {noteInfoId && <StudentDetailModal studentId={noteInfoId} role={getActiveUser().role} initialTab="note" onClose={() => setNoteInfoId(null)} />}
       {answerApplicant && <AdminModal title={`${answerApplicant.studentName} · 신청 시 추가정보`} onClose={() => setAnswerApplicant(null)}>
         {answerApplicant.applicationAnswers?.map(answer => <section key={answer.question.id}>
           <h3>{answer.question.question}</h3>

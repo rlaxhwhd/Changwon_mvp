@@ -868,6 +868,28 @@ input, textarea, select { font-family: var(--font); }
 .admin-chip-cancel { background: #F1F4F9; color: var(--color-text-secondary); }
 /* 누적 벌점 — 블랙리스트와 같은 경고 색 */
 .admin-chip-penalty { background: var(--red-bg); color: var(--red); }
+/* 지난 일정 — 처리 대기 경고 */
+.admin-chip-danger { background: var(--tint-danger-bg); color: var(--tint-danger-ink); }
+
+/* 학생 특이사항 메모(206) — 목록 표시 · 상세 탭 · 작성 모달 */
+.student-note-mark { border: 0; cursor: pointer; font: inherit; font-size: 11px; padding: 2px 8px; margin-top: 4px; }
+.student-note-panel { display: flex; flex-direction: column; gap: 12px; text-align: left; }
+.student-note-hint { margin: 0; font-size: 12px; color: var(--color-text-secondary); }
+.student-note-form textarea,
+.student-note-item textarea {
+  width: 100%; box-sizing: border-box; padding: 10px 12px; resize: vertical;
+  border: 1px solid var(--color-divider); border-radius: var(--radius-sm); font: inherit;
+}
+.student-note-form-foot { display: flex; justify-content: space-between; align-items: center; margin-top: 6px; }
+.student-note-form-foot small { color: var(--color-text-secondary); }
+.student-note-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.student-note-item { padding: 12px 14px; border: 1px solid var(--color-divider); border-radius: var(--radius-sm); }
+.student-note-body { margin: 0 0 8px; white-space: pre-wrap; word-break: break-word; }
+.student-note-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; font-size: 12px; color: var(--color-text-secondary); }
+.student-note-actions { margin-left: auto; display: inline-flex; gap: 6px; }
+.student-note-empty { margin: 0; color: var(--color-text-secondary); font-size: 13px; }
+.student-note-inline { margin: 18px 0; padding-top: 16px; border-top: 1px solid var(--color-divider); }
+.student-note-inline h3 { margin: 0 0 8px; font-size: 15px; }
 
 /* ─── Tabs ───────────────────────────────────────────────────────────── */
 /* 탭 = 세그먼티드 컨트롤 (DESIGN.md §20).
@@ -1134,9 +1156,9 @@ input, textarea, select { font-family: var(--font); }
 .admin-journal-roster { overflow-x: auto; }
 .admin-journal-roster .admin-roster-head,
 .admin-journal-roster .admin-roster-row {
-  min-width: 1252px;
+  min-width: 1330px;
   gap: 10px;
-  grid-template-columns: 36px 48px 96px 92px 104px 1fr 96px 88px 1.5fr 78px 176px;
+  grid-template-columns: 36px 48px 96px 92px 104px 1fr 96px 88px 1.5fr 78px 254px;
 }
 .admin-journal-roster .admin-roster-head { text-align: center; }
 .admin-journal-roster .admin-roster-cell { align-items: center; text-align: center; }
@@ -1198,7 +1220,7 @@ input, textarea, select { font-family: var(--font); }
 .admin-session-roster .admin-roster-row {
   min-width: 1180px;
   gap: 10px;
-  grid-template-columns: 48px 96px 92px 104px 1fr 96px 88px 1.5fr 72px 128px;
+  grid-template-columns: 48px 96px 92px 104px 1fr 96px 88px 1.5fr 72px 128px 84px;
 }
 .admin-session-roster .admin-roster-head { text-align: center; }
 .admin-session-roster .admin-roster-cell { align-items: center; text-align: center; }
@@ -1910,21 +1932,21 @@ input, textarea, select { font-family: var(--font); }
 /* 체크·번호·차수는 좁게 붙인다 — 뒤 칸(조사 O/X)에 폭을 넘긴다 */
 .admin-applicant-mgmt-roster .admin-roster-head,
 .admin-applicant-mgmt-roster .admin-roster-row {
-  min-width: 1224px;
+  min-width: 1312px;
   gap: 8px;
-  grid-template-columns: 28px 36px 40px 84px 96px 88px 1fr 96px 56px 78px 74px 132px 104px 60px;
+  grid-template-columns: 28px 36px 40px 84px 96px 88px 1fr 96px 56px 78px 74px 132px 104px 60px 80px;
 }
 /* 신청자 관리 전용 — 신청일 우측에 취소일 1칸 더 */
 .admin-applicant-mgmt-roster.has-cancel-col .admin-roster-head,
 .admin-applicant-mgmt-roster.has-cancel-col .admin-roster-row {
-  min-width: 1354px;
-  grid-template-columns: 28px 36px 40px 84px 96px 88px 1fr 96px 56px 78px 74px 132px 132px 104px 60px;
+  min-width: 1442px;
+  grid-template-columns: 28px 36px 40px 84px 96px 88px 1fr 96px 56px 78px 74px 132px 132px 104px 60px 80px;
 }
 /* 선발자 관리 전용 — 벌점 뒤에 만족도조사 · 사전 · 사후 O/X */
 .admin-applicant-mgmt-roster.has-survey-cols .admin-roster-head,
 .admin-applicant-mgmt-roster.has-survey-cols .admin-roster-row {
-  min-width: 1414px;
-  grid-template-columns: 28px 36px 40px 84px 96px 88px 1fr 96px 56px 78px 74px 132px 104px 60px 72px 48px 48px;
+  min-width: 1502px;
+  grid-template-columns: 28px 36px 40px 84px 96px 88px 1fr 96px 56px 78px 74px 132px 104px 60px 72px 48px 48px 80px;
 }
 /* 이름 칸 왼쪽 정렬은 shared/tableAlignment.css 의 .admin-name-cell 예외가 맡는다 */
 .admin-ox { font-style: normal; color: var(--color-text-tertiary, var(--color-text-secondary)); }

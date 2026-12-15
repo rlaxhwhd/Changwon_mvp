@@ -19,7 +19,7 @@ export const SESSION_TIMINGS: SessionTiming[] = ['오늘', '예정', '지남']
 export const SESSION_TIMING_CLASS: Record<SessionTiming, string> = {
   오늘: 'admin-chip-ok',
   예정: 'admin-chip-cancel',
-  지남: 'admin-chip-wait',
+  지남: 'admin-chip-danger',
 }
 
 export interface SessionRow {

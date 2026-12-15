@@ -10,9 +10,10 @@ import {
   LuArrowRight, LuBoxes, LuBriefcase, LuChartColumn, LuChartLine,
   LuCircleDot, LuClipboardCheck, LuFolderOpen, LuFrown, LuGraduationCap, LuIdCard,
   LuMessagesSquare, LuPencilRuler, LuRoute, LuRotateCw, LuSprout,
-  LuCheck, LuStar, LuX,
+  LuCheck, LuStar, LuX, LuNotebookPen,
 } from 'react-icons/lu'
-import { useEffect, useMemo, useState } from 'react'
+import { StudentNotePanel } from './StudentNotes'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { loadStudentDiagnoses } from '../../shared/diagnosisStore'
 import type { StaffRole } from '../data/schema/staff'
 import { attendanceLabel, categoryLabel, outcomeLabel, selectionLabel } from '../data/schema/program'
@@ -82,7 +83,7 @@ const PHASE_ICONS: Record<string, IconType> = {
   'fa-rotate': LuRotateCw,
 }
 
-export type TabKey = 'basic' | 'diagnosis' | 'counsel' | 'roadmap' | 'program' | 'gap' | 'growth' | 'portfolio' | 'star'
+export type TabKey = 'basic' | 'diagnosis' | 'counsel' | 'roadmap' | 'program' | 'gap' | 'growth' | 'portfolio' | 'star' | 'note'
 
 interface TabDef {
   key: TabKey
@@ -104,6 +105,8 @@ const TABS: TabDef[] = [
   { key: 'portfolio', label: '포트폴리오', icon: LuFolderOpen, psychAllowed: false },
   // 선발 트랙이라 미참여가 정상이다 — 탭은 늘 두고 안쪽에서 참여 여부를 밝힌다.
   { key: 'star', label: 'STAR 트랙', icon: LuStar, psychAllowed: false },
+  // 교직원 전용 특이사항 메모(206) — 작성은 상담 진행·상담일지·비교과 신청자/선발자 관리에서 한다.
+  { key: 'note', label: '특이사항 메모', icon: LuNotebookPen, psychAllowed: true },
 ]
 
 /** 시안 --result-color/--plan-color 등 인라인 커스텀 프로퍼티용 헬퍼 */
@@ -1085,6 +1088,10 @@ function StudentDetailContent({ studentId, role, headerAction, initialTab, couns
   const [tab, setTab] = useState<TabKey>(initialTab ?? visibleTabs[0]?.key ?? 'diagnosis')
   // 부모가 진입 탭을 바꾸면 따라간다 — 상담 완료 직후 로드맵 진행 탭으로 옮기는 데 쓴다.
   useEffect(() => { if (initialTab) setTab(initialTab) }, [initialTab])
+  // 목록의 「메모」 표시로 열면 메모 탭이 화면 아래에 있다 — 탭이 처음 그려질 때 한 번만 그 자리로 내려 준다.
+  const scrollToNote = useCallback((node: HTMLElement | null) => {
+    if (node && initialTab === 'note') node.scrollIntoView({ block: 'start' })
+  }, [initialTab])
   if (diagnosisLoading) return <p role="status">DB에서 학생 진단 이력을 조회 중입니다…</p>
   if (diagnosisError) return <p role="alert">{diagnosisError}</p>
 
@@ -1200,6 +1207,10 @@ function StudentDetailContent({ studentId, role, headerAction, initialTab, couns
       {activeTab === 'growth' && <GrowthTab student={student} />}
       {activeTab === 'portfolio' && <PortfolioTab student={student} />}
       {activeTab === 'star' && <StarTab student={student} />}
+      {activeTab === 'note' && <section className="admin-card" role="tabpanel"
+        ref={scrollToNote}>
+        <StudentNotePanel studentId={student.id} />
+      </section>}
     </div>
   )
 }

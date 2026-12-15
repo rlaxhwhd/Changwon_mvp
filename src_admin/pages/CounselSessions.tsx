@@ -1,13 +1,18 @@
 import { studentDisplayName } from '../../shared/studentDisplayName'
-import { LuArrowRight, LuCalendarCheck, LuCalendarClock, LuClock, LuFolderOpen, LuInfo, LuSearch, LuTriangleAlert } from 'react-icons/lu'
+import { LuArrowRight, LuFolderOpen, LuInfo, LuSearch, LuTrash2 } from 'react-icons/lu'
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
+import AdminModal from '../components/AdminModal'
 import EmptyState from '../components/EmptyState'
 import StudentDetailModal from '../components/StudentDetailModal'
 import { getActiveCounselor } from '../data/counselors'
-import { refreshCounselRequests } from '../data/counselRequests'
+import { refreshCounselRequests, rejectRequest } from '../data/counselRequests'
 import { getSessionMajors, getSessionRows, getSessionSummary, SESSION_TIMING_CLASS, SESSION_TIMINGS } from '../data/counselSessions'
-import type { SessionTiming } from '../data/counselSessions'
+import type { SessionRow, SessionTiming } from '../data/counselSessions'
+import { useAsyncAction } from '../../shared/useAsyncAction'
+import { StudentNoteMark } from '../components/StudentNotes'
+import { useStudentNoteCounts } from '../data/studentNotes'
+import type { TabKey } from '../components/StudentDetailView'
 import type { CounselRequestType } from '../data/schema/counselRequest'
 import { useStore } from '../../shared/useRoadmapStore'
 import { studentTypeClass } from '../data/studentRoster'
@@ -19,6 +24,41 @@ import { typeLabel } from '../../src_v2/data/careerProcess'
 // ─────────────────────────────────────────────────────────────────────────
 
 const ALL = '전체'
+
+/**
+ * 표의 「삭제」 — 행을 지우지 않고 기존 취소 처리(POST …/cancel)를 쓴다(2026-12-15 사용자 확정).
+ * 상태가 '취소'로 바뀌어 이 목록에서 빠지고, 사유는 처리 이력(counsel_event)에 남는다.
+ */
+function CancelSession({ row, onClose }: { row: SessionRow; onClose: () => void }) {
+  const action = useAsyncAction()
+  const [reason, setReason] = useState('')
+  const submit = () => action.run(async () => {
+    if (!reason.trim()) return
+    await rejectRequest(row.requestId, reason.trim())
+    onClose()
+  })
+  return (
+    <AdminModal title="상담 삭제" size="md" onClose={onClose}>
+      <div className="counsel-modal-action">
+        {action.error && <p role="alert">{action.error}</p>}
+        <p>
+          <strong>{studentDisplayName(row.studentName, row.studentId)}</strong> 학생의 {row.date} {row.time} 상담을 삭제합니다.
+          {' '}상담은 취소 처리되어 이 목록에서 빠지고, 학생에게도 취소로 보입니다.
+        </p>
+        <div className="counsel-request-detail-grid">
+          <label className="is-wide">
+            <span>삭제 사유 <em className="counsel-required">필수</em></span>
+            <textarea rows={2} value={reason} onChange={e => setReason(e.target.value)} placeholder="사유를 입력하세요. 처리 이력에 기록됩니다." />
+          </label>
+        </div>
+        <div className="counsel-request-detail-actions">
+          <button type="button" className="counsel-outline-btn" onClick={onClose}>닫기</button>
+          <button type="button" className="counsel-outline-btn is-danger" disabled={!reason.trim() || action.saving} onClick={submit}>삭제</button>
+        </div>
+      </div>
+    </AdminModal>
+  )
+}
 
 export default function CounselSessions() {
   const me = getActiveCounselor()
@@ -35,6 +75,10 @@ export default function CounselSessions() {
   const [type, setType] = useState<CounselRequestType | typeof ALL>(ALL)
   const [timing, setTiming] = useState<SessionTiming | typeof ALL>(ALL)
   const [infoId, setInfoId] = useState<string | null>(null)
+  const [infoTab, setInfoTab] = useState<TabKey | undefined>()
+  const [cancelRow, setCancelRow] = useState<SessionRow | null>(null)
+  const noteCounts = useStudentNoteCounts(rows.map(r => r.studentId))
+  const openInfo = (studentId: string, tab?: TabKey) => { setInfoTab(tab); setInfoId(studentId) }
 
   const list = useMemo(() => {
     const q = query.trim().toLowerCase()
@@ -70,28 +114,24 @@ export default function CounselSessions() {
 
       <div className="admin-stat-grid">
         <div className="admin-stat-card">
-          <span className="admin-stat-icon"><LuCalendarCheck /></span>
           <div className="admin-stat-body">
             <span className="admin-stat-label">진행 대상</span>
             <span className="admin-stat-value">{summary.total}<em>건</em></span>
           </div>
         </div>
         <div className="admin-stat-card">
-          <span className="admin-stat-icon info"><LuClock /></span>
           <div className="admin-stat-body">
             <span className="admin-stat-label">오늘</span>
             <span className="admin-stat-value">{summary.오늘}<em>건</em></span>
           </div>
         </div>
         <div className="admin-stat-card">
-          <span className="admin-stat-icon success"><LuCalendarClock /></span>
           <div className="admin-stat-body">
             <span className="admin-stat-label">예정</span>
             <span className="admin-stat-value">{summary.예정}<em>건</em></span>
           </div>
         </div>
         <div className="admin-stat-card">
-          <span className="admin-stat-icon accent"><LuTriangleAlert /></span>
           <div className="admin-stat-body">
             <span className="admin-stat-label">지난 일정 (처리 대기)</span>
             <span className="admin-stat-value">{summary.지남}<em>건</em></span>
@@ -148,6 +188,7 @@ export default function CounselSessions() {
               <span>상담 주제</span>
               <span>일정</span>
               <span>작업</span>
+              <span>삭제</span>
             </div>
             {list.map((r, index) => (
               <div className="admin-roster-row" key={r.requestId}>
@@ -155,10 +196,11 @@ export default function CounselSessions() {
                 <span className="admin-roster-cell">{r.date}</span>
                 <span className="admin-roster-cell"><small>{r.time || '—'}</small></span>
                 <span className="admin-roster-cell admin-name-cell">
-                  <button type="button" className="admin-inline-link" onClick={() => setInfoId(r.studentId)}>
+                  <button type="button" className="admin-inline-link" onClick={() => openInfo(r.studentId)}>
                     {studentDisplayName(r.studentName, r.studentId)}
                   </button>
                   <small>{r.studentNo}</small>
+                  <StudentNoteMark count={noteCounts[r.studentId]} onClick={() => openInfo(r.studentId, 'note')} />
                 </span>
                 <span className="admin-roster-cell">{r.studentMajor}</span>
                 <span className="admin-roster-cell">
@@ -174,13 +216,19 @@ export default function CounselSessions() {
                     상담 진행 <LuArrowRight />
                   </Link>
                 </span>
+                <span className="admin-roster-cell">
+                  <button type="button" className="admin-btn admin-btn-danger-ghost sm" onClick={() => setCancelRow(r)}>
+                    <LuTrash2 /> 삭제
+                  </button>
+                </span>
               </div>
             ))}
           </div>
         )}
       </section>
 
-      {infoId && <StudentDetailModal studentId={infoId} role={me.role} onClose={() => setInfoId(null)} />}
+      {infoId && <StudentDetailModal studentId={infoId} role={me.role} initialTab={infoTab} onClose={() => setInfoId(null)} />}
+      {cancelRow && <CancelSession row={cancelRow} onClose={() => setCancelRow(null)} />}
     </div>
   )
 }
