@@ -383,8 +383,8 @@ def check_metadata(meta_rows):
                 [(c['ORDINAL_POSITION'], c['COLUMN_NAME']) for c in got]:
             raise Abort('DRIFT_COLUMNS')
         for want, have in zip(expected, got):
-            if (have['DATA_TYPE'].lower() != want['DATA_TYPE'].lower()
-                    or map_pg_type(have['DATA_TYPE'], have['COLUMN_TYPE']) != want['pg_type']
+            # 2026-12-15: int→bigint 처럼 PG 매핑 타입이 같은 DATA_TYPE 변경은 사본에 영향이 없어 보고만 한다.
+            if (map_pg_type(have['DATA_TYPE'], have['COLUMN_TYPE']) != want['pg_type']
                     or _unsigned(have['COLUMN_TYPE']) != _unsigned(want['COLUMN_TYPE'])):
                 raise Abort('DRIFT_TYPE')
             if (have['COLUMN_TYPE'], have['IS_NULLABLE']) != (want['COLUMN_TYPE'], want['IS_NULLABLE']):
@@ -398,6 +398,7 @@ class Stager:
     def __init__(self, pg):
         self.pg, self.streamed, self.derived, self.json_bad = pg, {}, [], Counter()
         self.column_type_changes = 0
+        self.skipped_key_null = 0
 
     def metadata(self, meta_rows):
         self.column_type_changes = check_metadata(meta_rows)
@@ -421,6 +422,10 @@ class Stager:
                 if len(row) != len(columns):
                     raise Abort('VENDOR_COLUMNS')
                 if any(row[i] is None for i in keys):     # the stage inherits the copy's PK NOT NULL
+                    # 2026-12-15 사용자 결정: 신청번호 없는 신청 뷰 행(신청서 없는 옛 적립 757건)은 건너뛴다.
+                    if view == APPLICATION:
+                        self.skipped_key_null += 1
+                        continue
                     raise Abort('KEY_NULL')
                 for i in stamps:
                     # pymysql returns invalid dates such as 0000-00-00 as strings: never coerce or guess.
@@ -516,7 +521,7 @@ def stage_and_check(pg, vendor, expected_titles, registry=None):
     rows[POINTS] = len(points)
     report.update(academic_match(pg, students))
     report.update(viewRows={v: rows[v] for v in VENDOR_VIEWS}, jsonUnparsable=dict(sorted(stager.json_bad.items())),
-                  columnTypeChanges=stager.column_type_changes)
+                  columnTypeChanges=stager.column_type_changes, skippedApplicationIdNull=stager.skipped_key_null)
     if registry is not None:
         # Verify the original vendor snapshot first. Preserve test data before publication,
         # so its applications and scores never disappear between source commits.

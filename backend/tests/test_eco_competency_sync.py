@@ -315,8 +315,8 @@ def test_t4_f_key_rowdrop_and_drift_abort(pg, case, failure, code):
     metadata = None
     if case == 'dup_key':
         programs = [*programs, programs[0]]
-    elif case == 'null_key':
-        apps = [*apps, application(None, 'ecoX', skill=False)]
+    elif case == 'null_key':   # 프로그램 뷰 키 NULL 은 여전히 중단(신청 뷰는 건너뛰기 테스트 참고)
+        programs = [*programs, (None, *programs[0][1:])]
     elif case == 'zero':
         apps = []
     elif case == 'drop':
@@ -350,6 +350,16 @@ def test_t4_f_length_only_change_and_bad_json_are_reported_not_stopped(pg):
     result = publish(pg, programs, apps, metadata=meta(spec))
     assert result['published'] and result['columnTypeChanges'] == 1
     assert result['jsonUnparsable'] == {'essential_skills': 1}
+
+
+def test_application_null_key_rows_are_skipped_and_integer_widening_is_reported(pg):
+    # 2026-12-15: 신청번호 없는 옛 적립 행은 건너뛰고, int→bigint 는 중단하지 않는다.
+    base = random.randrange(10 ** 6, 10 ** 9)
+    programs, apps = dataset(base)
+    spec = drifted_spec(APPLICATION, A_COLS.index('program_id'), DATA_TYPE='bigint', COLUMN_TYPE='bigint(20)')
+    result = publish(pg, programs, [*apps, application(None, 'ecoX', skill=False)], metadata=meta(spec))
+    assert result['published'] and result['skippedApplicationIdNull'] == 1
+    assert result['viewRows'][APPLICATION] == len(apps)
 
 
 def test_t4_g_vendor_runs_exactly_the_six_statements(monkeypatch):
