@@ -1,5 +1,12 @@
 # 로컬 개발과 CentOS 배포
 
+## 2026-12-15 비교과 복제 NULL 신청번호·타입 변경 수정 서버 반영 대조 완료
+
+- 원격 dev `561b574`는 비교과 복제기와 관련 시험만 변경하며 API/웹/마이그레이션 변경은 없다. 신청 뷰의 NULL application_id 행을 제외하고 `skippedApplicationIdNull`로 집계하며 PG 매핑/unsigned가 동일한 업체 타입 변경을 허용한다. Astra는 다음 정기 실행 이미지 반영을 승인했다. 유효 원본 행 수가 이전의 80% 미만이면 중단하는 기존 보호는 유지되지만 개별 신청/점수 보존이나 별도의 제외 건수 상한을 보장하지 않는다.
+- 깨끗한 `561b574` Git 아카이브의 전용 Dockerfile로 로컬 `dreamcatch-sync:eco-keys-20261215`를 빌드했다. 서버 확인 결과 다른 세션이 이미 `dreamcatch-sync:eco-skipnull-20261215`를 예약 설정에 반영한 상태였다. 신뢰된 SSH 호스트 키로 접속하고 네트워크 없는 읽기 전용 uid10001 컨테이너에서 서버 이미지의 복제 스크립트4개 SHA256이 릴리스 원본과 모두 같음을 확인했다. 중복 이미지 전송·예약 설정 재교체는 하지 않았다.
+- 서버 실제 worker의 CLI help, 등록 파일 로드(테스트 계정6명/6표 기준값), runner의 registry 필수 마운트/옵션, 매일03:30KST·일요일 weekly/수강 포함 cron, crond active·flock 가용성을 확인했다. registry/runner/cron/env/compose는 확인 전후 바이트 그대로다. API `student-notes-20261215`·웹 `program-summary-20261215`·DB206 등 서비스는 유지했다.
+- 이번 작업은 업체 접속·즉시 수집/publish·DB 변경·브라우저/기능 시험을 실행하지 않았다. 실제 NULL 제외 건수와 새벽 게시 성공은 검증하지 않았다. 확인 기록·기존 설정 제한 권한 사본·Astra 승인·검증 manifest는 `/opt/dreamcatch/ai/eco-keys-20261215/`. 복제 이미지 복구는 향후 실행에만 영향을 주며 이미 커밋된 원본 복제 데이터를 되돌리지 않는다. Atlas 도구 미제공으로 공유 기억 조회·저장은 미수행이다.
+
 ## 2026-12-15 비교과 명단 줄바꿈·선발자 특이사항 집계 웹 배포 완료
 
 - 원격 dev의 `474dc37`·`1b5865c`를 깨끗한 `1b5865c` Git 아카이브로 빌드해 웹 `program-summary-20261215`에 배포했다. 비교과 명단의 대학명을 앞 5글자 뒤 한 번 줄바꿈하고, 선발자 관리의 특이사항 카드는 선발된 학생만 집계한다. 제품 변경은 `src_admin/pages/ProgramDetail.tsx` 한 파일이며 API/DB/의존성 변경은 없다.
