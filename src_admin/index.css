@@ -1861,7 +1861,10 @@ input, textarea, select { font-family: var(--font); }
 .admin-program-summary { display: flex; align-items: flex-start; gap: 16px; }
 .admin-program-summary-main { flex: 1; min-width: 0; }
 .admin-program-rates { display: flex; flex-shrink: 0; gap: 10px; }
-.admin-program-rates + .admin-program-summary-main .admin-stat-grid.compact { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+/* 신청자·선발·대기·탈락·특이사항 5장 — 폭을 줄이고 글자를 가운데 정렬(2026-12-15 사용자 지시) */
+.admin-program-rates + .admin-program-summary-main .admin-stat-grid.compact { grid-template-columns: repeat(5, 96px); justify-content: start; }
+.admin-program-summary-main .admin-stat-grid.compact .admin-stat-card { justify-content: center; }
+.admin-program-summary-main .admin-stat-grid.compact .admin-stat-body { align-items: center; text-align: center; }
 .admin-program-rate-card {
   box-sizing: border-box; width: 180px; height: 180px; padding: 12px;
   display: flex; flex-direction: column; align-items: center; justify-content: space-between;
