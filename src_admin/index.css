@@ -1932,6 +1932,7 @@ input, textarea, select { font-family: var(--font); }
 .admin-participant-roster { overflow-x: auto; margin-top: 14px; }
 .admin-participant-roster .admin-roster-row { cursor: default; }
 .admin-participant-roster .admin-roster-cell { white-space: nowrap; }
+.admin-participant-roster .admin-major-wrap { white-space: pre; }
 /* 열이 14~15개로 촘촘해 gap을 좁히고 중앙 정렬한다(다른 로스터와 동일 규약) */
 /* 체크·번호·차수는 좁게 붙인다 — 뒤 칸(조사 O/X)에 폭을 넘긴다 */
 .admin-applicant-mgmt-roster .admin-roster-head,

@@ -85,6 +85,18 @@ function RateCard({ label, rate, detail, tone }: { label: string; rate: number; 
   )
 }
 
+/** 신청자·선발자 표의 학과명 — 10글자마다 줄을 바꾼다(2026-12-15 사용자 지시). */
+function wrapEvery10(text?: string | null) {
+  if (!text) return text
+  const parts = Array.from(text).reduce<string[]>((acc, ch, i) => {
+    if (i % 10 === 0) acc.push('')
+    acc[acc.length - 1] += ch
+    return acc
+  }, [])
+  // 셀이 flex column 이라 조각마다 요소를 두면 줄 간격(gap)이 벌어진다 — 한 덩어리 안에서 줄을 바꾼다.
+  return <span className="admin-major-wrap">{parts.join('\n')}</span>
+}
+
 export default function ProgramDetail({ mode }: { mode: Mode }) {
   const navigate = useNavigate()
 
@@ -409,7 +421,7 @@ export default function ProgramDetail({ mode }: { mode: Mode }) {
                   </span>
                   <span className="admin-roster-cell">{studentNo}</span>
                   <span className="admin-roster-cell">{collegeOf(major)}</span>
-                  <span className="admin-roster-cell">{major}</span>
+                  <span className="admin-roster-cell">{wrapEvery10(major)}</span>
                   <span className="admin-roster-cell">
                     {studentType
                       ? <span className={studentTypeClass(studentType)}>{typeLabel(studentType)}</span>
