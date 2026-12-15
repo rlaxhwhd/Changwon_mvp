@@ -1,10 +1,12 @@
 import { studentDisplayName } from '../../shared/studentDisplayName'
 import { downloadProgramCertificate } from '../../shared/programCertificate'
 import {
-  LuCheck, LuCircleHelp, LuClipboardCheck, LuDownload,
+  LuCheck, LuClipboardCheck, LuDownload,
   LuInfo, LuPaperclip, LuSend, LuTrash2, LuUpload,
-  LuUser, LuUserCheck, LuUserPlus, LuUsers, LuUserX,
+  LuUser, LuUserCheck, LuUserPlus, LuUsers,
 } from 'react-icons/lu'
+import StudentDetailModal from '../components/StudentDetailModal'
+import { getActiveUser } from '../data/staff'
 import { useState } from 'react'
 import type { CSSProperties } from 'react'
 import { Link, useNavigate, useOutletContext } from 'react-router-dom'
@@ -128,6 +130,8 @@ export default function ProgramDetail({ mode }: { mode: Mode }) {
   // 신청자 관리는 상태(대기·선발·탈락·취소)와 관계없이 전체 신청을 보여 준다 — 선발돼도 남는다(2026-11-26, 운영 화면과 같다).
   const currentList = (mode === 'applicants' ? applicants : selectedList).filter(inRound)
   const noteCounts = useStudentNoteCounts(applicants.map(a => a.studentId))
+  // 이름을 누르면 학생 상세정보 모달(2026-12-15 사용자 지시).
+  const [infoId, setInfoId] = useState<string | null>(null)
   const addRound = rounds.length === 1 ? 1 : roundFilter
   const listLabel = mode === 'applicants' ? '신청자' : '선발자'
   const rates = programRates(selectedList)
@@ -236,28 +240,24 @@ export default function ProgramDetail({ mode }: { mode: Mode }) {
           <div className="admin-program-summary-main">
             <div className="admin-stat-grid compact">
               <div className="admin-stat-card">
-                <span className="admin-stat-icon"><LuUsers /></span>
                 <div className="admin-stat-body">
                   <span className="admin-stat-label">신청자</span>
                   <span className="admin-stat-value">{applicants.length}<em>명</em></span>
                 </div>
               </div>
               <div className="admin-stat-card">
-                <span className="admin-stat-icon success"><LuUserCheck /></span>
                 <div className="admin-stat-body">
                   <span className="admin-stat-label">선발</span>
                   <span className="admin-stat-value">{selectedList.length}<em>명</em></span>
                 </div>
               </div>
               <div className="admin-stat-card">
-                <span className="admin-stat-icon info"><LuCircleHelp /></span>
                 <div className="admin-stat-body">
                   <span className="admin-stat-label">대기</span>
                   <span className="admin-stat-value">{waitingCount}<em>명</em></span>
                 </div>
               </div>
               <div className="admin-stat-card">
-                <span className="admin-stat-icon accent"><LuUserX /></span>
                 <div className="admin-stat-body">
                   <span className="admin-stat-label">탈락</span>
                   <span className="admin-stat-value">{rejectedCount}<em>명</em></span>
@@ -416,7 +416,9 @@ export default function ProgramDetail({ mode }: { mode: Mode }) {
                   <span className="admin-roster-cell">{index + 1}</span>
                   <span className="admin-roster-cell">{a.round ?? 1}차</span>
                   <span className="admin-roster-cell admin-name-cell">
-                    <strong className="admin-name-fixed">{studentDisplayName(name, a.studentId)}</strong>
+                    <button type="button" className="admin-name-fixed admin-name-link" onClick={() => setInfoId(a.studentId)}>
+                      {studentDisplayName(name, a.studentId)}
+                    </button>
                     <StudentNoteMark studentId={a.studentId} studentName={studentDisplayName(name, a.studentId)} count={noteCounts[a.studentId]} />
                   </span>
                   <span className="admin-roster-cell">{studentNo}</span>
@@ -493,6 +495,7 @@ export default function ProgramDetail({ mode }: { mode: Mode }) {
       </section>
 
       {/* 신청자 직접 추가 — 집단상담 참여자 추가와 같은 학생 검색 피커를 쓴다. */}
+      {infoId && <StudentDetailModal studentId={infoId} role={getActiveUser().role} onClose={() => setInfoId(null)} />}
       {answerApplicant && <AdminModal title={`${answerApplicant.studentName} · 신청 시 추가정보`} onClose={() => setAnswerApplicant(null)}>
         {answerApplicant.applicationAnswers?.map(answer => <section key={answer.question.id}>
           <h3>{answer.question.question}</h3>

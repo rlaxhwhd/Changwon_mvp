@@ -1941,6 +1941,9 @@ input, textarea, select { font-family: var(--font); }
 .admin-participant-roster .admin-roster-row { cursor: default; }
 .admin-participant-roster .admin-roster-cell { white-space: nowrap; }
 .admin-participant-roster .admin-major-wrap { white-space: pre; }
+/* 이름 = 학생 상세정보 모달 링크 — 링크처럼 파란 글자, 마우스를 올리면 밑줄 */
+.admin-name-link { padding: 0; border: 0; background: none; font: inherit; font-weight: 700; color: var(--on-blue); cursor: pointer; text-align: left; }
+.admin-name-link:hover { text-decoration: underline; }
 /* 열이 14~15개로 촘촘해 gap을 좁히고 중앙 정렬한다(다른 로스터와 동일 규약) */
 /* 체크·번호·차수는 좁게 붙인다 — 뒤 칸(조사 O/X)에 폭을 넘긴다 */
 .admin-applicant-mgmt-roster .admin-roster-head,
