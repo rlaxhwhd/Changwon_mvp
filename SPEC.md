@@ -449,9 +449,9 @@ export function queryStudents(scope: AccessScope, params: ListParams): Promise<P
 
 | # | 기능 | 현행 | 상태 |
 |---|---|---|---|
-| S1 | 상담 신청 · 내역 | `CoVi010M`·`CoMs010L` | ✅ `/counsel/career`·`/psych`·`/record` — **게이트 밖이다.** 일반 진로·취업, 심리, 교수 상담은 진단 없이 바로 신청한다. 진단·유형 확정을 요구하는 것은 **CARE 7+ 연계 상담 하나뿐**이다 → `PROCESS.md` §2-1 |
+| S1 | 상담 신청 · 내역 | `CoVi010M`·`CoMs010L` | ✅ `/counsel/career`·`/professor`·`/record` — 교수 상담은 진단 없이 바로 신청한다. 진로·취업 두 트랙(CARE 7+·일반)은 진단 후 열린다 → `PROCESS.md` §2·§2-1. **심리상담은 2026-12-15 학생상담센터 사이트로 이관** — `/counsel/psych` 는 `/counsel/career` 로 돌려보내고, 상담 현황에도 심리 행을 돌려주지 않는다(`counsel.visibility`). 현재 유형이 T5면 진로·취업 두 트랙이 잠긴다(`PROCESS.md` §4) |
 | S2 | **상담 취소 · 취소사유** | `CoMsCancelPop` | ❌ 상담사측은 구현됨(§3-1-⑧), **학생측 경로 없음** |
-| S3 | **검사 신청** | `CoVi020M` | ✅ `/counsel/psych-test` — 상담과 별개 트랙인 심리검사 단독 신청 |
+| S3 | **검사 신청** | `CoVi020M` | ⛔ 2026-12-15 학생 화면에서 제거 — 심리검사 신청은 학생상담센터 사이트에서 한다. `/counsel/psych-test` 는 `/counsel/career` 로 돌려보낸다. 심리상담사의 「심리검사 현황」(기존 신청·결과 작성)은 유지 |
 | S4 | 지도교수 **온라인 상담**(게시판형) | `CoMs020L`·`030L`·`040L` | ✅ `/counsel/professor` 에서 온라인·오프라인을 골라 신청 |
 | S5 | 상담내역 인쇄 | `CoMs010Print` | ❌ |
 

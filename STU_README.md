@@ -82,7 +82,7 @@ index.html  ──(meta refresh)──▶  /v2
 | 라우트 | 페이지 | 내용 |
 |---|---|---|
 | `/counsel/career` | CareerCounsel | 진로취업상담 신청 |
-| `/counsel/psych` | PsychCounsel | 심리상담 신청 |
+| ~~`/counsel/psych`~~ | — | 2026-12-15 제거 — 심리상담·심리검사 신청은 학생상담센터 사이트로 이관(`/counsel/career` 로 리다이렉트) |
 | `/counsel/professor` | ProfessorCounsel | 지도교수상담 신청 (본인 학과 교수) |
 | `/counsel/record` | CounselStatus | 상담 현황 (기록·코멘트) |
 

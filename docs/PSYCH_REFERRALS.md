@@ -16,6 +16,8 @@
 
 ## C-5 진단 자동 연계 (2026-11-09)
 
+> **2026-12-15 C-5 폐지로 새 자동 연계는 더 생기지 않는다.** 기존 `psych_screening_referral` 행과 이 목록·처리 흐름은 남은 건 처리용으로 유지한다. T5 학생은 이제 진단 화면에서 학생상담센터(외부 사이트) 안내를 받는다 → `PROCESS.md` §4.
+
 C-5(PHQ-9·GAD-7) 평균이 10점 이상이면 학생이 제출하는 트랜잭션에서 `dc.psych_screening_referral`에 자동 연계가 쌓인다. 판정 기준은 [DIAGNOSIS_RESULT_CONTRACT.md](DIAGNOSIS_RESULT_CONTRACT.md)에 있다. 수동 연계와 다른 점은 다음과 같다.
 
 - 받는 상담사·연계 사유가 없다. `role_code='psych'` 심리상담사 **전원**에게 알림(`source_kind=PSYCH_SCREENING_REFERRAL`)을 보내고, 이 페이지의 「진단센터 연계 리스트」 카드에 표시한다. 진로취업상담사에게는 보이지 않는다.
