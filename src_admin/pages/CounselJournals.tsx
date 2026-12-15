@@ -9,7 +9,6 @@ import AdminModal from '../components/AdminModal'
 import EmptyState from '../components/EmptyState'
 import StudentDetailModal from '../components/StudentDetailModal'
 import { StudentNoteButton, StudentNoteMark } from '../components/StudentNotes'
-import type { TabKey } from '../components/StudentDetailView'
 import { useStudentNoteCounts } from '../data/studentNotes'
 import { getActiveCounselor, getActiveCounselorId } from '../data/counselors'
 import {
@@ -166,9 +165,7 @@ export default function CounselJournals() {
   const [enroll, setEnroll] = useState<EnrollStatus | typeof ALL>(ALL)
   const [writing, setWriting] = useState<JournalRow | null>(null)
   const [infoId, setInfoId] = useState<string | null>(null)
-  const [infoTab, setInfoTab] = useState<TabKey | undefined>()
   const noteCounts = useStudentNoteCounts(rows.map(r => r.studentId))
-  const openInfo = (studentId: string, tab?: TabKey) => { setInfoTab(tab); setInfoId(studentId) }
   const [checked, setChecked] = useState<Set<string>>(new Set())
   const [opened, setOpened] = useState<Set<string>>(new Set())
 
@@ -386,11 +383,11 @@ export default function CounselJournals() {
                     <span className="admin-roster-cell">{r.date}</span>
                     <span className="admin-roster-cell"><small>{r.time || '—'}</small></span>
                     <span className="admin-roster-cell admin-name-cell">
-                      <button type="button" className="admin-inline-link" onClick={() => openInfo(r.studentId)}>
+                      <button type="button" className="admin-inline-link" onClick={() => setInfoId(r.studentId)}>
                         {studentDisplayName(r.studentName, r.studentId)}
                       </button>
                       <small>{r.studentNo}</small>
-                      <StudentNoteMark count={noteCounts[r.studentId]} onClick={() => openInfo(r.studentId, 'note')} />
+                      <StudentNoteMark studentId={r.studentId} studentName={r.studentName} count={noteCounts[r.studentId]} />
                     </span>
                     <span className="admin-roster-cell">{r.studentMajor}</span>
                     <span className="admin-roster-cell">
@@ -453,7 +450,7 @@ export default function CounselJournals() {
         />}
         </CounselRecordContext>
       )}
-      {infoId && <StudentDetailModal studentId={infoId} role={me.role} initialTab={infoTab} onClose={() => setInfoId(null)} />}
+      {infoId && <StudentDetailModal studentId={infoId} role={me.role} onClose={() => setInfoId(null)} />}
     </div>
   )
 }

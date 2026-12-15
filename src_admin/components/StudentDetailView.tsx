@@ -10,10 +10,10 @@ import {
   LuArrowRight, LuBoxes, LuBriefcase, LuChartColumn, LuChartLine,
   LuCircleDot, LuClipboardCheck, LuFolderOpen, LuFrown, LuGraduationCap, LuIdCard,
   LuMessagesSquare, LuPencilRuler, LuRoute, LuRotateCw, LuSprout,
-  LuCheck, LuStar, LuX, LuNotebookPen,
+  LuCheck, LuStar, LuX,
 } from 'react-icons/lu'
-import { StudentNotePanel } from './StudentNotes'
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useStudentNoteDisclosure } from './StudentNotes'
+import { useEffect, useMemo, useState } from 'react'
 import { loadStudentDiagnoses } from '../../shared/diagnosisStore'
 import type { StaffRole } from '../data/schema/staff'
 import { attendanceLabel, categoryLabel, outcomeLabel, selectionLabel } from '../data/schema/program'
@@ -83,7 +83,7 @@ const PHASE_ICONS: Record<string, IconType> = {
   'fa-rotate': LuRotateCw,
 }
 
-export type TabKey = 'basic' | 'diagnosis' | 'counsel' | 'roadmap' | 'program' | 'gap' | 'growth' | 'portfolio' | 'star' | 'note'
+export type TabKey = 'basic' | 'diagnosis' | 'counsel' | 'roadmap' | 'program' | 'gap' | 'growth' | 'portfolio' | 'star'
 
 interface TabDef {
   key: TabKey
@@ -105,8 +105,6 @@ const TABS: TabDef[] = [
   { key: 'portfolio', label: '포트폴리오', icon: LuFolderOpen, psychAllowed: false },
   // 선발 트랙이라 미참여가 정상이다 — 탭은 늘 두고 안쪽에서 참여 여부를 밝힌다.
   { key: 'star', label: 'STAR 트랙', icon: LuStar, psychAllowed: false },
-  // 교직원 전용 특이사항 메모(206) — 작성은 상담 진행·상담일지·비교과 신청자/선발자 관리에서 한다.
-  { key: 'note', label: '특이사항 메모', icon: LuNotebookPen, psychAllowed: true },
 ]
 
 /** 시안 --result-color/--plan-color 등 인라인 커스텀 프로퍼티용 헬퍼 */
@@ -1023,7 +1021,9 @@ function academicAddress(data: AcademicStudentDetail): string {
   return [data.postCode ? `(${data.postCode})` : '', data.address ?? ''].filter(Boolean).join(' ')
 }
 
-function AcademicStudentHeader({ data, action }: { data: AcademicStudentDetail; action?: ReactNode }) {
+function AcademicStudentHeader({ data, action, note }: {
+  data: AcademicStudentDetail; action?: ReactNode; note?: { toggle: ReactNode; panel: ReactNode }
+}) {
   const address = academicAddress(data)
   return <>
     <header className="admin-page-head">
@@ -1032,9 +1032,11 @@ function AcademicStudentHeader({ data, action }: { data: AcademicStudentDetail; 
         <span className={studentTypeClass(data.studentType)}>
           {data.studentType && <b>{data.studentType}</b>}{typeLabel(data.studentType)}
         </span>
+        {note?.toggle}
       </div>
       {action}
     </header>
+    {note?.panel}
     {/* 인적사항 — 현행 포트폴리오 화면 배치(증명사진 왼쪽(0025) / 성명·학번 / 주소 / 생년월일·성별 / 핸드폰·이메일).
         집전화는 현행 화면처럼 넣지 않는다(2026-11-27 사용자 지시). 학적 값·외국인 여부는 「기본사항」 탭. */}
     <div className="sdv-person">
@@ -1088,10 +1090,8 @@ function StudentDetailContent({ studentId, role, headerAction, initialTab, couns
   const [tab, setTab] = useState<TabKey>(initialTab ?? visibleTabs[0]?.key ?? 'diagnosis')
   // 부모가 진입 탭을 바꾸면 따라간다 — 상담 완료 직후 로드맵 진행 탭으로 옮기는 데 쓴다.
   useEffect(() => { if (initialTab) setTab(initialTab) }, [initialTab])
-  // 목록의 「메모」 표시로 열면 메모 탭이 화면 아래에 있다 — 탭이 처음 그려질 때 한 번만 그 자리로 내려 준다.
-  const scrollToNote = useCallback((node: HTMLElement | null) => {
-    if (node && initialTab === 'note') node.scrollIntoView({ block: 'start' })
-  }, [initialTab])
+  // 특이사항 메모(206) — 이름·진단유형 오른쪽 펼침 버튼, 메모가 있으면 처음부터 펼쳐 둔다(2026-12-15).
+  const note = useStudentNoteDisclosure(profile?.id ?? studentId)
   if (diagnosisLoading) return <p role="status">DB에서 학생 진단 이력을 조회 중입니다…</p>
   if (diagnosisError) return <p role="alert">{diagnosisError}</p>
 
@@ -1168,13 +1168,15 @@ function StudentDetailContent({ studentId, role, headerAction, initialTab, couns
 
   return (
     <div className="sdv">
-      {academicData ? <AcademicStudentHeader data={academicData} action={headerAction} /> : <>
+      {academicData ? <AcademicStudentHeader data={academicData} action={headerAction} note={note} /> : <>
       <header className="admin-page-head">
         <div className="admin-detail-id">
           <h1 className="admin-page-title">{studentDisplayName(student.name, student.id)}</h1>
+          {note.toggle}
         </div>
         {headerAction}
       </header>
+      {note.panel}
 
       {/* 학적 기본값은 한 행 표로 읽는다 — 가운뎃점으로 이어 붙이면 항목 경계가 사라진다. */}
       <dl className="sdv-idbar">
@@ -1207,10 +1209,6 @@ function StudentDetailContent({ studentId, role, headerAction, initialTab, couns
       {activeTab === 'growth' && <GrowthTab student={student} />}
       {activeTab === 'portfolio' && <PortfolioTab student={student} />}
       {activeTab === 'star' && <StarTab student={student} />}
-      {activeTab === 'note' && <section className="admin-card" role="tabpanel"
-        ref={scrollToNote}>
-        <StudentNotePanel studentId={student.id} />
-      </section>}
     </div>
   )
 }

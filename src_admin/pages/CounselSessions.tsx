@@ -12,7 +12,6 @@ import type { SessionRow, SessionTiming } from '../data/counselSessions'
 import { useAsyncAction } from '../../shared/useAsyncAction'
 import { StudentNoteMark } from '../components/StudentNotes'
 import { useStudentNoteCounts } from '../data/studentNotes'
-import type { TabKey } from '../components/StudentDetailView'
 import type { CounselRequestType } from '../data/schema/counselRequest'
 import { useStore } from '../../shared/useRoadmapStore'
 import { studentTypeClass } from '../data/studentRoster'
@@ -75,10 +74,8 @@ export default function CounselSessions() {
   const [type, setType] = useState<CounselRequestType | typeof ALL>(ALL)
   const [timing, setTiming] = useState<SessionTiming | typeof ALL>(ALL)
   const [infoId, setInfoId] = useState<string | null>(null)
-  const [infoTab, setInfoTab] = useState<TabKey | undefined>()
   const [cancelRow, setCancelRow] = useState<SessionRow | null>(null)
   const noteCounts = useStudentNoteCounts(rows.map(r => r.studentId))
-  const openInfo = (studentId: string, tab?: TabKey) => { setInfoTab(tab); setInfoId(studentId) }
 
   const list = useMemo(() => {
     const q = query.trim().toLowerCase()
@@ -196,11 +193,11 @@ export default function CounselSessions() {
                 <span className="admin-roster-cell">{r.date}</span>
                 <span className="admin-roster-cell"><small>{r.time || '—'}</small></span>
                 <span className="admin-roster-cell admin-name-cell">
-                  <button type="button" className="admin-inline-link" onClick={() => openInfo(r.studentId)}>
+                  <button type="button" className="admin-inline-link" onClick={() => setInfoId(r.studentId)}>
                     {studentDisplayName(r.studentName, r.studentId)}
                   </button>
                   <small>{r.studentNo}</small>
-                  <StudentNoteMark count={noteCounts[r.studentId]} onClick={() => openInfo(r.studentId, 'note')} />
+                  <StudentNoteMark studentId={r.studentId} studentName={r.studentName} count={noteCounts[r.studentId]} />
                 </span>
                 <span className="admin-roster-cell">{r.studentMajor}</span>
                 <span className="admin-roster-cell">
@@ -227,7 +224,7 @@ export default function CounselSessions() {
         )}
       </section>
 
-      {infoId && <StudentDetailModal studentId={infoId} role={me.role} initialTab={infoTab} onClose={() => setInfoId(null)} />}
+      {infoId && <StudentDetailModal studentId={infoId} role={me.role} onClose={() => setInfoId(null)} />}
       {cancelRow && <CancelSession row={cancelRow} onClose={() => setCancelRow(null)} />}
     </div>
   )

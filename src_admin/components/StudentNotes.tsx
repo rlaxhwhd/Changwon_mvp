@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { LuNotebookPen } from 'react-icons/lu'
+import { LuChevronDown, LuChevronUp, LuNotebookPen } from 'react-icons/lu'
 import AdminModal from './AdminModal'
 import { useAsyncAction } from '../../shared/useAsyncAction'
 import { useStore } from '../../shared/useRoadmapStore'
@@ -54,14 +54,19 @@ function NoteItem({ note, canEdit }: { note: StudentNote; canEdit: boolean }) {
 
 /**
  * 한 학생의 메모 목록. context 를 주면 그 화면을 출처로 새 메모를 쓰는 칸이 위에 붙는다.
- * 학생 상세 모달 탭은 context 없이 읽기·수정·삭제만 한다.
+ * 목록의 「메모 N」 팝업은 context 없이 읽기·수정·삭제만 한다.
  */
 export function StudentNotePanel({ studentId, context }: { studentId: string; context?: StudentNoteContext }) {
+  return <NotePanelBody studentId={studentId} context={context} state={useStudentNotes(studentId)} />
+}
+
+type NotesState = { data: { items: StudentNote[]; canEdit: boolean } | null; loadError: string }
+
+/** 한 학생의 메모를 읽는다 — 같은 브라우저에서 쓰거나 고치면 STUDENT_NOTES_EVENT 로 다시 읽는다. */
+function useStudentNotes(studentId: string): NotesState {
   const revision = useStore(STUDENT_NOTES_EVENT)
-  const [data, setData] = useState<{ items: StudentNote[]; canEdit: boolean } | null>(null)
+  const [data, setData] = useState<NotesState['data']>(null)
   const [loadError, setLoadError] = useState('')
-  const [body, setBody] = useState('')
-  const action = useAsyncAction()
   useEffect(() => {
     let live = true
     setLoadError('')
@@ -70,6 +75,12 @@ export function StudentNotePanel({ studentId, context }: { studentId: string; co
       .catch(e => { if (live) setLoadError(e instanceof Error ? e.message : '메모를 불러오지 못했습니다.') })
     return () => { live = false }
   }, [studentId, revision])
+  return { data, loadError }
+}
+
+function NotePanelBody({ studentId, context, state: { data, loadError } }: { studentId: string; context?: StudentNoteContext; state: NotesState }) {
+  const [body, setBody] = useState('')
+  const action = useAsyncAction()
   const submit = () => action.run(async () => {
     if (!context || !body.trim()) return
     await createStudentNote(studentId, body.trim(), context)
@@ -114,12 +125,44 @@ export function StudentNoteButton({ studentId, studentName, context, label = '�
   )
 }
 
-/** 목록 표시 — 메모가 있는 학생에게만 붙는다. 누르면 학생 상세의 메모 탭을 연다. */
-export function StudentNoteMark({ count, onClick }: { count?: number; onClick: () => void }) {
+/** 목록 표시 — 메모가 있는 학생에게만 붙는다. 누르면 메모 내용만 팝업으로 띄운다(2026-12-15). */
+export function StudentNoteMark({ studentId, studentName, count }: { studentId: string; studentName: string; count?: number }) {
+  const [open, setOpen] = useState(false)
   if (!count) return null
   return (
-    <button type="button" className="admin-chip admin-chip-danger student-note-mark" onClick={onClick} title="특이사항 메모 보기">
-      메모 {count}
+    <>
+      <button type="button" className="admin-chip admin-chip-danger student-note-mark" onClick={() => setOpen(true)} title="특이사항 메모 보기">
+        메모 {count}
+      </button>
+      {open && (
+        <AdminModal title={`${studentName} · 특이사항 메모`} size="md" onClose={() => setOpen(false)}>
+          <StudentNotePanel studentId={studentId} />
+        </AdminModal>
+      )}
+    </>
+  )
+}
+
+/**
+ * 학생 상세 머리의 「메모 보기」 펼침 — toggle 은 이름·진단유형 오른쪽, panel 은 머리 아래에 둔다.
+ * 메모가 있는 학생은 처음 열 때 펼쳐져 있고, 누르면 접힌다. 이후 메모를 쓰거나 지워도 사용자가 고른 상태를 유지한다.
+ */
+export function useStudentNoteDisclosure(studentId: string) {
+  const state = useStudentNotes(studentId)
+  const [open, setOpen] = useState<boolean | null>(null)
+  const count = state.data?.items.length ?? 0
+  const expanded = open ?? (state.data ? count > 0 : false)
+  const toggle = (
+    <button type="button" className={`admin-btn sm student-note-toggle${count ? ' has-notes' : ''}`}
+      aria-expanded={expanded} aria-controls="student-note-disclosure" onClick={() => setOpen(!expanded)}>
+      <LuNotebookPen /> {expanded ? '메모 접기' : '메모 보기'}{count > 0 && <b>{count}</b>}
+      {expanded ? <LuChevronUp /> : <LuChevronDown />}
     </button>
   )
+  const panel = expanded
+    ? <section id="student-note-disclosure" className="admin-card student-note-disclosure" aria-label="특이사항 메모">
+        <NotePanelBody studentId={studentId} state={state} />
+      </section>
+    : null
+  return { toggle, panel }
 }
