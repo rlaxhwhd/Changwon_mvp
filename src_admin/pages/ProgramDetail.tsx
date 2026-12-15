@@ -87,11 +87,18 @@ function RateCard({ label, rate, detail, tone }: { label: string; rate: number; 
   )
 }
 
-/** 신청자·선발자 표의 학과명 — 10글자마다 줄을 바꾼다(2026-12-15 사용자 지시). */
-function wrapEvery10(text?: string | null) {
+/**
+ * 신청자·선발자 표의 줄바꿈(2026-12-15 사용자 지시) — 학과명은 10글자마다,
+ * 대학명은 앞 5글자 뒤에서 한 번만 바꾼다(「글로컬첨단 / 과학기술대학」 — 끝 한 글자만 따로 떨어지지 않게).
+ */
+function wrapEvery(text: string | null | undefined, n: number, once = false) {
   if (!text) return text
+  if (once) {
+    const chars = Array.from(text)
+    return chars.length > n ? <span className="admin-major-wrap">{chars.slice(0, n).join('') + '\n' + chars.slice(n).join('')}</span> : text
+  }
   const parts = Array.from(text).reduce<string[]>((acc, ch, i) => {
-    if (i % 10 === 0) acc.push('')
+    if (i % n === 0) acc.push('')
     acc[acc.length - 1] += ch
     return acc
   }, [])
@@ -429,8 +436,8 @@ export default function ProgramDetail({ mode }: { mode: Mode }) {
                     <StudentNoteMark studentId={a.studentId} studentName={studentDisplayName(name, a.studentId)} count={noteCounts[a.studentId]} />
                   </span>
                   <span className="admin-roster-cell">{studentNo}</span>
-                  <span className="admin-roster-cell">{collegeOf(major)}</span>
-                  <span className="admin-roster-cell">{wrapEvery10(major)}</span>
+                  <span className="admin-roster-cell">{wrapEvery(collegeOf(major), 5, true)}</span>
+                  <span className="admin-roster-cell">{wrapEvery(major, 10)}</span>
                   <span className="admin-roster-cell">
                     {studentType
                       ? <span className={studentTypeClass(studentType)}>{typeLabel(studentType)}</span>
