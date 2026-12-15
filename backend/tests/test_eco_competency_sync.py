@@ -352,14 +352,21 @@ def test_t4_f_length_only_change_and_bad_json_are_reported_not_stopped(pg):
     assert result['jsonUnparsable'] == {'essential_skills': 1}
 
 
-def test_application_null_key_rows_are_skipped_and_integer_widening_is_reported(pg):
-    # 2026-12-15: 신청번호 없는 옛 적립 행은 건너뛰고, int→bigint 는 중단하지 않는다.
+def test_application_null_key_rows_get_stable_synthetic_keys_and_integer_widening_is_reported(pg):
+    # 2026-12-15: 신청번호 없는 옛 적립 행은 학생·프로그램·주제로 만든 음수 키로 점수까지 싣는다.
+    # 셋 중 하나가 없으면 건너뛴다. int→bigint 는 중단하지 않는다.
     base = random.randrange(10 ** 6, 10 ** 9)
     programs, apps = dataset(base)
     spec = drifted_spec(APPLICATION, A_COLS.index('program_id'), DATA_TYPE='bigint', COLUMN_TYPE='bigint(20)')
-    result = publish(pg, programs, [*apps, application(None, 'ecoX', skill=False)], metadata=meta(spec))
-    assert result['published'] and result['skippedApplicationIdNull'] == 1
-    assert result['viewRows'][APPLICATION] == len(apps)
+    legacy = application(None, 'ecoS0001', status=None, completed=None, applied_at=None, program_id=9, topic_id=9)
+    no_topic = application(None, 'ecoS0001', skill=False, topic_id=None)
+    for _ in range(2):   # 다시 받아도 같은 키 — 두 번째는 변경 0
+        result = publish(pg, programs, [*apps, legacy, no_topic], metadata=meta(spec))
+        assert result['published'] and result['syntheticApplicationIds'] == 1
+        assert result['skippedApplicationIdNull'] == 1
+        assert result['viewRows'][APPLICATION] == len(apps) + 1
+    keys = pg.execute('SELECT application_id FROM eco.roadmap_application_skill_point WHERE application_id < 0').fetchall()
+    assert len(keys) == 1
 
 
 def test_t4_g_vendor_runs_exactly_the_six_statements(monkeypatch):

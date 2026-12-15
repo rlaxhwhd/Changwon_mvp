@@ -24,6 +24,7 @@ import argparse
 from collections import Counter
 from datetime import date, datetime, timezone
 from decimal import Decimal
+import hashlib
 import json
 from pathlib import Path
 import re
@@ -399,6 +400,7 @@ class Stager:
         self.pg, self.streamed, self.derived, self.json_bad = pg, {}, [], Counter()
         self.column_type_changes = 0
         self.skipped_key_null = 0
+        self.synthetic_keys = 0
 
     def metadata(self, meta_rows):
         self.column_type_changes = check_metadata(meta_rows)
@@ -422,11 +424,19 @@ class Stager:
                 if len(row) != len(columns):
                     raise Abort('VENDOR_COLUMNS')
                 if any(row[i] is None for i in keys):     # the stage inherits the copy's PK NOT NULL
-                    # 2026-12-15 사용자 결정: 신청번호 없는 신청 뷰 행(신청서 없는 옛 적립 757건)은 건너뛴다.
-                    if view == APPLICATION:
+                    # 2026-12-15 사용자 결정: 신청번호 없는 옛 적립 행(신청서 없이 점수만)도 점수에 넣는다.
+                    # 학생·프로그램·주제로 고정 음수 키를 만든다(실제 신청번호는 양수라 겹치지 않고, 매일 같은 값).
+                    # 셋 중 하나라도 없으면 키를 만들 수 없어 건너뛴다. 합성 키끼리 겹치면 KEY_DUPLICATE 로 중단된다.
+                    if view != APPLICATION:
+                        raise Abort('KEY_NULL')
+                    ident = tuple(row[columns.index(c)] for c in ('student_id', 'program_id', 'topic_id'))
+                    if any(v is None for v in ident):
                         self.skipped_key_null += 1
                         continue
-                    raise Abort('KEY_NULL')
+                    digest = hashlib.sha256('|'.join(map(str, ident)).encode()).hexdigest()
+                    row = list(row)
+                    row[keys[0]] = -(int(digest[:15], 16) + 1)
+                    self.synthetic_keys += 1
                 for i in stamps:
                     # pymysql returns invalid dates such as 0000-00-00 as strings: never coerce or guess.
                     if row[i] is not None and not isinstance(row[i], datetime):
@@ -521,7 +531,8 @@ def stage_and_check(pg, vendor, expected_titles, registry=None):
     rows[POINTS] = len(points)
     report.update(academic_match(pg, students))
     report.update(viewRows={v: rows[v] for v in VENDOR_VIEWS}, jsonUnparsable=dict(sorted(stager.json_bad.items())),
-                  columnTypeChanges=stager.column_type_changes, skippedApplicationIdNull=stager.skipped_key_null)
+                  columnTypeChanges=stager.column_type_changes, skippedApplicationIdNull=stager.skipped_key_null,
+                  syntheticApplicationIds=stager.synthetic_keys)
     if registry is not None:
         # Verify the original vendor snapshot first. Preserve test data before publication,
         # so its applications and scores never disappear between source commits.
