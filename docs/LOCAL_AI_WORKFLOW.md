@@ -1,5 +1,12 @@
 # 로컬 개발과 CentOS 배포
 
+## 2026-12-15 비교과 명단 줄바꿈·선발자 특이사항 집계 웹 배포 완료
+
+- 원격 dev의 `474dc37`·`1b5865c`를 깨끗한 `1b5865c` Git 아카이브로 빌드해 웹 `program-summary-20261215`에 배포했다. 비교과 명단의 대학명을 앞 5글자 뒤 한 번 줄바꿈하고, 선발자 관리의 특이사항 카드는 선발된 학생만 집계한다. 제품 변경은 `src_admin/pages/ProgramDetail.tsx` 한 파일이며 API/DB/의존성 변경은 없다.
+- 타입/Vite 빌드 후 동일 웹을 로컬 Docker에 반영했다. `npm run docker:up -- --no-build`로 백업(`local-before-migrate-20261215030150040.dump`)·206 no-op·healthy를 확인했다. 릴리스의 API92파일·206 SQL 체크섬은 직전 검증된 서버 릴리스와 동일하다. 서버는 웹만 교체하고 API `student-notes-20261215`·DB206·나머지 모든 컨테이너 이미지를 유지했다.
+- 서버 웹 healthy·nginx 문법·실제 Plus 두 경로·호스트 template 바이트 보존·admin/v2/plus HTML SHA 일치를 확인했다. 기존 지시대로 기능/화면 테스트는 생략했다. 업무 데이터·비밀·복제 설정 변경, 서버 종료, 이미지 정리는 하지 않았다.
+- compose/template 원본·이미지 목록·산출물/manifest는 `/opt/dreamcatch/ai/program-summary-20261215/`. 웹 archive SHA256 `958d434b7af5c0039e18dfae29498551324f548e0a93529b8509e874944dea3f`, 서버 웹 image `7ede51bad5e3`. 복구는 보존 compose의 웹 `student-notes-20261215`만 사용한다. Atlas 도구 미제공으로 공유 기억 조회·저장은 미수행이다.
+
 ## 2026-12-15 학생 특이사항 메모·상담/비교과 관리 API/웹/DB 배포 완료
 
 - 원격 dev의 `f4bf84a`~`717baa9` 6커밋을 깨끗한 `717baa9` Git 아카이브로 빌드해 API/웹 `student-notes-20261215`에 배포했다. 학생 특이사항 메모 작성/상담사 수정·소프트 삭제·변경 이력, 메모 표시/레이어 팝업, 상담 목록의 기존 취소 API 연결, 비교과 신청/선발 학생 상세 연결·학과 줄바꿈·요약 카드 변경을 포함한다.
