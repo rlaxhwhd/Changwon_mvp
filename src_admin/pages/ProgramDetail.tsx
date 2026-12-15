@@ -270,11 +270,12 @@ export default function ProgramDetail({ mode }: { mode: Mode }) {
                   <span className="admin-stat-value">{rejectedCount}<em>명</em></span>
                 </div>
               </div>
-              {/* 특이사항 메모(206)가 있는 신청 학생 수 — 목록의 「메모 N」 표시와 같은 집계(summary 1회)를 센다. */}
+              {/* 특이사항 메모(206)가 있는 학생 수 — 신청자 관리는 신청자 전체, 선발자 관리는 선발된 학생만(2026-12-15).
+                  목록의 「메모 N」 표시와 같은 집계(summary 1회)를 센다. */}
               <div className="admin-stat-card">
                 <div className="admin-stat-body">
                   <span className="admin-stat-label">특이사항</span>
-                  <span className="admin-stat-value">{applicants.filter(a => noteCounts[a.studentId]).length}<em>명</em></span>
+                  <span className="admin-stat-value">{(mode === 'selected' ? selectedList : applicants).filter(a => noteCounts[a.studentId]).length}<em>명</em></span>
                 </div>
               </div>
             </div>
