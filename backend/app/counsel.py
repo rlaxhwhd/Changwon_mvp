@@ -77,7 +77,9 @@ class Action(BaseModel):
 
 def visibility(user):
     if user['kind']=='STUDENT':
-        return 'r.student_uid=%s',[user['intg_uid']]
+        # 심리상담·심리검사는 학생상담센터(외부 사이트)로 옮겨 학생 화면에서 모두 뺀다(2026-12-15 사용자 확정).
+        # 기존 심리 기록은 심리상담사 화면에만 남는다.
+        return "r.student_uid=%s AND r.legacy_type<>'심리'",[user['intg_uid']]
     kind=user['profile'].get('role')
     # 심리상담사와 진로취업상담사는 서로의 상담(신청·일지·기록)을 보지 않는다(2026-10-21 사용자 지시).
     # 진로취업상담사는 교수상담 실적을 포함해 심리 외 전체를 계속 본다.
@@ -174,6 +176,8 @@ def care_gate(conn,uid):
     if not row:
         raise HTTPException(409,'핵심 진단과 유형 확정이 필요합니다.')
     if reasons:
+        if reasons[0]['code']=='PSYCH_CENTER_TYPE':
+            raise HTTPException(409,reasons[0]['message'])
         raise HTTPException(409,'핵심 진단과 유형별 후속 진단을 완료해야 합니다.')
     return row
 
@@ -292,6 +296,8 @@ def request_detail(request_id:str,user=Depends(principal, scope='function'),conn
 def create(body:CreateRequest,idempotency_key:str=Header(min_length=8,max_length=200),user=Depends(principal, scope='function'),conn=Depends(connection, scope='function')):
     if user['kind']!='STUDENT':
         raise HTTPException(403,'학생 본인만 신청할 수 있습니다.')
+    if body.type=='심리':
+        raise HTTPException(403,'심리상담·심리검사는 학생상담센터에서 신청해 주세요.')
     route='POST /counsel-requests'
     digest=hashlib.sha256(body.model_dump_json().encode()).hexdigest()
     conn.execute('SELECT pg_advisory_xact_lock(hashtextextended(%s,0))',(user['intg_uid']+route+idempotency_key,))

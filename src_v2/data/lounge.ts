@@ -4,7 +4,7 @@ import type { StudentStat } from '../components/StudentStatCards'
 import { getStageAccess } from './careerProcess'
 import { getDiagnosisCardViews, getPipelineState } from './pipeline'
 import { getStudentCounselRequests, type StudentData } from './students'
-import { counselBucketChannels } from './counselTrack'
+import { counselBucketChannels, isCardCounsel } from './counselTrack'
 import { questLevelStat, type QuestDashboard } from '../../shared/quests'
 
 /** All records come from authenticated PostgreSQL API stores. */
@@ -12,7 +12,7 @@ export function getLoungeData(student: StudentData, quest: QuestDashboard | null
   const diagnosis = getDiagnosisCardViews(student)
   const done = diagnosis.filter(c => c.status === 'done').length
   const requests = getStudentCounselRequests(student.id)
-  const active = requests.filter(r => r.status !== '취소')
+  const active = requests.filter(r => r.status !== '취소' && isCardCounsel(r))
   const access = getStageAccess(getPipelineState(student))
   const plan = roadmapEnvelope(student.id)?.roadmap
   const roadmap = plan?.confirmed ? plan : null

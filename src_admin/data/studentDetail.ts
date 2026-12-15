@@ -27,7 +27,7 @@ import { getPrograms } from './programs'
 import type { ProgramApplicant } from './schema/program'
 import { getStudentRoadmap, getRoadmapProgress } from './roadmap'
 import { counselRequests } from '../../shared/counselStore'
-import { counselBucketChannels } from '../../src_v2/data/counselTrack'
+import { counselBucketChannels, isCardCounsel } from '../../src_v2/data/counselTrack'
 
 // ── ① 역량 레이더 (5대 핵심역량 카드) ──────────────────────────────────────
 // 학생 홈과 같은 공용 패널(src_v2/components/CoreCompetencyPanel)이 src_v2/data/competency 를
@@ -296,7 +296,7 @@ export function getStudentStatCards(student: StudentData, type: StudentType | nu
   // 서버 DTO(shared/counselStore)에서 이 학생의 신청을 읽고 취소 건을 뺀 뒤,
   // 갈래(일반 · CARE 7+ · 기타)는 counselTrack 한 곳의 판정을 쓴다.
   // 예전처럼 getCounselOverview 총계를 쓰면 취소 건이 섞여 라운지와 숫자가 어긋난다.
-  const counselRows = counselRequests().filter(r => r.studentId === student.id && r.status !== '취소')
+  const counselRows = counselRequests().filter(r => r.studentId === student.id && r.status !== '취소' && isCardCounsel(r))
   const counselTotal = counselRows.length
   const counselDone = counselRows.filter(r => r.status === '완료').length
   const roadmap = getStudentRoadmap(student.id)

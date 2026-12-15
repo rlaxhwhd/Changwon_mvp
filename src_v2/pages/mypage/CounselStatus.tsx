@@ -34,6 +34,7 @@ export default function CounselStatus() {
       time: r.slot?.start ?? '',
     }
   })
-  return <div className="student-history"><CounselHistory rows={rows} pageSizes={[5, 10, 20, 50]} onCancel={cancelCounselRequest}
+  // 심리상담 행은 서버가 학생에게 돌려주지 않는다(counsel.visibility) — 필터에서도 뺀다.
+  return <div className="student-history"><CounselHistory rows={rows} pageSizes={[5, 10, 20, 50]} onCancel={cancelCounselRequest} types={['진로취업', '교수']}
     mainFooter={<AiCommentCard studentId={getActiveStudentId()} kind="counsel" readOnly />} /></div>
 }

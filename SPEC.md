@@ -460,7 +460,7 @@ export function queryStudents(scope: AccessScope, params: ListParams): Promise<P
 | # | 기능 | 현행 | 상태 |
 |---|---|---|---|
 | S6 | 진단 결과 열람 | `CaMsDm010R` | ✅ `/diagnosis/employment` |
-| S7 | **진단검사 응시** | `CaMsDm010D` | ✅ C-CORE·C2~C4 는 외부 검사 사이트(HRTest)로 이동해 응시하고 결과를 가져온다. C5 는 `/diagnosis/c5` 에서 응시 |
+| S7 | **진단검사 응시** | `CaMsDm010D` | ✅ C-CORE·C2~C4 는 외부 검사 사이트(HRTest)로 이동해 응시하고 결과를 가져온다. C5 는 2026-12-15 폐지(T5 = 학생상담센터 연계, `PROCESS.md` §4) |
 | S8 | **학생별 역량현황** | `CaMsSs010D` | ❌ **`CompetencyCenter.tsx`가 라우팅 안 됨.** 조교 §3-2-④ · 교수 P8과 동일 데이터 |
 | S9 | **핵심역량 시뮬레이션** | `CaMsEp010D`·`010V` | ❌ "이 프로그램 이수 시 역량 +N" — 우리 로드맵과 직결 |
 
@@ -1056,7 +1056,7 @@ export const STUDENT_UG_ONLY  = ['STU_UG'] as const              // 학부 한�
 | `T2` | 진로설정형 | `MID` | `C2` | `A05`~`A08` | 진로탐색·진로설정 |
 | `T3` | 역량성장형 | `HIGH` | `C3` | `A09`~`A12` | 전체 |
 | `T4` | 취업준비형 | `HIGH` | `C4` | `A13`~`A16` | 전체 |
-| `T5` | 취약관리형 | `LOW` | `C5` | `A17`~`A20` | 🔲 미정 |
+| `T5` | 취약관리형 | `LOW` | 없음(학생상담센터 연계) | `A17`~`A20` | 🔲 미정 |
 | `T6` | 우수인재형 | `HIGH` | `C6` | `A21`~`A24` | 전체 |
 
 **상담주제 코드** `CounselTopic` — `A01`~`A24` (4주제 × 6유형). 주제명·상담목표는 `PROCESS.md` §5.

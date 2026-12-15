@@ -153,6 +153,53 @@
 
 .de-access-notice i { color: var(--color-primary); }
 
+/* 학생상담센터 연계 유형(T5) 안내 — 진단 권한 패널과 같은 틀에 문안과 예/아니오를 둔다. */
+.pcg-body {
+  color: var(--color-text-sub);
+  font-size: var(--fs-body);
+  line-height: 1.75;
+  font-weight: 500;
+}
+
+.pcg-ask {
+  margin-top: 18px;
+  padding-top: 16px;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 16px;
+  border-top: 1px solid var(--color-border);
+}
+
+.pcg-ask strong {
+  color: var(--color-navy);
+  font-size: var(--fs-card);
+  font-weight: 700;
+}
+
+.pcg-actions { display: flex; gap: 8px; }
+
+.pcg-btn {
+  min-width: 88px;
+  min-height: 40px;
+  padding: 0 18px;
+  background: var(--color-bg);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  color: var(--color-navy);
+  font-size: var(--fs-body);
+  font-weight: 600;
+}
+
+.pcg-btn.is-primary {
+  background: var(--color-primary);
+  border-color: var(--color-primary);
+  color: #fff;
+}
+
+.pcg-btn:disabled { cursor: default; opacity: 0.55; }
+
 .de-request-feedback {
   margin-top: 12px;
   display: flex;

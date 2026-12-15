@@ -17,6 +17,7 @@ ROUTES = {
     'FOLLOWUP_REQUIRED': '/diagnosis/employment',
     'CARE7_REQUIRED': '/counsel/career',
     'ROADMAP_CONFIRMATION_REQUIRED': '/roadmap/status',
+    'PSYCH_CENTER_TYPE': '/diagnosis/employment',
 }
 MESSAGES = {
     'TYPE_REQUIRED': '상담에서 학생 유형을 먼저 확정해야 합니다.',
@@ -24,6 +25,7 @@ MESSAGES = {
     'FOLLOWUP_REQUIRED': '유형별 후속 진단을 완료해야 합니다.',
     'CARE7_REQUIRED': '완료된 CARE 7+ 진로·취업 상담이 필요합니다.',
     'ROADMAP_CONFIRMATION_REQUIRED': '상담사가 로드맵을 생성·확정하면 열립니다.',
+    'PSYCH_CENTER_TYPE': '학생상담센터 연계 유형은 CARE 7+ 과정을 진행할 수 없습니다. C-CORE 재진단(상담사 승인) 후 이용해 주세요.',
 }
 
 # 상담 종류 → 코드. 시드와 API 가 같은 표를 본다.
@@ -75,6 +77,10 @@ def diagnosis_gate(conn, uid):
     row = conn.execute('SELECT * FROM dc.student_type_code WHERE code=%s', (diagnostic_type(conn, uid),)).fetchone()
     if not row:
         return None, [reason('TYPE_REQUIRED')]
+    # 후속진단이 없는 유형(follow_up_test NULL)은 CARE 7+ 대상이 아니라 학생상담센터 연계 대상이다
+    # (2026-12-15 사용자 확정 — T5 취약관리형, C-5 검사 폐지). 유형 코드를 박지 않고 DB 규칙을 읽는다.
+    if row['follow_up_test'] is None:
+        return row, [reason('PSYCH_CENTER_TYPE')]
     from .care7_cycle import completed_tests
     done = {test.upper() for test in completed_tests(conn, uid)}
     approved = {r['test_id'].upper() for r in conn.execute(
@@ -108,5 +114,5 @@ def program_gate(conn, uid):
     """해당 연도 완료 자격. 연중 재진단/재생성은 자격을 취소하지 않는다."""
     from .care7_cycle import annual_status
     annual = annual_status(conn, uid)
-    reasons = [] if annual['eligible'] else [reason('CORE_REQUIRED' if annual['renewalRequired'] and not annual['coreDone'] else 'ROADMAP_CONFIRMATION_REQUIRED')]
+    reasons = [] if annual['eligible'] else [reason('PSYCH_CENTER_TYPE')] if annual['psychCenter'] else [reason('CORE_REQUIRED' if annual['renewalRequired'] and not annual['coreDone'] else 'ROADMAP_CONFIRMATION_REQUIRED')]
     return {'eligible': not reasons, 'reasons': reasons}

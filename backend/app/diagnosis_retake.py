@@ -115,6 +115,10 @@ def state(conn, uid):
     if annual['renewalRequired']:
         stage = 'core' if not annual['coreDone'] else 'followup' if not annual['followUpDone'] else 'counsel' if not annual['counselDone'] else 'roadmap'
         guide = {'stage': stage, 'requestId': None, 'annual': True}
+    # 학생상담센터 연계 유형은 후속진단·상담 단계가 없다 — 재진단 응시 안내(core)만 남기고
+    # 나머지는 학생 화면의 학생상담센터 안내가 맡는다.
+    if annual['psychCenter'] and guide and guide['stage'] != 'core':
+        guide = None
     return {'diagnosticType': code, 'followUpTest': followup, 'permissions': permissions, 'guide': guide, 'annual': annual,
             'requests': [{'id': q['id'], 'testId': q['test_id'], 'status': q['status'], 'source': q['source'],
                           'requestedAt': q['requested_at'], 'approvedAt': q['approved_at'], 'approvedBy': q['approver_name'],
@@ -123,7 +127,7 @@ def state(conn, uid):
 
 class RetakeRequest(BaseModel):
     model_config = ConfigDict(extra='forbid')
-    testId: Literal['ccore', 'c1', 'c2', 'c3', 'c4', 'c5', 'c6'] = 'ccore'
+    testId: Literal['ccore', 'c1', 'c2', 'c3', 'c4', 'c6'] = 'ccore'
 
 
 @router.post('/diagnosis/retake-request', status_code=201)

@@ -69,7 +69,7 @@
       "label": "취약관리형",
       "tier": "LOW",
       "tierLabel": "하위",
-      "followUpTest": "C5",
+      "followUpTest": null,
       "topicCodes": [
         "A17",
         "A18",

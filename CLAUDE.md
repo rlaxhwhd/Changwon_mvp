@@ -131,7 +131,7 @@ React 19 + TypeScript 5.9 + Vite 8 두 SPA + FastAPI + PostgreSQL.
 | **심리상담사가 신청 없이 남기는 상담 기록** | ✅ DB | `POST /counsel-records/psych` → `counsel_request(type=PSY, DONE, origin=PSY_RECORD)` + `counsel_record` — API 만 남고 화면 진입점은 없다(2026-10-21) |
 | **학생이 오프라인 심리검사 신청** | ✅ DB | `POST /counsel-requests` (type 심리 + `topicCode`=`PSYCH_TEST_KIND`) → 결과 `PUT /psych-tests/{id}` 작성 완료 시 신청 DONE + `counsel_event` COMPLETE (140) |
 | **추가 심리상담신청**(학생 게시글·상담사 확인·대리 등록) | ✅ DB | `dc.psych_extra_request` — 확인은 `confirmed_by/at` 1회, 작성 시점 학생 정보는 `snapshot` (140) |
-| **C-5(PHQ-9·GAD-7) 제출** | ✅ DB | `POST /diagnosis/c5` → `diagnosis_attempt/result(test_id=c5)` · 평균 ≥10 이면 같은 트랜잭션에서 `dc.psych_screening_referral` + 이벤트 + 심리상담사 전원 알림. 미만은 행 추가 없이 C-CORE 재검사 요청 권유 (160) |
+| ~~C-5(PHQ-9·GAD-7) 제출~~ | 폐지 | **2026-12-15 C-5 검사 폐지** — `/diagnosis/c5` 삭제, 기존 응시·연계 행은 이력으로만 남는다. T5 는 학생상담센터 연계 유형(`PROCESS.md` §4, 마이그레이션 207) |
 | **상담사가 가능 시간대 설정**(요일 기본·날짜별) | ✅ DB | 요일 기본 `PUT /counsel-schedules/{id}/available` → `dc.counsel_schedule_slot`, 날짜별 `PUT …/dates` → `dc.counsel_schedule_date`(+`_slot`, 구간 0개 = 휴무, `null` = 해제). 버전은 `counsel_schedule.version` 공유, 판정 순서 제한→날짜→요일 (202) |
 | 전담교수 배정·해제 | ✅ DB | `dc.advisor_assignment` — 활성 1건 부분 unique, 해제는 `released_at`. 교수 열람 범위(`staff_student_scope`)가 배정을 따라간다 |
 | 지도학생 독려 | ✅ DB | `dc.notification(source_kind=ADVISOR_NUDGE)` — 기록이 아니라 알림 |
@@ -169,7 +169,7 @@ React 19 + TypeScript 5.9 + Vite 8 두 SPA + FastAPI + PostgreSQL.
 12. **재생성 금지.** 기존 코드를 재사용할 수 있으면 재사용한다. 같은 기능을 굳이 다시 만들지 않는다.
 13. **★ 순차 게이팅은 데이터층 단일 정책으로 판정한다.** 진단→상담→로드맵→역량강화→취업지원 순서를 화면마다 다시 판단하지 않는다. 잠긴 UI에는 **비활성 + 안내 + 다음 단계 링크**를 준다(빈 화면 금지). → `PROCESS.md` §2
 14. **자체 진단 채점·판정 엔진을 구현하지 않는다.** 우리 회사의 외부 검사 사이트가 확정한 진단 결과·6유형·결과표를 받아 사용한다. 임시 판정 로직을 만들지 않는다. → 위 「사용자 확정 — 심리상담과 외부 진단 결과 연계」(2026-09-11)
-    **유일한 예외: C-5(PHQ-9·GAD-7)** — 사이트 안에서 응시하고 서버가 합산·판정한다(2026-11-09 사용자 확정). → `docs/DIAGNOSIS_RESULT_CONTRACT.md`「C-5 취약요인 진단」
+    옛 예외였던 C-5(PHQ-9·GAD-7) 사이트 내 응시·판정은 **2026-12-15 검사 폐지로 사라졌다** — 이제 예외가 없다. → `PROCESS.md` §4
 
 ---
 

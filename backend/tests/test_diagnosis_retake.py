@@ -133,6 +133,24 @@ def test_t5_no_automatic_grant_and_first_attempt_no_request(client, db):
     assert client.post('/api/v1/diagnosis/retake-request', headers=headers('jiwoo')).status_code == 409
 
 
+def test_t5_is_psych_center_type_and_locks_care7(client, db):
+    # 2026-12-15: C-5 폐지 — T5 는 후속진단이 없는 학생상담센터 연계 유형이고, 이미 얻은 자격이 있어도 CARE 7+ 가 잠긴다.
+    from app.care7_cycle import year_start
+    from app.gates import employment_gate, program_gate
+    who = student(db)
+    db.execute('''INSERT INTO dc.care7_annual_access(student_uid,year,roadmap_version) VALUES(%s,%s,1)
+      ON CONFLICT DO NOTHING''', (who['intg_uid'], year_start().year))
+    result(db, who, kind='취약관리형')
+    assert not program_gate(db, who['intg_uid'])['eligible'] and not employment_gate(db, who['intg_uid'])['eligible']
+    data = state(db, who['intg_uid'])
+    assert data['diagnosticType'] == 'T5' and data['followUpTest'] is None and 'c5' not in data['permissions']
+    assert data['annual']['psychCenter'] is True and data['annual']['eligible'] is False
+    _, reasons = diagnosis_gate(db, who['intg_uid'])
+    assert [r['code'] for r in reasons] == ['PSYCH_CENTER_TYPE']
+    # 아니오 → C-CORE 재진단 요청(상담사 승인)은 그대로 열린다.
+    assert client.post('/api/v1/diagnosis/retake-request', headers=headers('chaewon')).status_code == 201
+
+
 @pytest.mark.parametrize('test_id', ['ccore', 'c3'])
 def test_concurrent_requests_and_approvals_are_single_use(client, test_id):
     uid = 'retake-' + uuid4().hex

@@ -29,6 +29,9 @@ def annual_status(conn, uid):
     code = diagnostic_type(conn, uid)
     rule = conn.execute('SELECT lower(follow_up_test) AS test FROM dc.student_type_code WHERE code=%s', (code,)).fetchone()
     followup = rule['test'] if rule else None
+    # 후속진단 없는 유형 = 학생상담센터 연계(gates.diagnosis_gate 와 같은 규칙). 이미 얻은 연도 자격도
+    # 현재 유형이 이것이면 쓰지 않는다 — C-CORE 재진단으로 유형이 바뀌어야 다시 열린다(2026-12-15).
+    psych_center = bool(rule) and followup is None
     core_done = 'ccore' in done
     followup_done = core_done and followup in done and (start.year < 2027 or done[followup] >= done['ccore'])
     basis = max(done['ccore'], done[followup]) if followup_done else start
@@ -47,12 +50,13 @@ def annual_status(conn, uid):
         plan['counsel_request_id'] == counsel['id'] and plan['confirmed_at']
         and plan['confirmed_at'] >= counsel['completed_at'])))
     # Once earned, access survives retest approvals, type changes and draft regeneration.
-    if plan_done and (start.year < 2027 or followup_done):
+    if plan_done and not psych_center and (start.year < 2027 or followup_done):
         conn.execute('''INSERT INTO dc.care7_annual_access(student_uid,year,roadmap_version)
           VALUES(%s,%s,%s) ON CONFLICT DO NOTHING''', (uid, start.year, plan['version']))
-    eligible = bool(conn.execute('SELECT 1 FROM dc.care7_annual_access WHERE student_uid=%s AND year=%s',
+    eligible = not psych_center and bool(conn.execute('SELECT 1 FROM dc.care7_annual_access WHERE student_uid=%s AND year=%s',
                                 (uid, start.year)).fetchone())
     return {'year': start.year, 'startsAt': start.isoformat(), 'eligible': eligible,
             'coreDone': core_done, 'followUpDone': followup_done,
             'counselDone': counsel_done, 'roadmapConfirmed': plan_done,
-            'completedTests': list(done), 'renewalRequired': start.year >= 2027 and not eligible}
+            'completedTests': list(done), 'renewalRequired': start.year >= 2027 and not eligible,
+            'psychCenter': psych_center}

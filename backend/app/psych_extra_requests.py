@@ -29,8 +29,10 @@ class ExtraRequestWrite(BaseModel):
 
 
 def actor(user):
+    # 학생 게시판은 닫았다 — 심리상담은 학생상담센터(외부 사이트)에서 신청한다(2026-12-15 사용자 확정).
+    # 심리상담사의 대리 등록·확인 처리와 기존 글 조회는 그대로 둔다.
     if user['kind']=='STUDENT':
-        return 'student'
+        raise HTTPException(403,'추가 심리상담신청은 학생상담센터에서 해 주세요.')
     require_staff(user)
     if user['profile'].get('role')!='psych':
         raise HTTPException(403,'심리상담사만 추가 심리상담신청을 다룰 수 있습니다.')
@@ -55,7 +57,7 @@ def found(conn,user,request_id,lock=False):
     row=conn.execute('''SELECT e.*,e.created_by<>e.student_uid AS proxy,c.name AS confirmed_by_name
       FROM dc.psych_extra_request e LEFT JOIN dc.person c ON c.intg_uid=e.confirmed_by WHERE e.id=%s'''+(' FOR UPDATE OF e' if lock else ''),
       (request_id,)).fetchone()
-    if not row or (user['kind']=='STUDENT' and row['student_uid']!=user['intg_uid']):
+    if not row:
         raise HTTPException(404,'추가 심리상담신청을 찾을 수 없습니다.')
     return row
 
@@ -68,7 +70,8 @@ def detail(row):
 @router.get('')
 def listing(page:int=Query(1,ge=1),pageSize:int=Query(10,ge=1,le=100),field:Literal['title','writer']='title',
             q:str=Query('',max_length=200),user=Depends(principal,scope='function'),conn=Depends(connection,scope='function')):
-    where,values=(['e.student_uid=%s'],[user['intg_uid']]) if actor(user)=='student' else (['true'],[])
+    actor(user)
+    where,values=['true'],[]
     if q.strip():
         where.append(("e.title" if field=='title' else "e.snapshot->>'name'")+' ILIKE %s')
         values.append('%'+q.strip().replace('%','\\%').replace('_','\\_')+'%')
@@ -80,8 +83,7 @@ def listing(page:int=Query(1,ge=1),pageSize:int=Query(10,ge=1,le=100),field:Lite
 
 @router.get('/profile')
 def writer_profile(studentId:str|None=None,user=Depends(principal,scope='function'),conn=Depends(connection,scope='function')):
-    if actor(user)=='student':
-        return profile(conn,user['intg_uid'])
+    actor(user)
     if not studentId:
         raise HTTPException(422,'학생을 선택해 주세요.')
     return profile(conn,student_access(conn,user,studentId)['intg_uid'])
@@ -91,12 +93,10 @@ def writer_profile(studentId:str|None=None,user=Depends(principal,scope='functio
 def create(body:ExtraRequestWrite,user=Depends(principal,scope='function'),conn=Depends(connection,scope='function')):
     if not body.title.strip():
         raise HTTPException(422,'제목을 입력해 주세요.')
-    if actor(user)=='student':
-        student_uid=user['intg_uid']
-    else:
-        if not body.studentId:
-            raise HTTPException(422,'학생을 선택해 주세요.')
-        student_uid=student_access(conn,user,body.studentId)['intg_uid']
+    actor(user)
+    if not body.studentId:
+        raise HTTPException(422,'학생을 선택해 주세요.')
+    student_uid=student_access(conn,user,body.studentId)['intg_uid']
     request_id='per_'+uuid4().hex[:16]
     conn.execute('''INSERT INTO dc.psych_extra_request(id,student_uid,title,body,snapshot,created_by)
       VALUES (%s,%s,%s,%s,%s,%s)''',(request_id,student_uid,body.title.strip(),body.body.strip(),

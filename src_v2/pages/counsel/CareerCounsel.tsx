@@ -11,7 +11,7 @@ import CounselTabs from '../../components/CounselTabs'
 import CounselWeekCard from '../../components/CounselWeekCard'
 import { submitCounselRequest } from '../../data/counselRequestsWrite'
 import { CARE_TRACK_LABEL, type CareTrack } from '../../data/counselTrack'
-import { getNextAction, isDiagnosisDone, isGeneralCounselOpen, getTopicsForType } from '../../data/careerProcess'
+import { getNextAction, isDiagnosisDone, isGeneralCounselOpen, isPsychCenterType, getTopicsForType } from '../../data/careerProcess'
 import { useMetadata } from '../../../shared/useMetadata'
 import { getPipelineState } from '../../data/pipeline'
 import { getActiveStudent, getStudentType } from '../../data/students'
@@ -156,6 +156,8 @@ export default function CareerCounsel() {
   // (PROCESS.md §2 구현규칙 1). 다음 행동 경로는 getNextAction 단일소스에서 받는다.
   if (!track) {
     const next = getNextAction(pipeline)
+    // 학생상담센터 연계 유형(T5)은 진단을 더 해도 열리지 않는다 — 진단 안내 대신 그 사유를 보여 준다.
+    const psychCenter = isPsychCenterType(pipeline.studentType) ? next?.detail : undefined
     return (
       <div className="cc-wrap cc-career">
         <CounselTabs />
@@ -174,7 +176,7 @@ export default function CareerCounsel() {
             {!care7Open && (
               <div className="cc-track-lock" role="status">
                 <strong><i className="fa-solid fa-lock" aria-hidden="true" /> {CARE_TRACK_LABEL.care7.student}</strong>
-                <p>C-CORE 핵심진단과 후속진단을 완료해야 신청할 수 있습니다.</p>
+                <p>{psychCenter ?? 'C-CORE 핵심진단과 후속진단을 완료해야 신청할 수 있습니다.'}</p>
                 <Link className="cc-track-cta" to={next?.ctaPath ?? '/diagnosis/employment'}>
                   {next?.ctaLabel ?? '진단센터로 가기'}
                 </Link>
@@ -194,9 +196,9 @@ export default function CareerCounsel() {
             {!generalOpen && (
               <div className="cc-track-lock" role="status">
                 <strong><i className="fa-solid fa-lock" aria-hidden="true" /> {CARE_TRACK_LABEL.general.student}</strong>
-                <p>{care7Open
+                <p>{psychCenter ?? (care7Open
                   ? 'CARE+ 7 연계 상담으로 로드맵이 확정된 뒤 신청할 수 있습니다.'
-                  : 'C-CORE 핵심진단과 후속진단을 완료하고, 로드맵이 확정된 뒤 신청할 수 있습니다.'}</p>
+                  : 'C-CORE 핵심진단과 후속진단을 완료하고, 로드맵이 확정된 뒤 신청할 수 있습니다.')}</p>
                 {/* 다음 행동이 CARE+ 7 상담 신청이면 이 화면 안에서 그 카드를 연다 — 같은 경로로 링크하지 않는다. */}
                 {care7Open && !pipeline.counselDone ? (
                   <button type="button" className="cc-track-cta" onClick={() => setTrack('care7')}>

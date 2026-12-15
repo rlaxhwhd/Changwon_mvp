@@ -32,11 +32,9 @@ import RoadmapStatus from './pages/growth/RoadmapStatus'
 import DiagnosisResult from './pages/diagnosis/DiagnosisResult'
 import DiagnosisResultDetail from './pages/diagnosis/DiagnosisResultDetail'
 import DiagnosisResultHistory from './pages/diagnosis/DiagnosisResultHistory'
-import C5Screening from './pages/diagnosis/C5Screening'
 
 // 전문상담
 import CareerCounsel from './pages/counsel/CareerCounsel'
-import PsychCounsel from './pages/counsel/PsychCounsel'
 import ProfessorCounsel from './pages/counsel/ProfessorCounsel'
 
 // 취업지원
@@ -119,7 +117,8 @@ const router = createBrowserRouter(
         { path: '/diagnosis/employment',           element: <DiagnosisResult /> },
         { path: '/diagnosis/employment/:testId',   element: <DiagnosisResultDetail /> },
         { path: '/diagnosis/employment/:testId/history', element: <DiagnosisResultHistory /> },
-        { path: '/diagnosis/c5',                   element: <C5Screening /> },
+        // C-5 검사는 폐지됐다(2026-12-15) — 옛 알림·즐겨찾기는 진단 목록으로 보낸다.
+        { path: '/diagnosis/c5',                   element: <Navigate to="/diagnosis/employment" replace /> },
         // 옛 경로는 employment로 리다이렉트해 외부 링크·즐겨찾기 유지
         { path: '/diagnosis/result',               element: <Navigate to="/diagnosis/employment" replace /> },
         { path: '/diagnosis/result/:testId',       element: <Navigate to="/diagnosis/employment" replace /> },
@@ -129,9 +128,9 @@ const router = createBrowserRouter(
         // CareerCounsel 안에서 판정한다(2026-10-27).
         { path: '/counsel',           element: <Navigate to="/counsel/career" replace /> },
         { path: '/counsel/career',    loader: studentPageLoader('counselors', 'slots'), element: <CareerCounsel /> },
-        { path: '/counsel/psych',     loader: studentPageLoader('counselors', 'slots'), element: <PsychCounsel key="counsel" /> },
-        // 오프라인 심리검사 신청 — 심리상담과 같은 상담사 일정표를 쓴다(key 로 두 화면의 선택 상태를 분리).
-        { path: '/counsel/psych-test', loader: studentPageLoader('counselors', 'slots'), element: <PsychCounsel key="test" mode="test" /> },
+        // 심리상담·심리검사 신청은 학생상담센터(외부 사이트)로 옮겼다(2026-12-15) — 옛 경로는 상담 첫 화면으로.
+        { path: '/counsel/psych',      element: <Navigate to="/counsel/career" replace /> },
+        { path: '/counsel/psych-test', element: <Navigate to="/counsel/career" replace /> },
         { path: '/counsel/professor', loader: studentPageLoader('professors', 'slots'), element: <ProfessorCounsel /> },
 
         // 경력개발 로드맵 — 상담에서 만들어진다. 상담 전에는 볼 것이 없다.

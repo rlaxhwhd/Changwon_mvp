@@ -270,7 +270,7 @@ function DiagnosisTab({ student }: { student: StudentData }) {
                 </div>
                 <dl className="kv-list">
                   {[
-                    ['후속진단', type.followUpTest],
+                    ['후속진단', type.followUpTest ?? '없음(학생상담센터 연계)'],
                     ['목표', type.goal],
                     ['초점', type.focus],
                   ].map(([dt, dd]) => (

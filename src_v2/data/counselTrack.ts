@@ -54,16 +54,22 @@ export const COUNSEL_BUCKET_ORDER: CounselBucket[] = ['general', 'care7', 'etc']
 export const COUNSEL_BUCKET_LABEL: Record<CounselBucket, string> = {
   general: '진로취업 - 일반',
   care7: '진로취업 - CARE 7+',
-  etc: '기타(심리·지도교수상담)',
+  etc: '교수상담',
 }
 
-/** 진로취업만 트랙으로 가르고, 심리·교수 상담은 기타로 묶는다. */
+/** 상담 현황 카드에 세는 상담인가. 심리상담은 학생상담센터(외부 사이트)로 옮겨 카드에서 뺀다
+ *  (2026-12-15 사용자 확정) — 합계와 갈래가 같은 집합을 세도록 호출자가 총계에도 이 술어를 쓴다. */
+export function isCardCounsel(r: { type: string }): boolean {
+  return r.type !== '심리'
+}
+
+/** 진로취업만 트랙으로 가르고, 교수 상담은 교수상담 갈래로 센다. */
 export function counselBucket(r: { type: string; careTrack?: CareTrack }): CounselBucket {
   if (r.type !== '진로취업') return 'etc'
   return isCare7(r.careTrack) ? 'care7' : 'general'
 }
 
-/** 요약 카드 channels 행 — 호출자가 취소 건을 뺀 목록을 넘긴다. */
+/** 요약 카드 channels 행 — 호출자가 취소 건과 심리상담(isCardCounsel)을 뺀 목록을 넘긴다. */
 export function counselBucketChannels(rows: { type: string; careTrack?: CareTrack }[]): { label: string; count: string }[] {
   return COUNSEL_BUCKET_ORDER.map(b => ({
     label: COUNSEL_BUCKET_LABEL[b],

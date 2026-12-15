@@ -45,7 +45,7 @@ export default function IapSummaryBanner({ note = '내 진단 요약' }: IapSumm
             <i className="fa-solid fa-layer-group" />{type.tierLabel} 계층
           </span>
           <span className="iap-bchip">
-            <i className="fa-solid fa-clipboard-check" />후속진단 {type.followUpTest}
+            <i className="fa-solid fa-clipboard-check" />후속진단 {type.followUpTest ?? '없음(학생상담센터 연계)'}
           </span>
           <span className="iap-bchip iap-bchip-ghost">
             진로명확도 {profile.typeScores.진로명확도} · 역량 {profile.typeScores.역량준비도} · 취업 {profile.typeScores.취업준비도}

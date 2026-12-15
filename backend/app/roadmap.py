@@ -28,7 +28,7 @@ from pydantic import BaseModel, ConfigDict, Field, PrivateAttr, model_validator
 from .auth import principal, require_staff
 from .db import connection
 from .roadmap_generator import available, provider_name, generate_outcome, unavailable, recommend_jobs
-from .gates import is_care7_request, program_gate
+from .gates import MESSAGES, is_care7_request, program_gate
 from .roadmap_candidates import PROGRAM_WINDOWS_SQL, eco_title, http_url
 # 0035 선택형 편집·요청 — 생성과 같은 후보 함수를 exclude_plan=True 로 쓴다(§6).
 from .roadmap_candidates import course_candidates, eco_candidates, program_candidates, student_context
@@ -433,6 +433,9 @@ def check_counsel_basis(conn, uid, request_id, lock=True, initial=False):
         fail(422, 'INVALID_COUNSEL_BASIS', '상담일지를 저장 후 완료 처리한 뒤 로드맵을 만들 수 있습니다.')
     from .care7_cycle import annual_status, completed_tests, year_start
     annual = annual_status(conn, uid)
+    # 학생상담센터 연계 유형(T5)은 CARE 7+ 로드맵을 만들지 않는다 — 연도와 무관하게 막는다(2026-12-15).
+    if annual['psychCenter']:
+        fail(409, 'PSYCH_CENTER_TYPE', MESSAGES['PSYCH_CENTER_TYPE'])
     if year_start().year >= 2027 and not annual['eligible']:
         done = completed_tests(conn, uid)
         from .diagnosis_retake import diagnostic_type

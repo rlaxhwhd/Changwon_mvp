@@ -51,8 +51,9 @@ export interface StudentTypeMeta {
   tier: Tier
   /** 계층 표시명 — '상위' */
   tierLabel: string
-  /** 이 유형이 상담 전에 봐야 하는 후속진단 1종 */
-  followUpTest: DiagnosisTestId
+  /** 이 유형이 상담 전에 봐야 하는 후속진단 1종. null 이면 CARE 7+ 대상이 아니라 학생상담센터 연계 유형이다
+   *  (T5 — C-5 검사 폐지, 2026-12-15 사용자 확정). 서버 dc.student_type_rule.follow_up_test 와 같은 값이다. */
+  followUpTest: DiagnosisTestId | null
   /** 이 유형의 상담 4주제 코드 */
   topicCodes: string[]
   /** 신청 가능한 비교과 범위 */
@@ -88,7 +89,7 @@ export const STUDENT_TYPE_MAP: Record<StudentType, StudentTypeMeta> = {
   },
   T5: {
     code: 'T5', label: '취약관리형', tier: 'LOW', tierLabel: TIER_LABEL.LOW,
-    followUpTest: 'C5', topicCodes: ['A17', 'A18', 'A19', 'A20'], programScope: 'PENDING',
+    followUpTest: null, topicCodes: ['A17', 'A18', 'A19', 'A20'], programScope: 'PENDING',
     goal: '참여 회복, 이탈 방지',
     focus: '관리·회복 중심, 단계 축소 운영',
   },
@@ -391,8 +392,14 @@ export function getModuleByTestId(testId: string): DiagnosisModule | undefined {
 export function getRequiredTests(type?: StudentType | null): DiagnosisModule[] {
   const core = MODULE_BY_ID.get('CCORE')!
   if (!type) return [core]
-  const followUp = MODULE_BY_ID.get(STUDENT_TYPE_MAP[type].followUpTest)
+  const id = STUDENT_TYPE_MAP[type].followUpTest
+  const followUp = id ? MODULE_BY_ID.get(id) : undefined
   return followUp ? [core, followUp] : [core]
+}
+
+/** 학생상담센터 연계 유형인가 — 후속진단이 없는 유형(T5)은 CARE 7+ 과정을 진행하지 않는다. */
+export function isPsychCenterType(type?: StudentType | null): boolean {
+  return !!type && STUDENT_TYPE_MAP[type].followUpTest === null
 }
 
 /** 표시 목록은 현재 필수 검사와 과거 이력을 합친다. 응시 대상 판정과 구분한다. */
@@ -544,8 +551,19 @@ export function getNextAction(state: PipelineState): NextAction | null {
     }
   }
 
+  // 학생상담센터 연계 유형은 후속진단·상담 단계가 없다 — 진단 화면의 안내로 보낸다.
+  if (isPsychCenterType(studentType)) {
+    return {
+      stage: 'diagnosis', step: 2, total: HANDOFF_TOTAL,
+      title: '학생상담센터 상담을 안내합니다',
+      detail: `${typeLabel(studentType)}은 CARE 7+ 진로 과정 대신 학생상담센터 상담을 안내합니다. 드림캐치를 이용하려면 C-CORE 재진단이 필요합니다.`,
+      ctaLabel: '안내 확인하기',
+      ctaPath: '/diagnosis/employment',
+    }
+  }
+
   if (!followUpDone) {
-    const followUp = MODULE_BY_ID.get(STUDENT_TYPE_MAP[studentType].followUpTest)!
+    const followUp = MODULE_BY_ID.get(STUDENT_TYPE_MAP[studentType].followUpTest!)!
     return {
       stage: 'diagnosis', step: 2, total: HANDOFF_TOTAL,
       // 검사 이름 뒤에 조사를 붙이지 않는다 — 이름이 바뀌면 은/는·을/를이 어긋난다.

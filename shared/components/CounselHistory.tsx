@@ -31,9 +31,11 @@ interface Props {
   onCancel?: (id: string, reason: string) => Promise<void>
   detailActions?: (row: CounselHistoryRow) => ReactNode
   mainFooter?: ReactNode
+  /** 유형 필터 선택지. 학생 화면은 심리상담을 빼고 넘긴다(학생상담센터 이관, 2026-12-15). */
+  types?: readonly CounselTypeKey[]
 }
 /** Presentation and local filters only. Each portal owns data scope and write permissions. */
-export default function CounselHistory({ rows, pageSizes = [10, 20, 50], showStudent = false, onCancel, detailActions, mainFooter, onExport, onOpenDetail }: Props) {
+export default function CounselHistory({ rows, pageSizes = [10, 20, 50], showStudent = false, onCancel, detailActions, mainFooter, onExport, onOpenDetail, types = COUNSEL_TYPE_ORDER }: Props) {
   const [selectedDate, setSelectedDate] = useState('')
   const [tab, setTab] = useState<Tab>('전체')
   const [query, setQuery] = useState('')
@@ -93,7 +95,7 @@ export default function CounselHistory({ rows, pageSizes = [10, 20, 50], showStu
           <div className="cs-filters">
             <label className="cs-search"><Icon name="search" /><input aria-label={showStudent ? "학생 이름, 학번 또는 상담 검색" : "상담 주제 또는 상담사 검색"} placeholder={showStudent ? "학생 이름, 학번, 상담 주제로 검색" : "상담 주제, 상담사명으로 검색"} value={query} onChange={e => { setQuery(e.target.value); setPage(1) }} /></label>
             <select aria-label="상담 상태 필터" value={status} onChange={e => { setStatus(e.target.value); setTab('전체'); setPage(1) }}><option value="">상태 전체</option>{['대기', '확정', '완료', '취소'].map(s => <option key={s}>{s}</option>)}</select>
-            <select aria-label="상담 유형 필터" value={type} onChange={e => { setType(e.target.value as CounselTypeKey | ''); setPage(1) }}><option value="">상담유형 전체</option>{COUNSEL_TYPE_ORDER.map(t => <option key={t} value={t}>{COUNSEL_TYPE_LABEL[t]}</option>)}</select>
+            <select aria-label="상담 유형 필터" value={type} onChange={e => { setType(e.target.value as CounselTypeKey | ''); setPage(1) }}><option value="">상담유형 전체</option>{types.map(t => <option key={t} value={t}>{COUNSEL_TYPE_LABEL[t]}</option>)}</select>
             <div className="cs-date-range"><input type="date" aria-label="상담 시작일" value={from} max={until || undefined} onChange={e => { setFrom(e.target.value); setSelectedDate(''); setPage(1) }} /><span>~</span><input type="date" aria-label="상담 종료일" value={until} min={from || undefined} onChange={e => { setUntil(e.target.value); setSelectedDate(''); setPage(1) }} /></div>
             <select aria-label="상담 정렬" value={order} onChange={e => { setOrder(e.target.value); setPage(1) }}><option value="desc">최신순</option><option value="asc">오래된순</option></select>
             {onExport && <button type="button" className="cs-button" disabled={!exportRows.length} onClick={() => onExport(exportRows)}><Icon name="download" /> 엑셀 CSV ({exportRows.length})</button>}

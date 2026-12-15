@@ -32,6 +32,7 @@ def weekly_items(conn, uid, day):
 
     counsel = conn.execute('''SELECT id,topic,legacy_type,slot_date,slot_start,slot_end,status_code
       FROM dc.counsel_request WHERE student_uid=%s AND status_code IN ('CONFIRMED','DONE')
+      AND legacy_type<>'심리'  -- 심리상담은 학생 화면에서 뺀다(2026-12-15, counsel.visibility 와 같은 규칙)
       AND slot_date BETWEEN %s AND %s ORDER BY slot_date,slot_start,id''', (uid, start, end)).fetchall()
     for row in counsel:
         hours = f"{str(row['slot_start'])[:5]}~{str(row['slot_end'])[:5]}" if row['slot_start'] and row['slot_end'] else ''

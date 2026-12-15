@@ -124,7 +124,8 @@ export interface TestSummary {
  * (C1=T1 같은 대응을 여기에 다시 적지 않는다 — 매핑의 단일 소스는 careerProcess).
  */
 const TYPE_BY_FOLLOW_UP = new Map<string, StudentType>(
-  STUDENT_TYPES.map(meta => [meta.followUpTest.toLowerCase(), meta.code]),
+  // 후속진단이 없는 유형(T5 — C-5 폐지)은 역인덱스에 넣지 않는다. 옛 C-5 기록은 기본 색으로 그린다.
+  STUDENT_TYPES.flatMap(meta => meta.followUpTest ? [[meta.followUpTest.toLowerCase(), meta.code] as const] : []),
 )
 
 /** 검사 코드 → 막대 색. 유형이 딸린 후속진단만 유형 색을 갖는다. */

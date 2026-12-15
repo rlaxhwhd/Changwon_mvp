@@ -4,7 +4,7 @@ import type { RosterMetadata, RosterStudent } from './studentRoster'
 import type { StudentStat } from '../../src_v2/components/StudentStatCards'
 import { typeLabel } from '../../src_v2/data/careerProcess'
 import { questLevelStat, type QuestLevel } from '../../shared/quests'
-import { counselBucketChannels, type CareTrack } from '../../src_v2/data/counselTrack'
+import { counselBucketChannels, isCardCounsel, type CareTrack } from '../../src_v2/data/counselTrack'
 import type { GrowthAcademicMajor } from '../../shared/growthStore'
 
 export function queryAcademicStudents(params: ListParams): Promise<Paginated<RosterStudent>> {
@@ -57,16 +57,17 @@ export function fetchAcademicStudentDetail(id: string): Promise<AcademicStudentD
 
 export function academicStudentStats(data: AcademicStudentDetail): StudentStat[] {
   const completed = data.programs.filter(p => p.completed).length
+  const counsels = data.counsels.filter(isCardCounsel)
   return [
     { kind: 'diagnosis', label: '진단 완료', value: data.diagnosisCount ? String(data.diagnosisCount) : '없음',
       unit: data.diagnosisCount ? '건' : '', pct: 0, hideMeter: true,
       // 유형은 설명이 아니라 진단 결과값이다 — 진단 결과 카드와 같은 강조로 그린다.
       foot: data.studentType ? typeLabel(data.studentType) : '진단 유형 없음', footResult: !!data.studentType },
-    { kind: 'counsel', label: '상담 현황', total: data.counsels.length ? String(data.counsels.length) : '없음',
-      unit: data.counsels.length ? '건' : '', foot: '취소, 노쇼 제외',
+    { kind: 'counsel', label: '상담 현황', total: counsels.length ? String(counsels.length) : '없음',
+      unit: counsels.length ? '건' : '', foot: '취소, 노쇼 제외',
       // 갈래는 학생 라운지와 같은 판정을 쓴다(counselTrack) — 진로취업을 일반/CARE 7+ 로 가르고
-      // 심리·지도교수는 기타로 묶는다. 여기서 다시 세면 같은 학생의 숫자가 두 화면에서 갈린다.
-      channels: counselBucketChannels(data.counsels.map(c => ({ type: c.type, careTrack: c.careTrack ?? undefined }))) },
+      // 지도교수는 교수상담으로 센다(심리는 카드에서 뺀다). 여기서 다시 세면 두 화면의 숫자가 갈린다.
+      channels: counselBucketChannels(counsels.map(c => ({ type: c.type, careTrack: c.careTrack ?? undefined }))) },
     { kind: 'roadmap', label: '로드맵 이행률', value: data.hasRoadmap ? String(data.progress) : '없음',
       unit: data.hasRoadmap ? '%' : '', pct: data.progress, hideMeter: !data.hasRoadmap, foot: data.hasRoadmap ? '현재 로드맵' : '로드맵 없음' },
     { kind: 'program', label: '비교과 활동', value: data.programs.length ? String(data.programs.length) : '없음',
