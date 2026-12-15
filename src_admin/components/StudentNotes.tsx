@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { LuChevronDown, LuChevronUp, LuNotebookPen } from 'react-icons/lu'
+import { LuChevronDown, LuChevronUp, LuNotebookPen, LuX } from 'react-icons/lu'
 import AdminModal from './AdminModal'
 import { useAsyncAction } from '../../shared/useAsyncAction'
 import { useStore } from '../../shared/useRoadmapStore'
@@ -144,25 +144,30 @@ export function StudentNoteMark({ studentId, studentName, count }: { studentId: 
 }
 
 /**
- * 학생 상세 머리의 「메모 보기」 펼침 — toggle 은 이름·진단유형 오른쪽, panel 은 머리 아래에 둔다.
+ * 학생 상세 머리의 「메모 보기」 — 이름·진단유형 오른쪽 버튼 아래로 레이어 팝업이 펼쳐진다(본문을 밀지 않는다).
  * 메모가 있는 학생은 처음 열 때 펼쳐져 있고, 누르면 접힌다. 이후 메모를 쓰거나 지워도 사용자가 고른 상태를 유지한다.
  */
-export function useStudentNoteDisclosure(studentId: string) {
+export function StudentNoteToggle({ studentId }: { studentId: string }) {
   const state = useStudentNotes(studentId)
   const [open, setOpen] = useState<boolean | null>(null)
   const count = state.data?.items.length ?? 0
   const expanded = open ?? (state.data ? count > 0 : false)
-  const toggle = (
-    <button type="button" className={`admin-btn sm student-note-toggle${count ? ' has-notes' : ''}`}
-      aria-expanded={expanded} aria-controls="student-note-disclosure" onClick={() => setOpen(!expanded)}>
-      <LuNotebookPen /> {expanded ? '메모 접기' : '메모 보기'}{count > 0 && <b>{count}</b>}
-      {expanded ? <LuChevronUp /> : <LuChevronDown />}
-    </button>
+  return (
+    <span className="student-note-anchor">
+      <button type="button" className={`admin-btn sm student-note-toggle${count ? ' has-notes' : ''}`}
+        aria-expanded={expanded} aria-controls="student-note-layer" onClick={() => setOpen(!expanded)}>
+        <LuNotebookPen /> {expanded ? '메모 접기' : '메모 보기'}{count > 0 && <b>{count}</b>}
+        {expanded ? <LuChevronUp /> : <LuChevronDown />}
+      </button>
+      {expanded && (
+        <section id="student-note-layer" className="student-note-layer" aria-label="특이사항 메모">
+          <header className="student-note-layer-head">
+            <strong>특이사항 메모</strong>
+            <button type="button" className="student-note-layer-close" aria-label="메모 닫기" onClick={() => setOpen(false)}><LuX /></button>
+          </header>
+          <NotePanelBody studentId={studentId} state={state} />
+        </section>
+      )}
+    </span>
   )
-  const panel = expanded
-    ? <section id="student-note-disclosure" className="admin-card student-note-disclosure" aria-label="특이사항 메모">
-        <NotePanelBody studentId={studentId} state={state} />
-      </section>
-    : null
-  return { toggle, panel }
 }

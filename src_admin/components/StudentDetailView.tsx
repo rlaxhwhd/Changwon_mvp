@@ -12,7 +12,7 @@ import {
   LuMessagesSquare, LuPencilRuler, LuRoute, LuRotateCw, LuSprout,
   LuCheck, LuStar, LuX,
 } from 'react-icons/lu'
-import { useStudentNoteDisclosure } from './StudentNotes'
+import { StudentNoteToggle } from './StudentNotes'
 import { useEffect, useMemo, useState } from 'react'
 import { loadStudentDiagnoses } from '../../shared/diagnosisStore'
 import type { StaffRole } from '../data/schema/staff'
@@ -1022,7 +1022,7 @@ function academicAddress(data: AcademicStudentDetail): string {
 }
 
 function AcademicStudentHeader({ data, action, note }: {
-  data: AcademicStudentDetail; action?: ReactNode; note?: { toggle: ReactNode; panel: ReactNode }
+  data: AcademicStudentDetail; action?: ReactNode; note?: ReactNode
 }) {
   const address = academicAddress(data)
   return <>
@@ -1032,11 +1032,10 @@ function AcademicStudentHeader({ data, action, note }: {
         <span className={studentTypeClass(data.studentType)}>
           {data.studentType && <b>{data.studentType}</b>}{typeLabel(data.studentType)}
         </span>
-        {note?.toggle}
+        {note}
       </div>
       {action}
     </header>
-    {note?.panel}
     {/* 인적사항 — 현행 포트폴리오 화면 배치(증명사진 왼쪽(0025) / 성명·학번 / 주소 / 생년월일·성별 / 핸드폰·이메일).
         집전화는 현행 화면처럼 넣지 않는다(2026-11-27 사용자 지시). 학적 값·외국인 여부는 「기본사항」 탭. */}
     <div className="sdv-person">
@@ -1090,8 +1089,6 @@ function StudentDetailContent({ studentId, role, headerAction, initialTab, couns
   const [tab, setTab] = useState<TabKey>(initialTab ?? visibleTabs[0]?.key ?? 'diagnosis')
   // 부모가 진입 탭을 바꾸면 따라간다 — 상담 완료 직후 로드맵 진행 탭으로 옮기는 데 쓴다.
   useEffect(() => { if (initialTab) setTab(initialTab) }, [initialTab])
-  // 특이사항 메모(206) — 이름·진단유형 오른쪽 펼침 버튼, 메모가 있으면 처음부터 펼쳐 둔다(2026-12-15).
-  const note = useStudentNoteDisclosure(profile?.id ?? studentId)
   if (diagnosisLoading) return <p role="status">DB에서 학생 진단 이력을 조회 중입니다…</p>
   if (diagnosisError) return <p role="alert">{diagnosisError}</p>
 
@@ -1165,6 +1162,8 @@ function StudentDetailContent({ studentId, role, headerAction, initialTab, couns
   // 유형은 시드가 아니라 실효값을 본다 — 학생이 방금 진단을 마쳤다면 그 결과가 여기 반영돼야 한다.
   const studentType = getStudentType(student)
   const stats = academicData ? academicStudentStats(academicData) : getStudentStatCards(student, studentType)
+  // 특이사항 메모(206) — 이름·진단유형 오른쪽 버튼의 레이어 팝업, 메모가 있으면 처음부터 펼쳐 둔다(2026-12-15).
+  const note = <StudentNoteToggle studentId={student.id} />
 
   return (
     <div className="sdv">
@@ -1172,11 +1171,10 @@ function StudentDetailContent({ studentId, role, headerAction, initialTab, couns
       <header className="admin-page-head">
         <div className="admin-detail-id">
           <h1 className="admin-page-title">{studentDisplayName(student.name, student.id)}</h1>
-          {note.toggle}
+          {note}
         </div>
         {headerAction}
       </header>
-      {note.panel}
 
       {/* 학적 기본값은 한 행 표로 읽는다 — 가운뎃점으로 이어 붙이면 항목 경계가 사라진다. */}
       <dl className="sdv-idbar">

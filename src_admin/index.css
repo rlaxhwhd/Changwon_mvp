@@ -877,7 +877,15 @@ input, textarea, select { font-family: var(--font); }
 .student-note-toggle { display: inline-flex; align-items: center; gap: 6px; }
 .student-note-toggle b { min-width: 18px; padding: 0 6px; border-radius: 999px; font-size: 11px; line-height: 18px; text-align: center; background: var(--color-border); }
 .student-note-toggle.has-notes b { background: var(--tint-danger-bg); color: var(--tint-danger-ink); }
-.student-note-disclosure { margin-bottom: 16px; }
+.student-note-anchor { position: relative; display: inline-flex; }
+.student-note-layer {
+  position: absolute; top: calc(100% + 6px); left: 0; z-index: 30;
+  width: 520px; max-height: 420px; overflow-y: auto; box-sizing: border-box;
+  padding: 14px 16px; border: 1px solid var(--color-border); border-radius: 12px;
+  background: var(--color-surface, #fff); box-shadow: 0 12px 32px rgba(15, 23, 42, .16);
+}
+.student-note-layer-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; font-size: 14px; }
+.student-note-layer-close { display: inline-flex; padding: 4px; border: 0; background: none; color: var(--color-text-secondary); cursor: pointer; }
 .student-note-hint { margin: 0; font-size: 12px; color: var(--color-text-secondary); }
 .student-note-form textarea,
 .student-note-item textarea {
