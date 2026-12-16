@@ -7,6 +7,8 @@
 // ─────────────────────────────────────────────────────────────────────────
 import { getCounselRequests, splitMajorGrade } from './counselRequests'
 import { getCounselRecords } from './counselRecords'
+import { getCounselorById } from './counselors'
+import { counselRequests } from '../../shared/counselStore'
 import type { EnrollStatus } from './studentRoster'
 import type { CounselRecord } from './schema/counselRecord'
 import type { CounselMethod, CounselRequestType } from './schema/counselRequest'
@@ -51,6 +53,9 @@ export interface JournalRow {
   status: JournalStatus
   /** 작성된 기록 (미작성이면 없음) */
   record?: CounselRecord
+  /** 상담사 — 일지를 쓴 사람, 아직 없으면 신청의 담당자. 둘 다 없으면 빈 값(미배정). */
+  counselorId: string
+  counselorName: string
 }
 
 function statusOf(record?: CounselRecord): JournalStatus {
@@ -61,6 +66,9 @@ function statusOf(record?: CounselRecord): JournalStatus {
 /** 상담사 1명의 일지 대장 — 최근 상담이 위로. */
 export function getJournalRows(_counselorId: string): JournalRow[] {
   const byRequest = new Map(getCounselRecords().map(r => [r.requestId, r]))
+  // 담당자는 서버 원값으로 읽는다 — getCounselRequests 는 미지정분에 기본 담당자를 채워 넣어
+  // 담당자 없는 상담이 첫 상담사 몫으로 잘못 보인다(개인통계·홈 KPI 는 서버 원값으로 센다).
+  const assignee = new Map(counselRequests().map(r => [r.id, r.assignedCounselorId]))
   return getCounselRequests()
     .filter(r => r.status === '완료')
     .map(r => {
@@ -68,6 +76,7 @@ export function getJournalRows(_counselorId: string): JournalRow[] {
       // 상담 시드의 studentMajor 에는 학년이 붙어 있다("컴퓨터공학과 4학년").
       // 그대로 두면 학과 필터가 같은 학과를 둘로 갈라 놓는다 — 쪼개는 규칙은 counselRequests 가 갖고 있다.
       const snap = splitMajorGrade(r.studentMajor)
+      const counselorId = record?.counselorId || assignee.get(r.id) || ''
       return {
         requestId: r.id,
         studentId: r.studentId,
@@ -86,6 +95,8 @@ export function getJournalRows(_counselorId: string): JournalRow[] {
         place: r.slot?.place ?? '',
         status: statusOf(record),
         record,
+        counselorId,
+        counselorName: record?.counselorName || getCounselorById(counselorId)?.name || '',
       }
     })
     .sort((a, b) => b.date.localeCompare(a.date))
@@ -109,6 +120,10 @@ export function getJournalFilterOptions(rows: JournalRow[]) {
     majors: [...new Set(rows.map(r => r.studentMajor))].sort(),
     grades: [...new Set(rows.flatMap(r => (r.studentGrade ? [r.studentGrade] : [])))].sort((a, b) => a - b),
     statuses: ENROLL_STATUSES,
+    // 상담사 — 대장에 실제로 있는 사람만. 담당자 없는 상담은 빈 id 로 「미배정」 한 칸이 된다.
+    counselors: [...new Map(rows.map(r => [r.counselorId, r.counselorName || '미배정'])).entries()]
+      .map(([id, name]) => ({ id, name }))
+      .sort((a, b) => a.name.localeCompare(b.name, 'ko')),
   }
 }
 

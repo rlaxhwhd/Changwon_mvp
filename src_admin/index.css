@@ -1170,7 +1170,7 @@ input, textarea, select { font-family: var(--font); }
 .admin-journal-roster .admin-roster-row {
   min-width: 1330px;
   gap: 10px;
-  grid-template-columns: 36px 48px 96px 92px 104px 1fr 96px 88px 1.5fr 78px 254px;
+  grid-template-columns: 36px 48px 96px 92px 104px 1fr 96px 88px 1.5fr 78px 170px 84px;
 }
 .admin-journal-roster .admin-roster-head { text-align: center; }
 .admin-journal-roster .admin-roster-cell { align-items: center; text-align: center; }

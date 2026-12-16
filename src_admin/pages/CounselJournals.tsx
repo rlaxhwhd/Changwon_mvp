@@ -148,10 +148,13 @@ export default function CounselJournals() {
   const meId = getActiveCounselorId()
   // 저장하면 rev 를 올려 대장을 다시 읽는다 — 새로고침 없이 작성상태·요약이 따라온다.
   const [, setRev] = useState(0)
-  const rows = getJournalRows(me.id)
+  const allRows = getJournalRows(me.id)
+  // 드롭다운에 넣을 값은 데이터층이 고른다 — 학과·학년·상담사 목록을 화면에 적어 두지 않는다.
+  const options = useMemo(() => getJournalFilterOptions(allRows), [allRows])
+  // 상담사 선택은 상단 집계까지 그 상담사 몫으로 좁힌다 — 「작성 대상」이 고른 사람의 건수가 된다.
+  const [counselor, setCounselor] = useState<string>(ALL)
+  const rows = useMemo(() => counselor === ALL ? allRows : allRows.filter(r => r.counselorId === counselor), [allRows, counselor])
   const summary = useMemo(() => getJournalSummary(rows), [rows])
-  // 드롭다운에 넣을 값은 데이터층이 고른다 — 학과·학년 목록을 화면에 적어 두지 않는다.
-  const options = useMemo(() => getJournalFilterOptions(rows), [rows])
 
   const [query, setQuery] = useState('')
   // 상담 통계의 「상담일지 미작성」 카드가 ?status=미작성 으로 들어온다.
@@ -182,7 +185,7 @@ export default function CounselJournals() {
     })
   }, [rows, query, status, major, grade, enroll])
 
-  useEffect(() => { setChecked(new Set()) }, [query, status, major, grade, enroll])
+  useEffect(() => { setChecked(new Set()) }, [query, status, major, grade, enroll, counselor])
   const allChecked = list.length > 0 && list.every(r => checked.has(r.requestId))
 
   const toggle = (requestId: string) => {
@@ -286,6 +289,13 @@ export default function CounselJournals() {
       </div>
 
       <div className="admin-filterbar">
+        <label className="admin-select">
+          <span>상담사</span>
+          <select value={counselor} onChange={e => setCounselor(e.target.value)}>
+            <option value={ALL}>{ALL}</option>
+            {options.counselors.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+          </select>
+        </label>
         <div className="admin-search">
           <LuSearch />
           <input
@@ -365,6 +375,7 @@ export default function CounselJournals() {
               <span>상담 주제</span>
               <span>작성상태</span>
               <span>작업</span>
+              <span>상담사</span>
             </div>
             {list.map((r, index) => {
               const open = opened.has(r.requestId)
@@ -414,19 +425,10 @@ export default function CounselJournals() {
                       <button type="button" className="admin-btn admin-btn-ghost sm" onClick={() => setWriting(r)}>
                         <LuPen /> {r.status === '미작성' ? '작성' : '수정'}
                       </button>
-                      {r.record && (
-                        <Link
-                          to={`/counsel/records/${r.record.id}/print`}
-                          className="admin-btn admin-btn-ghost sm"
-                          target="_blank"
-                          rel="noreferrer"
-                        >
-                          <LuPrinter /> 인쇄
-                        </Link>
-                      )}
                       <StudentNoteButton studentId={r.studentId} studentName={studentDisplayName(r.studentName, r.studentId)}
                         context={{ sourceCode: 'COUNSEL_JOURNAL', sourceRef: r.requestId, sourceLabel: `${r.date} ${r.topic}` }} />
                     </span>
+                    <span className="admin-roster-cell">{r.counselorName || '미배정'}</span>
                   </div>
 
                   {open && r.record && (
