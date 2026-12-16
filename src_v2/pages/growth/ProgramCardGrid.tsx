@@ -45,6 +45,12 @@ export default function ProgramCardGrid({ programs, onSelect, wished, onToggleWi
                 <div className="pcg-badges">
                   <span className="pcg-category">{categoryLabel(program.category)}</span>
                   <span className="pcg-dday">{dDay}</span>
+                  {/* 상단 고정 표시 — 상태값 줄의 오른쪽 끝. 썸네일 높이와 무관하게 같은 줄에 선다. */}
+                  {program.pinned && (
+                    <span className="pcg-pin" title="상단 고정" aria-label="상단 고정">
+                      <i className="fa-solid fa-thumbtack" aria-hidden="true" />
+                    </span>
+                  )}
                 </div>
                 <h2 className="pcg-title">{program.title}</h2>
                 <p className="pcg-desc">{program.desc}</p>
@@ -57,12 +63,6 @@ export default function ProgramCardGrid({ programs, onSelect, wished, onToggleWi
                 </div>
               </div>
             </button>
-            {/* 상단 고정 공고 표시 — 찜 하트가 있던 우측 상단 자리. 하트는 같은 세로 열의 우측 하단으로 내려간다. */}
-            {program.pinned && (
-              <span className="pcg-pin" title="상단 고정" aria-label="상단 고정">
-                <i className="fa-solid fa-thumbtack" aria-hidden="true" />
-              </span>
-            )}
             {onToggleWish && (
               <button
                 type="button"

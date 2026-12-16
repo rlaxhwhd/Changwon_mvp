@@ -101,16 +101,15 @@
    한 카드 안에서는 한 색이다 — 줄마다 색을 가르면 13px 아이콘 3개가 서로 다투기만 한다. */
 .pcg-meta i { width: 15px; color: var(--pcg-cat-ink, var(--color-primary)); }
 
-/* 상단 고정 핀 — 배지 줄 오른쪽. 아래 찜 하트와 같은 34px 열에 두어 세로로 줄이 맞는다. */
+/* 상단 고정 핀 — 배지(상태값) 줄 안의 오른쪽 끝. 아래 찜 하트와 같은 34px 열에 두어 세로로 줄이 맞는다
+   (본문 여백 18px − 하트 여백 14px = 4px 만큼 바깥으로 민다). */
 .pcg-pin {
-  position: absolute;
-  top: 176px;
-  right: 14px;
+  margin-left: auto;
+  margin-right: -4px;
   display: flex;
   align-items: center;
   justify-content: center;
   width: 34px;
-  height: 34px;
   /* admin :root 에는 --color-text-muted 가 없어 admin 의 3단 텍스트색 --text-cap 으로 폴백한다. */
   color: var(--color-text-muted, var(--text-cap));
   font-size: 18px;
