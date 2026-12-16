@@ -7,6 +7,7 @@ import { missionError } from '../../../shared/missions'
 import { attendanceXpNote, questLevelStat, type QuestDashboard, type QuestPeriod } from '../../../shared/quests'
 import Modal from '../../components/Modal'
 import StudentStatCards, { type StudentStat } from '../../components/StudentStatCards'
+import AttendanceWeek, { attendanceWeek } from '../../components/AttendanceWeek'
 import QuestGrowthChart from '../../components/QuestGrowthChart'
 import { getActiveStudent } from '../../data/students'
 import { usePageHead } from '../../components/PageCrumb'
@@ -47,14 +48,7 @@ export default function QuestBoard() {
   }, [])
   const [year, month, day] = today.split('-').map(Number)
   const monthKey = today.slice(0, 7)
-  const monday = new Date(Date.UTC(year, month - 1, day))
-  monday.setUTCDate(monday.getUTCDate() - (monday.getUTCDay() + 6) % 7)
-  const week = Array.from({ length: 7 }, (_, index) => {
-    const date = new Date(monday)
-    date.setUTCDate(date.getUTCDate() + index)
-    return date.toISOString().slice(0, 10)
-  })
-  const previousMonth = week[0].slice(0, 7) !== monthKey ? week[0].slice(0, 7) : null
+  const { previousMonth } = attendanceWeek(today)
   useEffect(() => {
     const abort = new AbortController()
     setPreviousDates(null)
@@ -74,7 +68,6 @@ export default function QuestBoard() {
   }, [monthKey, today, revision])
   const student = getActiveStudent()
   const attended = data?.today === today && data.attendance.today
-  const dates = data?.attendance.dates ?? []
   const busy = loading || saving
   const stats: StudentStat[] = periods.map((item, index) => {
     const count = data?.completed[item.id] ?? 0
@@ -103,18 +96,7 @@ export default function QuestBoard() {
     <header className="qb-toolbar"><div><small className="qb-welcome-meta">{student.major}{student.grade ? ` ${student.grade}학년` : ''} · {year}.{String(month).padStart(2, '0')}.{String(day).padStart(2, '0')}</small><h2><span>{studentDisplayName(student.name, student.id)}</span>님의 성장 퀘스트</h2></div><button className="qb-button" onClick={() => setGuide(true)}><i className="fa-regular fa-circle-question" aria-hidden="true" /> 퀘스트 가이드</button></header>
     {error && <div className="qb-error" role="alert">{error}<button className="qb-text-button" onClick={() => setRevision(value => value + 1)}>다시 불러오기</button></div>}
     <StudentStatCards stats={stats} renderFooter={stat => stat.kind === 'counsel' ? (
-      <ol className="qb-week" aria-label="이번 주 출석 현황">
-        {week.map((date, index) => {
-          const known = !!data && (date.slice(0, 7) === monthKey || previousDates !== null)
-          const checked = dates.includes(date) || (previousDates ?? []).includes(date)
-          const future = date > today
-          const status = future ? '예정' : !known ? '조회 중 또는 조회 불가' : checked ? '출석 완료' : '미출석'
-          return <li key={date} className={checked ? 'is-checked' : future ? 'is-future' : ''} aria-label={`${date} ${status}`} aria-current={date === today ? 'date' : undefined}>
-            <span>{['월', '화', '수', '목', '금', '토', '일'][index]}</span>
-            <b aria-hidden="true">{checked ? '✓' : !known && !future ? '·' : Number(date.slice(-2))}</b>
-          </li>
-        })}
-      </ol>
+      <AttendanceWeek today={today} dates={data ? data.attendance.dates : null} previousDates={previousDates} />
     ) : null} />
     <div className="qb-dashboard">
       <section data-slot="card" className="qb-panel qb-missions" aria-labelledby="qb-missions-title">

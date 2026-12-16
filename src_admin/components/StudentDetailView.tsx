@@ -37,6 +37,7 @@ import DiagnosisHistory from '../../shared/DiagnosisHistory'
 import { useDiagnosisHistory } from '../../shared/useDiagnosisHistory'
 import RoadmapAxisBoard from '../../src_v2/components/RoadmapAxisBoard'
 import CareerJourneyCard from '../../src_v2/components/CareerJourneyCard'
+import AttendanceWeek, { attendanceWeek } from '../../src_v2/components/AttendanceWeek'
 // 5대 핵심역량은 학생 홈과 같은 공용 패널을 쓴다(2026-12-01) — 점수·목표·레이더가 한 벌이다.
 import CoreCompetencyPanel from '../../src_v2/components/CoreCompetencyPanel'
 // 포트폴리오 탭은 학생 이력서 화면을 그대로 쓴다 — 값도 같은 단일소스에서 읽는다.
@@ -648,6 +649,21 @@ function useQuestSummary(studentId: string) {
   return state
 }
 
+/** 이번 주가 지난달에 걸칠 때만 그 달 출석일을 더 읽는다 — 학생 퀘스트 보드와 같은 방식. null = 모름 */
+function usePreviousAttendance(studentId: string, today: string | undefined) {
+  const previousMonth = today ? attendanceWeek(today).previousMonth : null
+  const [dates, setDates] = useState<string[] | null>(null)
+  useEffect(() => {
+    let alive = true
+    setDates(null)
+    if (previousMonth) api<QuestDashboard>(`/students/${encodeURIComponent(studentId)}/quest-summary?month=${previousMonth}`)
+      .then(data => { if (alive) setDates(data.attendance.dates) })
+      .catch(() => { /* 모르는 날짜는 '·'로 남는다 */ })
+    return () => { alive = false }
+  }, [studentId, previousMonth])
+  return dates
+}
+
 interface QuestRow { key: string; title: string; desc: string; done: boolean; current: number; target: number; xp: number | null; granted: number | null }
 
 /** 학생 퀘스트 보드(QuestBoard)와 같은 구성 — 일일은 출석·TOEIC 고정 2개, 월간·학기는 편성된 퀘스트. */
@@ -675,6 +691,7 @@ function GrowthTab({ student }: { student: StudentData }) {
   const quest = useQuestSummary(student.id)
   const [period, setPeriod] = useState<QuestPeriod>('DAILY')
   const q = quest.data
+  const previousDates = usePreviousAttendance(student.id, q?.today)
   const g = q?.growth
   const rows = q ? questRows(q, period) : []
   const specs = SPEC_KINDS.map(group => ({ ...group, rows: growthEntries(student.id, group.kind) }))
@@ -691,9 +708,8 @@ function GrowthTab({ student }: { student: StudentData }) {
       meter: g?.semester ? pct(g.semester.xp, g.semester.maxXp) : null,
       foot: g?.semester ? g.semester.nextTier ? `「${g.semester.nextTier.label}」까지 ${(g.semester.nextTier.minXp - g.semester.xp).toLocaleString()} XP`
         : g.semester.tier ? `보상 단계 · ${g.semester.tier.label}` : '' : '' },
-    { key: 'streak', label: '연속 출석', tone: 'amber', value: q ? String(q.attendance.streak) : '—', unit: q ? '일' : '',
-      sub: q ? q.attendance.today ? '오늘 출석 완료' : '오늘 미출석' : pending, meter: null,
-      foot: q ? `이번 달 ${q.attendance.dates.length}일 출석` : '' },
+    // 자리만 잡는다 — 그리기는 아래에서 학생 화면과 같은 공용 카드(StudentStatCards)가 한다.
+    { key: 'streak', label: '연속 출석', tone: 'amber', value: '', unit: '', sub: '', meter: null, foot: '' },
     { key: 'total', label: '누적 성장', tone: 'violet', value: g ? String(g.cumulative.level) : '—', unit: g ? `/ ${g.cumulative.maxLevel} LV` : '',
       sub: q ? `총 ${q.totalXp.toLocaleString()} XP` : pending, meter: g ? pct(g.cumulative.xp, g.cumulative.maxXp) : null,
       foot: '대학생활 전체 성장 기록' },
@@ -702,7 +718,14 @@ function GrowthTab({ student }: { student: StudentData }) {
   return (
     <>
       <section className="stats sdv-growth-stats" aria-label="성장 지표">
-        {stats.map(st => (
+        {stats.map(st => st.key === 'streak' ? (
+          // 학생 퀘스트 보드의 연속 출석 카드와 같은 공용 카드 + 이번 주 출석 칸
+          <StudentStatCards key={st.key} stats={[{ kind: 'counsel', label: st.label, channels: [],
+            icon: <><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M16 3v4M8 3v4M3 10h18m-13 5 3 3 5-5" /></>,
+            total: q ? String(q.attendance.streak) : '—', unit: '일',
+            foot: q ? q.attendance.today ? '오늘 출석 완료' : '오늘 미출석' : pending }]}
+            renderFooter={() => q ? <AttendanceWeek today={q.today} dates={q.attendance.dates} previousDates={previousDates} /> : null} />
+        ) : (
           <article key={st.key} data-slot="card" className={`stat-card sdv-growth-stat is-${st.tone}`}>
             <div data-slot="card-content">
               <span className="stat-label">{st.label}</span>

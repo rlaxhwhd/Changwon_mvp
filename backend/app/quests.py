@@ -138,13 +138,13 @@ def dashboard(month: str | None = Query(default=None, pattern=r'^\d{4}-\d{2}$'),
 
 
 @router.get('/students/{identity}/quest-summary')
-def student_quest_summary(identity: str, user=Depends(principal, scope='function'),
-                          conn=Depends(connection, scope='function')):
+def student_quest_summary(identity: str, month: str | None = Query(default=None, pattern=r'^\d{4}-\d{2}$'),
+                          user=Depends(principal, scope='function'), conn=Depends(connection, scope='function')):
     """교직원 학생상세 「성장·퀘스트」 탭 — 학생 퀘스트 보드와 같은 집계를 읽기 전용으로 준다.
     열람 범위는 성장 기록과 같은 resolve_student(학생상세 메뉴 + 담당 범위)를 따른다. XP 지급(sync)은 하지 않는다."""
     from .growth import resolve_student
     student, _ = resolve_student(conn, user, identity)
-    return dashboard_data(None, {'intg_uid': student['intg_uid']}, conn)
+    return dashboard_data(month, {'intg_uid': student['intg_uid']}, conn)
 
 
 def dashboard_data(month, user, conn, assigned=None):

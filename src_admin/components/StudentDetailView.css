@@ -1514,6 +1514,9 @@
 /* ── 성장·퀘스트 탭 ─────────────────────────────────────────────────────────
    아이콘 타일 대신 값 색과 진행 막대로 지표를 구분한다(학생 퀘스트 보드와 같은 정보 구성). */
 .sdv .sdv-growth-stats .stat-card { min-height: 0 }
+/* 연속 출석은 학생 화면 공용 카드 1장 — 5열 그리드를 풀어 칸을 채운다 */
+.sdv .sdv-growth-stats .ssc-wrap, .sdv .sdv-growth-stats .ssc { height: 100% }
+.sdv .sdv-growth-stats .ssc { grid-template-columns: minmax(0, 1fr) }
 .sdv .sdv-growth-stat.is-blue { --tone: var(--blue); --tone-ink: var(--on-blue, #1a5fcc) }
 .sdv .sdv-growth-stat.is-green { --tone: var(--mint); --tone-ink: var(--on-green, #157a52) }
 .sdv .sdv-growth-stat.is-amber { --tone: var(--amber); --tone-ink: #b45309 }

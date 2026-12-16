@@ -181,17 +181,6 @@
   border-color: transparent;
   opacity: 1;
 }
-.qb-week { list-style: none; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 3px; margin: auto 0 0; padding: 12px 0 0; }
-.qb-week li { display: grid; justify-items: center; gap: 5px; font-size: 10px; color: var(--muted-foreground); }
-.qb-week b { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--muted); font-size: 10px; font-weight: 600; }
-.qb-week .is-checked b { background: var(--mint-soft); color: var(--mint-ink); }
-.qb-week [aria-current="date"] b { outline: 1px solid var(--blue); outline-offset: 2px; }
-.qb-week .is-future { opacity: .6; }
-.qb-page .is-counsel .ssc-channels:empty { display: none; }
-@media (max-width: 600px) {
-  .qb-week { gap: 1px; }
-  .qb-week b { width: 17px; height: 17px; font-size: 9px; }
-}
 @media (min-width: 1051px) {
   .qb-page .qb-dashboard { align-items: stretch; }
   .qb-page .qb-side { align-items: stretch; }
