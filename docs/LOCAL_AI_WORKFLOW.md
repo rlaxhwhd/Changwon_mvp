@@ -1,5 +1,13 @@
 # 로컬 개발과 CentOS 배포
 
+## 2026-12-16 학생상담센터 연계 의뢰서·동의 API/웹/DB 배포 완료
+
+- 원격 dev `869cbad`를 깨끗한 Git 아카이브로 고정해 API/웹 `referral-20261216`을 서버에 배포했다. 연계 전 의뢰서 작성·학생 동의·서명 확인, 학생 정보 스냅샷, 보낸/받은 상담사만 의뢰서 열람, 기존 연계 상태 전이를 포함한다. `.ai/handoff-db/0039-psych-referral-consent-form/architecture-review.md`의 `ASTRA_APPROVED` revision 2와 기존 구현 검증 기록을 확인했으며 이번에는 화면/기능 시험을 반복하지 않았다.
+- 로컬은 이미 210이 적용되어 있었고, 타입/Vite·API 이미지 빌드 후 동일 산출물을 반영했다. `npm run docker:up -- --no-build`로 백업 `local-before-migrate-20261216082914216.dump`·210 no-op·정상 기동을 확인했다. 보관 규칙에 따라 오래된 1,761파일/452,351,113바이트를 D의 `history-20261216-082954-9136086.zip`으로 검증 보관하고 C 원본을 정리했으며, 별도 `workspace:cleanup`도 성공했다.
+- 서버 복제 flock과 API 쓰기 중지 상태에서 전체 DB dump/복원 목차를 확인하고 정상 러너로 210을 적용했다. 기존 `psych_referral`의 새 두 열 NULL 결과를 읽기 전용으로 미리 계산해 실제 행 지문과 비교했고, 그 외 업무표 건수/행 지문·기존 원장·owner/ACL이 그대로임을 확인했다. 210 전체 SQL 체크섬과 로컬/서버 8구역 원본 구조 SHA256 `945288c3640ae305e7571b4b4e45f5e42eee669717289e9c743f7cc3004387b3`가 일치했다.
+- 서버 API/웹/DB/RAG/LLM healthy, API91파일 원본 일치·로그 오류0, nginx 문법·실제 Plus 두 경로·admin/v2/plus HTML SHA를 확인했다. 호스트 nginx template·RAG compose·복제 env·03:30 cron은 바이트 그대로이며 crond active·flock 해제를 확인했다. 기존 요청대로 화면·기능 테스트는 생략했고, Atlas 도구 미제공으로 공유 기억 조회·저장은 미수행이다.
+- 제한 권한 백업·승인·구조/데이터 audit·산출물은 `/opt/dreamcatch/ai/referral-20261216/`. API archive SHA256 `44eb45006b7c5d46eb007b48dc340defbf8cb69bf0af346c79a1f5d99a9590f3`, 웹 archive `886bb2c3e98add03c550b1e31933de9287a48713dfaf9d0595519069639209ca`, 서버 웹 image `d8b04fcf2262`. 복구는 보존 compose의 API/웹 `ui-20261216`을 사용하고 additive DB210과 이후 의뢰서를 유지한다. 원천 즉시 수집·업무 데이터 이관·서버 이미지 정리·서버 종료는 하지 않았다.
+
 ## 2026-12-16 관리자·성장 출석 카드·Plus 헤더 API/웹 배포 완료
 
 - 원격 dev `ad1abcb`까지 직전 배포 이후 11커밋을 깨끗한 Git 아카이브로 고정해 API/웹 `ui-20261216`을 서버에 배포했다. 교직원 학생 상세의 주간 출석 공용 카드와 월별 조회, 상담일지 상담사 필터·열, 상담 요청 필터 정리, 관리자 상태 표시·홈 색상·비교과 카드, Plus 헤더 로고 배치를 포함한다. API 변경은 기존 권한 범위의 quest-summary에 검증된 month 매개변수를 전달하는 것이며 신규 SQL/마이그레이션은 없다.
