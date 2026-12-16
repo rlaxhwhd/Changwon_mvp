@@ -846,7 +846,10 @@ def attempt_dto(row):
             'attachmentKind': row['attachment_kind'], 'attachmentState': row['attachment_state'],
             'attachmentFileId': row['attachment_file_id'], 'attachmentName': row.get('attachment_name'),
             'legacyFileName': row['legacy_file_name'],
-            'recommenderId': row.get('recommender_alias'), 'recommenderName': row['snap_recommender_name']}
+            'recommenderId': row.get('recommender_alias'), 'recommenderName': row['snap_recommender_name'],
+            # 추가 서류(209) — 올린 순서대로. 다운로드는 /job-files/{id} 가 회차 소유로 권한을 판정한다.
+            'documents': [{'id': d['id'], 'name': d['name'], 'size': d['size'],
+                           'downloadUrl': '/api/v1/job-files/' + d['id']} for d in row.get('documents') or []]}
 
 
 def application_dto(row, attempt=None):
@@ -867,7 +870,11 @@ APPLICATION_SELECT = '''SELECT a.*,p.alias,p.name AS person_name,st.name AS curr
 def current_attempt(conn, application):
     # 포트폴리오 회차의 첨부 이름은 제목이다. 목록이 자주 읽으므로 jp.document 는 SELECT 하지 않는다.
     row = conn.execute('''SELECT t.*,COALESCE(f.original_name,jp.title) AS attachment_name,
-      r.alias AS recommender_alias
+      r.alias AS recommender_alias,
+      (SELECT json_agg(json_build_object('id',d.id,'name',d.original_name,'size',d.byte_size)
+         ORDER BY d.uploaded_at,d.id) FROM dc.file_object d
+       WHERE d.owner_kind='JOB_APPLICATION_ATTEMPT' AND d.owner_id=t.id AND d.slot='APPLY_DOCUMENT'
+         AND d.state='READY') AS documents
       FROM dc.job_application_attempt t
       LEFT JOIN dc.file_object f ON f.id=t.attachment_file_id
       LEFT JOIN dc.job_attempt_portfolio jp ON jp.attempt_id=t.id
@@ -923,6 +930,9 @@ class Attachment(BaseModel):
     fileId: str | None = None
     portfolioId: str | None = Field(default=None, pattern=ID_PATTERN)
     expectedPortfolioVersion: int | None = Field(default=None, ge=1)
+    # 추가 서류(자격증명서 등, 209) — 두 갈래 모두 붙일 수 있다. 미리 APPLY_DOCUMENT 슬롯으로 올린 파일 id.
+    documentIds: list[Annotated[str, StringConstraints(min_length=1, max_length=64)]] = Field(
+        default_factory=list, max_length=10)
 
 
 class ApplyBody(BaseModel):
@@ -1007,6 +1017,8 @@ def apply(posting_id: str, body: ApplyBody, idempotency_key: str = Header(min_le
         portfolio = lock_portfolio(conn, student, attachment)
     elif not attachment.fileId or attachment.portfolioId or attachment.expectedPortfolioVersion is not None:
         raise HTTPException(422, '지원 서류를 첨부해 주세요.')
+    if len(set(attachment.documentIds)) != len(attachment.documentIds) or attachment.fileId in attachment.documentIds:
+        raise HTTPException(422, '같은 파일을 두 번 첨부할 수 없습니다.')
     # 추천 선생님은 진로취업상담사만 된다. 이름은 목록(/counselor-profiles)의 표시명과 같게 남긴다.
     recommender = None
     if body.recommenderId:
@@ -1039,6 +1051,9 @@ def apply(posting_id: str, body: ApplyBody, idempotency_key: str = Header(min_le
         store_portfolio_snapshot(conn, student, attempt_id, *portfolio)
     else:
         files.claim(conn, user, attachment.fileId, 'JOB_APPLICATION_ATTEMPT', attempt_id, 'RESUME')
+    # 추가 서류도 같은 회차에 귀속한다 — 남의 파일·다른 용도·이미 제출된 파일은 claim 이 거부한다.
+    for document_id in attachment.documentIds:
+        files.claim(conn, user, document_id, 'JOB_APPLICATION_ATTEMPT', attempt_id, 'APPLY_DOCUMENT')
     application_event(conn, user, application, 'REAPPLY' if existing else 'APPLY', attempt_no,
                       from_status=existing['status'] if existing else None, to_status='APPLIED')
     row = conn.execute(APPLICATION_SELECT + ' WHERE a.id=%s', (application['id'],)).fetchone()
@@ -1363,6 +1378,53 @@ def reject(application_id: str, body: TransitionBody, user=Depends(principal, sc
 def cancel(application_id: str, body: TransitionBody, user=Depends(principal, scope='function'),
            conn=Depends(connection, scope='function')):
     return transition(conn, user, application_id, 'cancel', body)
+
+
+STAGE_TARGET_STATUS = {'APPLIED': 'APPLIED', 'PASSED': 'PASSED', 'REJECTED': 'REJECTED'}
+
+
+class SetStageBody(TransitionBody):
+    # 'APPLIED'(지원) · 'PASSED'(최종합격) · 'REJECTED'(탈락) · 공고의 전형 단계 id
+    target: str = Field(min_length=1, max_length=64)
+
+
+@router.post('/job-applications/{application_id}/stage')
+def set_stage(application_id: str, body: SetStageBody, user=Depends(principal, scope='function'),
+              conn=Depends(connection, scope='function')):
+    """교직원이 지원자 단계를 드롭다운으로 바로 지정한다(2026-12-16 사용자 확정 — 앞·뒤 이동, 합격·탈락 해제 포함).
+    advance/reject 와 같은 잠금·버전 규칙을 따르고, 이력은 SET_STAGE 행으로 쌓는다. 취소된 지원은 바꾸지 않는다."""
+    require_manage(conn, user, APPLICANT_MENU)
+    application = get_application(conn, user, application_id)
+    get_posting(conn, application['posting_id'], lock=True, include_deleted=True)
+    application = get_application(conn, user, application_id, lock=True)
+    if application['version'] != body.expectedVersion:
+        raise HTTPException(409, '다른 사용자가 변경했습니다. 새로 조회한 뒤 다시 시도해 주세요.')
+    if application['status'] == 'CANCELED':
+        raise HTTPException(409, '학생이 취소한 지원은 바꿀 수 없습니다.')
+    stages = flow_stages(conn, application['posting_id'], lock=True)
+    by_id = {s['id']: s for s in stages}
+    if body.target in STAGE_TARGET_STATUS:
+        # 합격·탈락은 마지막으로 있던 전형을 남긴다(advance 의 PASS 와 같다). 지원으로 되돌리면 전형을 비운다.
+        status = STAGE_TARGET_STATUS[body.target]
+        stage_id = None if status == 'APPLIED' else application['current_stage_id']
+    elif body.target in by_id:
+        status, stage_id = 'IN_PROGRESS', body.target
+    else:
+        raise HTTPException(422, '전형 단계를 다시 선택해 주세요.')
+    if (status, stage_id) == (application['status'], application['current_stage_id']):
+        fresh = conn.execute(APPLICATION_SELECT + ' WHERE a.id=%s', (application_id,)).fetchone()
+        return application_dto(fresh, current_attempt(conn, fresh))
+    current, target = by_id.get(application['current_stage_id']), by_id.get(stage_id)
+    row = conn.execute('''UPDATE dc.job_application SET status=%s,current_stage_id=%s,version=version+1,
+      updated_at=now(),updated_by=%s WHERE id=%s RETURNING *''',
+      (status, stage_id, user['intg_uid'], application_id)).fetchone()
+    application_event(conn, user, row, 'SET_STAGE', row['current_attempt_no'],
+                      from_status=application['status'], to_status=status,
+                      from_stage_id=application['current_stage_id'], to_stage_id=stage_id,
+                      from_stage_name=current['name'] if current else None,
+                      to_stage_name=target['name'] if target else None, reason=body.reason)
+    fresh = conn.execute(APPLICATION_SELECT + ' WHERE a.id=%s', (application_id,)).fetchone()
+    return application_dto(fresh, current_attempt(conn, fresh))
 
 
 # ── 찜 ──────────────────────────────────────────────────────────────────
@@ -2014,7 +2076,7 @@ def finish_interview(interview_id: str, body: InterviewFinishBody, user=Depends(
 # ── 파일 ────────────────────────────────────────────────────────────────
 
 @router.post('/job-files', status_code=201)
-async def upload(request: Request, slot: str = Query(pattern='^(LOGO|ATTACHMENT|RESUME)$'),
+async def upload(request: Request, slot: str = Query(pattern='^(LOGO|ATTACHMENT|RESUME|APPLY_DOCUMENT)$'),
                  name: str = Query(min_length=1, max_length=300),
                  user=Depends(principal, scope='function'), conn=Depends(connection, scope='function')):
     """바이트를 그대로 받는다(multipart 의존을 늘리지 않는다). 소유자는 저장·신청 때 확정한다.
@@ -2022,7 +2084,7 @@ async def upload(request: Request, slot: str = Query(pattern='^(LOGO|ATTACHMENT|
     본문은 files.read_body 가 한도까지만 읽는다 — request.body() 로 통째로 받으면
     크기 검사가 이미 다 읽은 뒤에 돌아, 인증된 사용자가 컨테이너 메모리를 넘길 수 있다.
     """
-    if slot == 'RESUME':
+    if slot in ('RESUME', 'APPLY_DOCUMENT'):
         if user['kind'] != 'STUDENT':
             raise HTTPException(403, '학생 본인만 지원 서류를 올릴 수 있습니다.')
     else:

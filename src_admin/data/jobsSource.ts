@@ -264,7 +264,8 @@ export async function addCompany(input: {
  * 권한을 확인하는 API 경로로만 나간다(정적 URL 이 아니다).
  * 공용 api() 헬퍼는 JSON 전용이라 여기서만 fetch 를 직접 쓴다.
  */
-export async function uploadJobFile(slot: 'LOGO' | 'ATTACHMENT' | 'RESUME', file: File): Promise<{
+// APPLY_DOCUMENT = 추천채용 지원의 추가 서류(209) — 허용 형식은 DOCUMENT_ACCEPT(서버 files.ALLOWED 와 같다).
+export async function uploadJobFile(slot: 'LOGO' | 'ATTACHMENT' | 'RESUME' | 'APPLY_DOCUMENT', file: File): Promise<{
   id: string; name: string; size: number; contentType: string; downloadUrl: string
 }> {
   validateUpload(file, slot === 'LOGO' ? IMAGE_ACCEPT : slot === 'RESUME' ? '.pdf,.doc,.docx,.hwp,.hwpx' : DOCUMENT_ACCEPT)

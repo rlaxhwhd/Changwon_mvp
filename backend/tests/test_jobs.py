@@ -184,6 +184,66 @@ def test_cancel_then_reapply_keeps_the_previous_attempt(client):
     assert attempts[0]['attachment_file_id'] != attempts[1]['attachment_file_id']
 
 
+def upload_document(client, identity='chaewon', name='자격증.pdf'):
+    response = client.post('/api/v1/job-files?slot=APPLY_DOCUMENT&name=' + name,
+                           headers={**headers(identity), 'Content-Type': 'application/pdf'}, content=pdf_bytes())
+    assert response.status_code == 201, response.text
+    return response.json()
+
+
+def test_extra_documents_are_listed_in_order_and_downloadable_by_staff(client):
+    """추가 서류(209) — 회차에 귀속되고 올린 순서대로 보이며, 교직원이 /job-files 로 내려받는다."""
+    posting = new_posting(client)
+    first, second = upload_document(client, name='자격증.pdf'), upload_document(client, name='수상.pdf')
+    body = {'expectedPostingVersion': posting['version'],
+            'attachment': {'kind': 'RESUME_FILE', 'fileId': upload_resume(client)['id'],
+                           'documentIds': [first['id'], second['id']]}}
+    duplicate = client.post(f"/api/v1/jobs/{posting['id']}/applications", headers={**headers('chaewon'), **key()},
+                            json={**body, 'attachment': {**body['attachment'], 'documentIds': [first['id'], first['id']]}})
+    assert duplicate.status_code == 422
+    created = client.post(f"/api/v1/jobs/{posting['id']}/applications", headers={**headers('chaewon'), **key()}, json=body)
+    assert created.status_code == 201, created.text
+    documents = created.json()['currentAttempt']['documents']
+    assert [d['name'] for d in documents] == ['자격증.pdf', '수상.pdf']
+    download = client.get(documents[0]['downloadUrl'], headers=headers('career_kim'))
+    assert download.status_code == 200
+    # 이미 제출된 서류를 다른 공고에 다시 쓸 수 없다.
+    other = new_posting(client)
+    reused = client.post(f"/api/v1/jobs/{other['id']}/applications", headers={**headers('chaewon'), **key()},
+                         json={**body, 'expectedPostingVersion': other['version'],
+                               'attachment': {'kind': 'RESUME_FILE', 'fileId': upload_resume(client)['id'],
+                                              'documentIds': [first['id']]}})
+    assert reused.status_code == 409
+
+
+def test_staff_sets_any_stage_and_history_records_set_stage(client):
+    """단계 직접 지정(209) — 앞·뒤 이동·합격·탈락 해제, 버전 검사, 학생 거부, 취소 건 거부."""
+    posting = new_posting(client)
+    application = apply_as(client, 'chaewon', posting).json()
+    head = headers('career_kim')
+    stages = client.get(f"/api/v1/job-applications/{application['id']}", headers=head).json()['stages']
+    path = f"/api/v1/job-applications/{application['id']}/stage"
+    assert client.post(path, headers=headers('chaewon'),
+                       json={'expectedVersion': application['version'], 'target': 'PASSED'}).status_code == 403
+    version = application['version']
+    for target, status, stage in [(stages[-1]['id'], 'IN_PROGRESS', stages[-1]['id']), (stages[0]['id'], 'IN_PROGRESS', stages[0]['id']),
+                                  ('PASSED', 'PASSED', stages[0]['id']), ('REJECTED', 'REJECTED', stages[0]['id']),
+                                  ('APPLIED', 'APPLIED', None)]:
+        response = client.post(path, headers=head, json={'expectedVersion': version, 'target': target})
+        assert response.status_code == 200, response.text
+        assert (response.json()['status'], response.json()['currentStageId']) == (status, stage)
+        version = response.json()['version']
+    assert client.post(path, headers=head, json={'expectedVersion': version - 1, 'target': 'PASSED'}).status_code == 409
+    assert client.post(path, headers=head, json={'expectedVersion': version, 'target': 'stg_nope'}).status_code == 422
+    events = client.get(f"/api/v1/job-applications/{application['id']}/events", headers=head).json()['items']
+    assert [e['action'] for e in events] == ['APPLY'] + ['SET_STAGE'] * 5
+    canceled = client.post(f"/api/v1/job-applications/{application['id']}/cancel",
+                           headers=headers('chaewon'), json={'expectedVersion': version})
+    assert canceled.status_code == 200
+    assert client.post(path, headers=head, json={'expectedVersion': canceled.json()['version'],
+                                                 'target': 'PASSED'}).status_code == 409
+
+
 def test_recommender_is_kept_per_attempt_and_must_be_a_career_counsellor(client):
     posting = new_posting(client)
     for wrong in ('psych_yoon', 'cse-2', 'chaewon', 'nobody'):

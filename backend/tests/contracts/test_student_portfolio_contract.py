@@ -146,4 +146,4 @@ def test_existing_application_contract_keeps_its_keys(client, sources):
     assert set(application['currentAttempt']) == {
         'attemptNo', 'submittedAt', 'studentNo', 'studentName', 'studentMajor', 'grade', 'enrollmentStatus',
         'collegeCode', 'collegeLabel', 'deptCode', 'deptLabel', 'studentType', 'attachmentKind', 'attachmentState',
-        'attachmentFileId', 'attachmentName', 'legacyFileName', 'recommenderId', 'recommenderName'}
+        'attachmentFileId', 'attachmentName', 'legacyFileName', 'recommenderId', 'recommenderName', 'documents'}

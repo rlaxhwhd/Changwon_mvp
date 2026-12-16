@@ -5,6 +5,7 @@ import { uploadJobFile } from '../../src_admin/data/jobsSource'
 import type { ApplyAttachment } from '../../src_admin/data/jobApplications'
 import { jobCapability } from '../../shared/jobStore'
 import { PORTFOLIO_EVENT, portfolioList, reloadPortfolios } from '../../shared/portfolioStore'
+import { DOCUMENT_ACCEPT, validateUpload } from '../../shared/uploadPolicy'
 import { useStore } from '../../shared/useRoadmapStore'
 import { getCounselorCards } from '../data/counselorsRead'
 import { getActiveStudentId } from '../data/students'
@@ -17,11 +18,14 @@ import './JobApplyModal.css'
 // 현행 `ReAppD` 지원 프로세스 대응(SPEC.md §3-6 S16). 서류 없이 지원되던 것을
 // 두 갈래로 나눈다:
 //   ① 드림캐치 포트폴리오 — 학생이 만든 한 벌을 고른다. 서버가 회차별 불변 스냅샷으로 남긴다.
-//   ② 개별 이력서 — 실제 파일을 서버 볼륨에 올린다. 저장 이름은 서버가 부여하고
+//   ② 개별 입사지원서 — 실제 파일을 서버 볼륨에 올린다. 저장 이름은 서버가 부여하고
 //      다운로드는 권한을 확인하는 API 로만 나간다(DB.md #41).
+// 두 갈래 모두 추가 서류(자격증명서 등)를 여러 개 붙일 수 있다(2026-12-16, 209 APPLY_DOCUMENT 슬롯).
 //
 // ⚠ 첨부 성립 여부의 최종 판정은 서버다. 여기 버튼 활성화는 편의일 뿐이다.
 // ─────────────────────────────────────────────────────────────────────────
+
+const MAX_DOCUMENTS = 10
 
 interface Props {
   open: boolean
@@ -32,14 +36,18 @@ interface Props {
   onSubmit: (attachment: ApplyAttachment, recommenderId: string | null) => void | Promise<void>
 }
 
+const sizeLabel = (bytes: number) => `${Math.max(1, Math.round(bytes / 1024)).toLocaleString()} KB`
+
 export default function JobApplyModal({ open, onClose, company, role, onSubmit }: Props) {
   const capability = jobCapability()
   const [kind, setKind] = useState<ApplyAttachmentKind | ''>('')
   const [file, setFile] = useState<File | null>(null)
+  const [documents, setDocuments] = useState<File[]>([])
   const [recommenderId, setRecommenderId] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const fileRef = useRef<HTMLInputElement>(null)
+  const documentsRef = useRef<HTMLInputElement>(null)
   const studentId = getActiveStudentId()
   const [portfolioId, setPortfolioId] = useState('')
   const [portfolioError, setPortfolioError] = useState('')
@@ -55,21 +63,40 @@ export default function JobApplyModal({ open, onClose, company, role, onSubmit }
       .catch(() => setPortfolioError('포트폴리오 목록을 불러오지 못했습니다.'))
   }, [kind, studentId])
 
-  const reset = () => { setKind(''); setFile(null); setPortfolioId(''); setRecommenderId(''); setError('') }
+  const reset = () => { setKind(''); setFile(null); setDocuments([]); setPortfolioId(''); setRecommenderId(''); setError('') }
   const handleClose = () => { reset(); onClose() }
 
   const canSubmit = !busy && (kind === 'RESUME_FILE' ? !!file : kind === 'PORTFOLIO' && !!chosen)
+
+  // 추가 서류 — 형식·크기는 고르는 순간 알려 준다(서버가 다시 검사한다). 같은 파일은 한 번만 담는다.
+  const addDocuments = (picked: FileList | null) => {
+    if (!picked?.length) return
+    const next = [...documents]
+    for (const item of Array.from(picked)) {
+      try { validateUpload(item, DOCUMENT_ACCEPT) } catch (cause) {
+        setError(`${item.name}: ${cause instanceof Error ? cause.message : '올릴 수 없는 파일입니다.'}`)
+        continue
+      }
+      if (next.some(d => d.name === item.name && d.size === item.size)) continue
+      if (next.length >= MAX_DOCUMENTS) { setError(`추가 서류는 최대 ${MAX_DOCUMENTS}개까지 올릴 수 있습니다.`); break }
+      next.push(item)
+    }
+    setDocuments(next)
+  }
 
   const handleSubmit = async () => {
     if (!canSubmit) return
     setBusy(true)
     setError('')
     try {
+      // 본 서류를 먼저 올리고 추가 서류를 차례로 올린 뒤, 지원 한 번으로 회차에 함께 귀속시킨다.
+      const mainFileId = kind === 'RESUME_FILE' && file ? (await uploadJobFile('RESUME', file)).id : null
+      const documentIds: string[] = []
+      for (const document of documents) documentIds.push((await uploadJobFile('APPLY_DOCUMENT', document)).id)
       if (kind === 'PORTFOLIO' && chosen) {
-        await onSubmit({ kind, portfolioId: chosen.id, expectedPortfolioVersion: chosen.version }, recommenderId || null)
-      } else if (file) {
-        const stored = await uploadJobFile('RESUME', file)
-        await onSubmit({ kind: 'RESUME_FILE', fileId: stored.id }, recommenderId || null)
+        await onSubmit({ kind, portfolioId: chosen.id, expectedPortfolioVersion: chosen.version, documentIds }, recommenderId || null)
+      } else if (mainFileId) {
+        await onSubmit({ kind: 'RESUME_FILE', fileId: mainFileId, documentIds }, recommenderId || null)
       }
       reset()
     } catch (cause) {
@@ -111,8 +138,8 @@ export default function JobApplyModal({ open, onClose, company, role, onSubmit }
         >
           <i className="fa-regular fa-file-lines" />
           <span>
-            <strong>개별 이력서 첨부</strong>
-            <small>직접 작성한 이력서 파일을 올립니다 (pdf · doc · docx · hwp · hwpx, 파일당 10MB 이하)</small>
+            <strong>개별 입사지원서 첨부</strong>
+            <small>직접 작성한 입사지원서 파일을 올립니다 (pdf · doc · docx · hwp · hwpx, 파일당 10MB 이하)</small>
           </span>
         </button>
       </div>
@@ -154,15 +181,6 @@ export default function JobApplyModal({ open, onClose, company, role, onSubmit }
         </div>
       )}
 
-      {/* 포트폴리오 카드와 같은 폭으로 그 밑에 놓는다. 선택지는 서버 상담사 목록이고 기본은 없음이다. */}
-      <label className="jam-recommender">
-        <span>추천 선생님</span>
-        <select value={recommenderId} onChange={e => setRecommenderId(e.target.value)}>
-          <option value="">없음</option>
-          {getCounselorCards('career').map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
-        </select>
-      </label>
-
       <input
         ref={fileRef}
         type="file"
@@ -174,10 +192,59 @@ export default function JobApplyModal({ open, onClose, company, role, onSubmit }
       {kind === 'RESUME_FILE' && (
         <p className="jam-file-picked">
           {file
-            ? <><i className="fa-regular fa-circle-check" /> {file.name}</>
-            : <><i className="fa-regular fa-circle" /> 선택된 파일이 없습니다. 다시 눌러 파일을 고르세요.</>}
+            ? <><i className="fa-regular fa-circle-check" /> 입사지원서 · {file.name}</>
+            : <><i className="fa-regular fa-circle" /> 선택된 입사지원서가 없습니다. 다시 눌러 파일을 고르세요.</>}
         </p>
       )}
+
+      {/* ── 추가 서류(선택) — 자격증명서·각종 증빙. 두 갈래 모두 붙일 수 있다. ── */}
+      {kind && (
+        <section className="jam-docs" aria-label="추가 서류">
+          <div className="jam-docs-head">
+            <span>
+              <strong>추가 서류</strong>
+              <small>자격증명서 등 함께 낼 서류 · 선택 · 최대 {MAX_DOCUMENTS}개 · 파일당 10MB 이하</small>
+            </span>
+            <button type="button" className="jam-docs-pick" disabled={busy || documents.length >= MAX_DOCUMENTS}
+              onClick={() => documentsRef.current?.click()}>
+              <i className="fa-solid fa-plus" aria-hidden="true" /> 파일선택
+            </button>
+          </div>
+          <input
+            ref={documentsRef}
+            type="file"
+            multiple
+            className="jam-file-input"
+            accept={DOCUMENT_ACCEPT}
+            onChange={e => { addDocuments(e.target.files); e.target.value = '' }}
+          />
+          {documents.length === 0 ? (
+            <p className="jam-docs-empty">올린 추가 서류가 없습니다.</p>
+          ) : (
+            <ul className="jam-docs-list">
+              {documents.map((document, index) => (
+                <li key={`${document.name}-${document.size}`}>
+                  <span className="jam-docs-name" title={document.name}>{document.name} ({sizeLabel(document.size)})</span>
+                  <small>{busy ? '업로드 중…' : '업로드 준비'}</small>
+                  <button type="button" className="jam-docs-remove" disabled={busy} aria-label={`${document.name} 빼기`}
+                    onClick={() => setDocuments(documents.filter((_, i) => i !== index))}>
+                    <i className="fa-solid fa-xmark" aria-hidden="true" />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      )}
+
+      {/* 포트폴리오 카드와 같은 폭으로 그 밑에 놓는다. 선택지는 서버 상담사 목록이고 기본은 없음이다. */}
+      <label className="jam-recommender">
+        <span>추천 선생님</span>
+        <select value={recommenderId} onChange={e => setRecommenderId(e.target.value)}>
+          <option value="">없음</option>
+          {getCounselorCards('career').map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+        </select>
+      </label>
 
       {error && <p className="jam-file-picked" role="alert">{error}</p>}
 

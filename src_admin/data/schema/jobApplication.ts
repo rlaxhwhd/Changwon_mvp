@@ -92,7 +92,7 @@ export const APPLY_ATTACHMENT_KINDS: ApplyAttachmentKind[] = ['PORTFOLIO', 'RESU
 
 export const APPLY_ATTACHMENT_LABEL: Record<ApplyAttachmentKind, string> = {
   PORTFOLIO: '드림캐치 포트폴리오',
-  RESUME_FILE: '개별 이력서',
+  RESUME_FILE: '개별 입사지원서',
 }
 
 /**
@@ -136,6 +136,15 @@ export interface JobApplicationAttempt {
   recommenderId: string | null
   /** 지원 시점의 추천 선생님 이름 스냅샷 */
   recommenderName: string | null
+  /** 추가 서류(자격증명서 등, 209) — 올린 순서대로. downloadUrl 은 권한을 확인하는 API 경로다. */
+  documents?: ApplyDocument[]
+}
+
+export interface ApplyDocument {
+  id: string
+  name: string
+  size: number
+  downloadUrl: string
 }
 
 // ── 지원 1건 ─────────────────────────────────────────────────────────────────
@@ -172,12 +181,14 @@ export interface JobApplication {
  * 최종합격→PASS, 지원취소→CANCEL. 재지원의 두 번째 '지원'은 REAPPLY 다.
  */
 export type JobApplicationEventKind =
-  'APPLY' | 'REAPPLY' | 'ADVANCE' | 'REJECT' | 'PASS' | 'CANCEL' | 'IMPORT'
+  'APPLY' | 'REAPPLY' | 'ADVANCE' | 'SET_STAGE' | 'REJECT' | 'PASS' | 'CANCEL' | 'IMPORT'
 
 export const APPLICATION_EVENT_LABEL: Record<JobApplicationEventKind, string> = {
   APPLY: '지원',
   REAPPLY: '재지원',
   ADVANCE: '단계이동',
+  // 교직원이 드롭다운으로 바로 지정한 단계(209) — 앞·뒤 이동·합격/탈락 지정 모두
+  SET_STAGE: '단계지정',
   REJECT: '탈락',
   PASS: '최종합격',
   CANCEL: '지원취소',

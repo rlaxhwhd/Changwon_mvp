@@ -30,7 +30,6 @@ import {
   applicationList,
   loadApplications,
   refreshApplication,
-  refreshPosting,
 } from '../../shared/jobStore'
 import { getJobById, getInternalJobs } from './jobsSource'
 
@@ -76,61 +75,8 @@ export function getFlowStages(jobId: string): HiringStage[] {
   return getJobById(jobId)?.stages ?? []
 }
 
-/** 편집 대상(기업 전형)만 — 교내 절차는 빼고 돌려준다. */
-export function getStages(jobId: string): HiringStage[] {
-  return getFlowStages(jobId).filter(s => !isInternalStage(s))
-}
-
-/**
- * 기업 전형 전체 집합을 한 번에 저장한다(추가·이름변경·순서변경·삭제 공용).
- * 진행 중인 지원자가 점유한 단계의 삭제는 서버가 409로 거절한다.
- */
-export async function setStages(jobId: string, stages: { id?: string; name: string }[]): Promise<void> {
-  const job = getJobById(jobId)
-  if (!job) throw new Error('공고를 찾을 수 없습니다.')
-  await api(`/jobs/${encodeURIComponent(jobId)}/stages`, {
-    method: 'PUT',
-    body: JSON.stringify({
-      expectedVersion: job.version,
-      stages: stages.map(s => (s.id ? { id: s.id, name: s.name } : { name: s.name })),
-    }),
-  })
-  await refreshPosting(jobId)
-}
-
-function editable(jobId: string): { id: string; name: string }[] {
-  return getStages(jobId).map(s => ({ id: s.id, name: s.name }))
-}
-
-/** 단계 추가 — 맨 뒤에 붙인다. */
-export async function addStage(jobId: string, name: string): Promise<void> {
-  const trimmed = name.trim()
-  if (!trimmed) return
-  await setStages(jobId, [...editable(jobId), { name: trimmed }])
-}
-
-/** 단계명 변경. */
-export async function renameStage(jobId: string, stageId: string, name: string): Promise<void> {
-  const trimmed = name.trim()
-  if (!trimmed) return
-  await setStages(jobId, editable(jobId).map(s => (s.id === stageId ? { ...s, name: trimmed } : s)))
-}
-
-/** 단계 삭제. 진행 중인 지원자가 점유하고 있으면 서버가 거절한다(예외가 올라온다). */
-export async function removeStage(jobId: string, stageId: string): Promise<void> {
-  await setStages(jobId, editable(jobId).filter(s => s.id !== stageId))
-}
-
-/** 단계 순서 이동 (-1 위 / +1 아래). 범위를 벗어나면 무시한다. */
-export async function moveStage(jobId: string, stageId: string, delta: -1 | 1): Promise<void> {
-  const stages = editable(jobId)
-  const i = stages.findIndex(s => s.id === stageId)
-  const j = i + delta
-  if (i < 0 || j < 0 || j >= stages.length) return
-  const next = [...stages]
-  ;[next[i], next[j]] = [next[j], next[i]]
-  await setStages(jobId, next)
-}
+// 기업 전형 단계 편집(추가·이름변경·순서·삭제) 화면은 2026-12-16 사용자 확정으로 지원자관리에서 뺐다.
+// 서버 PUT /jobs/{id}/stages 는 남아 있다 — 단계는 공고에 이미 실체화된 순서를 그대로 쓴다.
 
 // ── 지원 스토어 ──────────────────────────────────────────────────────────────
 
@@ -167,10 +113,10 @@ export function getApplication(jobId: string, studentId: string): JobApplication
 // 모든 전이는 서버가 같은 트랜잭션에서 이력을 남긴다(CLAUDE.md 규칙 11).
 // 화면이 이력을 직접 append 하지 않는다 — 이제 그 경로는 없다.
 
-/** 지원 서류 — 올린 파일이거나, 고른 포트폴리오 한 벌이다. */
+/** 지원 서류 — 입사지원서 파일이거나 고른 포트폴리오 한 벌이고, 두 갈래 모두 추가 서류(documentIds)를 붙일 수 있다. */
 export type ApplyAttachment =
-  | { kind: 'RESUME_FILE'; fileId: string }
-  | { kind: 'PORTFOLIO'; portfolioId: string; expectedPortfolioVersion: number }
+  | { kind: 'RESUME_FILE'; fileId: string; documentIds?: string[] }
+  | { kind: 'PORTFOLIO'; portfolioId: string; expectedPortfolioVersion: number; documentIds?: string[] }
 
 /**
  * 학생 지원. 개별 이력서는 파일을 먼저 올려 fileId 를 받은 뒤 부른다.
@@ -195,7 +141,7 @@ export async function applyToJob(jobId: string, attachment: ApplyAttachment, rec
   return created
 }
 
-async function transition(id: string, intent: 'advance' | 'reject' | 'cancel', reason = ''): Promise<void> {
+async function transition(id: string, intent: 'cancel', reason = ''): Promise<void> {
   const application = getApplicationById(id)
   if (!application) throw new Error('지원 내역을 찾을 수 없습니다.')
   await api(`/job-applications/${encodeURIComponent(id)}/${intent}`, {
@@ -209,14 +155,32 @@ export async function cancelApplication(id: string, reason = ''): Promise<void> 
   await transition(id, 'cancel', reason)
 }
 
-/** 다음 전형 단계로 올린다. 마지막 단계를 통과하면 최종 합격이 된다. */
-export async function advanceStage(id: string): Promise<void> {
-  await transition(id, 'advance')
+/**
+ * 단계 직접 지정(2026-12-16) — 지원자 표의 「전형」 드롭다운. target 은 APPLIED · PASSED · REJECTED · 전형 단계 id.
+ * 앞·뒤 어느 쪽으로든 옮기며 서버가 SET_STAGE 이력을 남긴다. 취소한 지원은 서버가 거절한다.
+ */
+export async function setApplicationStage(id: string, target: string): Promise<void> {
+  const application = getApplicationById(id)
+  if (!application) throw new Error('지원 내역을 찾을 수 없습니다.')
+  await api(`/job-applications/${encodeURIComponent(id)}/stage`, {
+    method: 'POST', body: JSON.stringify({ expectedVersion: application.version, target }),
+  })
+  await refreshApplication(id)
 }
 
-/** 탈락 처리. 어느 단계에서든 여기서 끝난다. */
-export async function rejectApplication(id: string, reason = ''): Promise<void> {
-  await transition(id, 'reject', reason)
+/** 드롭다운의 현재 값 — 진행 중이면 전형 단계 id, 아니면 상태 코드. */
+export function stageSelectValue(application: JobApplication): string {
+  return application.status === 'IN_PROGRESS' && application.currentStageId ? application.currentStageId : application.status
+}
+
+/** 드롭다운 선택지 — 지원 · (공고 전형 단계) · 최종합격 · 탈락. 취소한 지원은 그 값 하나만 보인다. */
+export function stageSelectOptions(jobId: string): { value: string; label: string }[] {
+  return [
+    { value: 'APPLIED', label: '지원' },
+    ...getFlowStages(jobId).map(stage => ({ value: stage.id, label: stage.name })),
+    { value: 'PASSED', label: '최종합격' },
+    { value: 'REJECTED', label: '탈락' },
+  ]
 }
 
 // ── 파생·집계 (화면은 세지 않는다 — 규칙 10) ─────────────────────────────────
@@ -248,17 +212,6 @@ export function attachmentUrl(attempt: JobApplicationAttempt | null): string | n
     : null
 }
 
-/** 단계별 현재 인원 — 전형 단계 관리 화면의 '(N명)' 표시 */
-export function stageCounts(jobId: string): Record<string, number> {
-  const counts: Record<string, number> = {}
-  for (const stage of getFlowStages(jobId)) counts[stage.id] = 0
-  for (const a of getApplicationsByJob(jobId)) {
-    if (a.status === 'IN_PROGRESS' && a.currentStageId && a.currentStageId in counts) {
-      counts[a.currentStageId] += 1
-    }
-  }
-  return counts
-}
 
 /** 진행 타임라인의 한 칸 */
 export interface ProgressStep {
@@ -285,7 +238,7 @@ export function buildTimeline(
   for (const e of events) {
     if (e.attemptNo !== application.currentAttemptNo) continue
     if (e.action === 'APPLY' || e.action === 'REAPPLY') reachedAt.set('__applied', e.at)
-    if (e.action === 'ADVANCE' && e.toStageId) reachedAt.set(e.toStageId, e.at)
+    if ((e.action === 'ADVANCE' || e.action === 'SET_STAGE') && e.toStageId) reachedAt.set(e.toStageId, e.at)
   }
   const keys = ['__applied', ...stages.map(s => s.id)]
   const labels = ['지원 완료', ...stages.map(s => s.name)]

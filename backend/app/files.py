@@ -25,6 +25,8 @@ ALLOWED = {
     'LOGO': {'png', 'jpg', 'jpeg', 'webp', 'gif'},
     'ATTACHMENT': {'pdf', 'doc', 'docx', 'hwp', 'hwpx', 'xls', 'xlsx', 'ppt', 'pptx', 'zip', 'png', 'jpg', 'jpeg'},
     'RESUME': {'pdf', 'doc', 'docx', 'hwp', 'hwpx'},
+    # 추천채용 지원의 추가 서류(자격증명서·각종 증빙, 209) — 스캔 이미지도 받는다. 소유자는 RESUME 와 같은 지원 회차다.
+    'APPLY_DOCUMENT': {'pdf', 'doc', 'docx', 'hwp', 'hwpx', 'xls', 'xlsx', 'ppt', 'pptx', 'zip', 'png', 'jpg', 'jpeg'},
     # 포트폴리오 첨부는 성장 자료(dc.growth_entry)에 붙는다. 허용 형식은 지원 서류와 같게 두고
     # 새 형식은 별도 승인으로만 넓힌다.
     'PORTFOLIO_ATTACHMENT': {'pdf', 'doc', 'docx', 'hwp', 'hwpx', 'xls', 'xlsx', 'ppt', 'pptx',
@@ -109,7 +111,8 @@ def store(conn, user, slot: str, name: str, data: bytes):
         raise too_large()
     file_id = uuid4().hex
     owner_kind = {'LOGO': 'JOB_POSTING', 'ATTACHMENT': 'JOB_POSTING',
-                  'RESUME': 'JOB_APPLICATION_ATTEMPT', 'PORTFOLIO_ATTACHMENT': 'GROWTH_ENTRY',
+                  'RESUME': 'JOB_APPLICATION_ATTEMPT', 'APPLY_DOCUMENT': 'JOB_APPLICATION_ATTEMPT',
+                  'PORTFOLIO_ATTACHMENT': 'GROWTH_ENTRY',
                   'PROGRAM_ATTACHMENT': 'PROGRAM', 'PROGRAM_APPLICATION_ATTACHMENT': 'PROGRAM_APPLICATION',
                   'COUNSEL_ATTACHMENT': 'COUNSEL_REQUEST', 'PORTFOLIO_PHOTO': 'STUDENT_PORTFOLIO',
                   'PORTFOLIO_DOCUMENT': 'STUDENT_PORTFOLIO'}[slot]

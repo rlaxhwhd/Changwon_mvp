@@ -3,41 +3,31 @@ import { useExportSelection } from '../../shared/useExportSelection'
 // ─────────────────────────────────────────────────────────────────────────────
 // 추천채용 지원자관리 — 공고 1건
 //
-// 위: 기업 전형 단계 정의·관리 (공고마다 다르다 — 추가·이름변경·순서변경·삭제)
-//     교내 절차 2단계(서류 검토·기업 전달)는 공고마다 실체가 있고 서버가 편집을 거부한다.
-//     실제 진행 순서에는 앞에 붙는다 — 지원자 필터·현재 전형은 getFlowStages 를 본다.
-// 아래: 지원자 목록 + 상태 변경 (다음 단계로 / 탈락)
+// 지원자 목록 하나만 둔다(2026-12-16 사용자 확정 — 전형 단계 정의·관리 카드와 「관리」 열을 뺐다).
+// 「전형」 칸의 드롭다운으로 지원 · 전형 단계 · 최종합격 · 탈락을 바로 지정한다(POST …/stage, 이력 SET_STAGE).
+// 「제출 서류」 = 학생이 덧붙인 추가 서류 목록(줄마다 하나, 내려받기), 「지원서」 = 입사지원서 또는 포트폴리오 제출본.
 //
 // 상태 전이·정합성·집계는 전부 서버가 한다 — 이 화면은 부르고 그린다.
 // 쓰기는 async 이고 실패하면 사유가 화면에 남는다(조용히 삼키지 않는다).
 // ─────────────────────────────────────────────────────────────────────────────
 import { useMemo, useState } from 'react'
 import { Link, Navigate, useParams } from 'react-router-dom'
-import {
-  LuArrowLeft, LuChevronDown, LuChevronUp, LuDownload, LuFileText,
-  LuPlus, LuTrash2, LuUsers,
-} from 'react-icons/lu'
+import { LuArrowLeft, LuDownload, LuFileText, LuUsers } from 'react-icons/lu'
 import EmptyState from '../components/EmptyState'
+import { wrapDept } from '../components/wrapEvery'
 import { getJobById, jobDdayLabel } from '../data/jobsSource'
 import {
   APPLICANT_FILTER_ALL,
   APPLICATION_STATUS_LABEL,
-  addStage,
-  advanceStage,
-  attachmentLabel,
-  currentStageLabel,
+  attachmentUrl,
   getApplicantFilterOptions,
-  getStages,
   isRecommendedInternal,
-  moveStage,
   queryJobApplicants,
-  rejectApplication,
-  removeStage,
-  renameStage,
-  stageCounts,
+  setApplicationStage,
+  stageSelectOptions,
+  stageSelectValue,
   summarizeJob,
 } from '../data/jobApplications'
-import { attachmentUrl } from '../data/jobApplications'
 import { fetchJobApplicantCsv } from '../data/jobApplicationExport'
 import { JOB_CODE_GROUPS, jobLabelOf } from '../data/schema/job'
 import { enrollStatusClass } from '../data/studentRoster'
@@ -45,38 +35,19 @@ import type { EnrollStatus } from '../data/studentRoster'
 import { useAsyncAction } from '../../shared/useAsyncAction'
 import { downloadXlsx, parseCsv } from '../../shared/xlsx'
 import { useJobStore } from '../../shared/useJobStore'
-import type { ApplicationStatus } from '../data/schema/jobApplication'
-
-/** 상태 배지 클래스 — index.css 의 admin-chip 토큰을 재사용한다. */
-function statusChipClass(status: ApplicationStatus): string {
-  switch (status) {
-    case 'PASSED':
-      return 'admin-chip admin-chip-ok'
-    case 'REJECTED':
-      return 'admin-chip admin-chip-penalty'
-    case 'CANCELED':
-      return 'admin-chip admin-chip-cancel'
-    case 'IN_PROGRESS':
-      return 'admin-chip admin-chip-done'
-    default:
-      return 'admin-chip admin-chip-wait'
-  }
-}
+import type { JobApplication } from '../data/schema/jobApplication'
 
 export default function JobApplicants() {
   const { jobId } = useParams()
   // 저장 뒤 스토어가 서버에서 다시 읽어 발행하면 여기서 갱신된다.
   const tick = useJobStore()
   const { run, saving, error } = useAsyncAction()
-  const [newStage, setNewStage] = useState('')
-  const [editing, setEditing] = useState<{ id: string; name: string } | null>(null)
   // 전형 단계 필터 — 'ALL' | 단계 id | 상태 코드. 판정은 데이터층(queryJobApplicants)이 한다.
   const [stageFilter, setStageFilter] = useState<string>(APPLICANT_FILTER_ALL)
 
   const job = jobId ? getJobById(jobId) : undefined
-  const stages = useMemo(() => (jobId ? getStages(jobId) : []), [jobId, tick])
-  const counts = useMemo(() => (jobId ? stageCounts(jobId) : {}), [jobId, tick])
   const filterOptions = useMemo(() => (jobId ? getApplicantFilterOptions(jobId) : []), [jobId, tick])
+  const stageOptions = useMemo(() => (jobId ? stageSelectOptions(jobId) : []), [jobId, tick])
   const applications = useMemo(
     () => (jobId ? queryJobApplicants(jobId, stageFilter) : []),
     [jobId, stageFilter, tick],
@@ -88,28 +59,10 @@ export default function JobApplicants() {
   // 지원 접수 대상이 아닌 공고는 이 화면에 들어올 이유가 없다.
   if (!job || !isRecommendedInternal(job)) return <Navigate to="/jobs/applicants" replace />
 
-  const submitNewStage = () => {
-    if (!newStage.trim() || !jobId) return
-    void run(async () => { await addStage(jobId, newStage); setNewStage('') })
-  }
-
-  const commitRename = () => {
-    if (!editing || !jobId) return
-    const target = editing
-    setEditing(null)
-    void run(() => renameStage(jobId, target.id, target.name))
-  }
-
-  const onRemoveStage = (stageId: string) => {
-    if (!jobId) return
-    // "진행 중인 지원자가 올라가 있으면 거부"는 서버가 판정한다 — 화면은 사유를 보여 준다.
-    void run(() => removeStage(jobId, stageId))
-  }
-
-  const onReject = (id: string, name: string, studentId: string) => {
-    const reason = window.prompt(`${studentDisplayName(name, studentId)} 지원자를 탈락 처리합니다.\n사유를 남겨 주세요(선택).`)
-    if (reason === null) return
-    void run(() => rejectApplication(id, reason.trim()))
+  const changeStage = (application: JobApplication, name: string, target: string) => {
+    const label = stageOptions.find(o => o.value === target)?.label ?? target
+    if (!window.confirm(`${studentDisplayName(name, application.studentId)} 지원자를 「${label}」(으)로 바꿉니다.`)) return
+    void run(() => setApplicationStage(application.id, target))
   }
 
   const downloadExcel = () => {
@@ -150,96 +103,6 @@ export default function JobApplicants() {
 
       {error && <p className="admin-form-error" role="alert">{error}</p>}
 
-      {/* ── 전형 단계 정의 및 관리 ─────────────────────────────────── */}
-      <section className="admin-card">
-        <div className="admin-card-head">
-          <h2>전형 단계 정의 및 관리</h2>
-          <span className="admin-card-count">{stages.length}단계</span>
-        </div>
-
-        <div className="admin-phase-list">
-          {stages.map((stage, i) => (
-            <div key={stage.id} className="admin-phase-item">
-              <span className="admin-phase-icon">{stage.order}</span>
-              <div className="admin-phase-body">
-                {editing?.id === stage.id ? (
-                  <input
-                    className="admin-item-title-input"
-                    value={editing.name}
-                    autoFocus
-                    onChange={e => setEditing({ id: stage.id, name: e.target.value })}
-                    onBlur={commitRename}
-                    onKeyDown={e => {
-                      if (e.key === 'Enter') commitRename()
-                      if (e.key === 'Escape') setEditing(null)
-                    }}
-                    aria-label="단계명"
-                  />
-                ) : (
-                  <button
-                    type="button"
-                    className="admin-phase-top"
-                    onClick={() => setEditing({ id: stage.id, name: stage.name })}
-                  >
-                    <strong>{stage.order}단계: {stage.name}</strong>
-                    <small>현재 {counts[stage.id] ?? 0}명</small>
-                  </button>
-                )}
-              </div>
-              <div className="admin-request-actions">
-                <button
-                  type="button"
-                  className="admin-icon-btn"
-                  aria-label="위로"
-                  disabled={i === 0 || saving}
-                  onClick={() => void run(() => moveStage(job.id, stage.id, -1))}
-                >
-                  <LuChevronUp />
-                </button>
-                <button
-                  type="button"
-                  className="admin-icon-btn"
-                  aria-label="아래로"
-                  disabled={i === stages.length - 1 || saving}
-                  onClick={() => void run(() => moveStage(job.id, stage.id, 1))}
-                >
-                  <LuChevronDown />
-                </button>
-                <button
-                  type="button"
-                  className="admin-icon-btn"
-                  aria-label="단계 삭제"
-                  disabled={saving}
-                  onClick={() => onRemoveStage(stage.id)}
-                >
-                  <LuTrash2 />
-                </button>
-              </div>
-            </div>
-          ))}
-        </div>
-
-        <div className="admin-avail-add">
-          <input
-            className="admin-item-title-input"
-            placeholder="새 전형 단계 이름 (예: 인적성 검사, 2차 면접)"
-            value={newStage}
-            onChange={e => setNewStage(e.target.value)}
-            onKeyDown={e => { if (e.key === 'Enter') submitNewStage() }}
-            aria-label="새 전형 단계 이름"
-          />
-          <button
-            type="button"
-            className="admin-btn admin-btn-ghost"
-            onClick={submitNewStage}
-            disabled={!newStage.trim() || saving}
-          >
-            <LuPlus /> 단계 추가
-          </button>
-        </div>
-      </section>
-
-      {/* ── 지원자 목록 ────────────────────────────────────────────── */}
       <section className="admin-card">
         <div className="admin-card-head">
           <h2>지원자 현황</h2>
@@ -281,30 +144,28 @@ export default function JobApplicants() {
             <div className="admin-roster-head">
               <span>{selection.header}</span><span>번호</span><span>학생</span>
               <span>학번</span>
-              <span>학과 · 학년</span>
+              <span>학과</span>
+              <span>학년</span>
               <span>학적</span>
               <span>지원일</span>
               <span>제출 서류</span>
-              <span>현재 전형</span>
-              <span>상태</span>
-              <span>관리</span>
+              <span>전형</span>
               <span>지원서</span>
             </div>
             {applications.map((a, index) => {
-              const open = a.status === 'APPLIED' || a.status === 'IN_PROGRESS'
               // 표시는 신청 시점 스냅샷을 쓴다(CLAUDE.md 규칙 2).
               const snap = a.currentAttempt
               const name = snap?.studentName ?? a.studentName ?? a.studentId
               const enrollment = snap?.enrollmentStatus ?? ''
-              const document = attachmentUrl(snap)
+              const resume = attachmentUrl(snap)
+              const documents = snap?.documents ?? []
+              const canceled = a.status === 'CANCELED'
               return (
                 <div key={a.id} className="admin-roster-row">
                   <span>{selection.checkbox(a, name)}</span><span>{index + 1}</span><span className="admin-roster-student"><strong>{studentDisplayName(name, a.studentId)}</strong></span>
                   <span className="admin-roster-cell">{snap?.studentNo ?? ''}</span>
-                  <span className="admin-roster-cell">
-                    {snap?.deptLabel ?? snap?.studentMajor ?? ''}
-                    <small>{snap?.grade ? `${snap.grade}학년` : ''}</small>
-                  </span>
+                  <span className="admin-roster-cell">{wrapDept(snap?.deptLabel ?? snap?.studentMajor ?? '')}</span>
+                  <span className="admin-roster-cell">{snap?.grade ? `${snap.grade}학년` : ''}</span>
                   <span className="admin-roster-cell">
                     <span className={enrollStatusClass(enrollment as EnrollStatus)}>{enrollment}</span>
                   </span>
@@ -312,51 +173,37 @@ export default function JobApplicants() {
                     {a.appliedAt.slice(0, 10)}
                     {a.lastEventAt && <small>변경 {a.lastEventAt.slice(0, 10)}</small>}
                   </span>
-                  {/* 라벨은 데이터층이 만든다 — 첨부 도입 전 지원 건은 '미제출'로 온다(규칙 10). */}
-                  <span className="admin-roster-cell admin-jobapp-attach" title={attachmentLabel(a)}>
-                    {attachmentLabel(a)}
+                  {/* 추가 서류 — 줄마다 하나. 다운로드는 권한을 확인하는 API 경로이고 열람이 감사된다. */}
+                  <span className="admin-roster-cell admin-jobapp-docs">
+                    {documents.length ? documents.map(d => (
+                      <a key={d.id} href={d.downloadUrl} target="_blank" rel="noreferrer" title={d.name}>{d.name}</a>
+                    )) : '—'}
                   </span>
-                  <span className="admin-roster-cell">{currentStageLabel(a)}</span>
                   <span className="admin-roster-cell">
-                    <span className={statusChipClass(a.status)}>{APPLICATION_STATUS_LABEL[a.status]}</span>
+                    <select
+                      className="admin-jobapp-stage"
+                      aria-label={`${studentDisplayName(name, a.studentId)} 전형`}
+                      value={canceled ? 'CANCELED' : stageSelectValue(a)}
+                      disabled={canceled || saving}
+                      onChange={e => changeStage(a, name, e.target.value)}
+                    >
+                      {canceled
+                        ? <option value="CANCELED">{APPLICATION_STATUS_LABEL.CANCELED}</option>
+                        : stageOptions.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
+                    </select>
                   </span>
                   <span className="admin-request-actions">
-                    {open ? (
-                      <>
-                        <button
-                          type="button"
-                          className="admin-btn admin-btn-primary sm"
-                          disabled={saving}
-                          onClick={() => void run(() => advanceStage(a.id))}
-                        >
-                          다음 단계
-                        </button>
-                        <button
-                          type="button"
-                          className="admin-btn admin-btn-danger-ghost sm"
-                          disabled={saving}
-                          onClick={() => onReject(a.id, name, a.studentId)}
-                        >
-                          탈락
-                        </button>
-                      </>
-                    ) : (
-                      <span className="admin-field-hint">처리 완료</span>
-                    )}
-                  </span>
-                  <span className="admin-request-actions">
-                    {/* 서류는 정적 URL 이 아니라 권한을 확인하는 API 경로로 내려온다.
-                        열람 사실은 dc.job_access_event 에 남는다. */}
+                    {/* 지원서 = 입사지원서 파일 또는 포트폴리오 제출본만. 추가 서류는 「제출 서류」 칸에 있다. */}
                     {snap?.attachmentKind === 'PORTFOLIO' ? (
                       <Link className="admin-btn admin-btn-ghost sm" to={`/jobs/applications/${a.id}/portfolio`}>
-                        <LuFileText /> 제출본 보기
+                        <LuFileText /> 포트폴리오
                       </Link>
-                    ) : document ? (
-                      <a className="admin-btn admin-btn-ghost sm" href={document} target="_blank" rel="noreferrer">
-                        <LuFileText /> 지원서 받기
+                    ) : resume ? (
+                      <a className="admin-btn admin-btn-ghost sm" href={resume} target="_blank" rel="noreferrer" title={snap?.attachmentName ?? undefined}>
+                        <LuFileText /> 입사지원서
                       </a>
                     ) : (
-                      <span className="admin-field-hint">서류 없음</span>
+                      <span className="admin-field-hint">—</span>
                     )}
                   </span>
                 </div>

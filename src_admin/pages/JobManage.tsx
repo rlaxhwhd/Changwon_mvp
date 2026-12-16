@@ -8,7 +8,7 @@ import JobWishersModal from '../components/JobWishersModal'
 import { getInternalJobs, jobDeadlineAt, jobExportRows, jobHighlights, jobPostedDate, removeJob } from '../data/jobsSource'
 import type { JobPosting } from '../data/jobsSource'
 import { JOB_CODE_GROUPS, jobLabelsOf, jobOptions } from '../data/schema/job'
-import { summarizeJob } from '../data/jobApplications'
+import { isRecommendedInternal, summarizeJob } from '../data/jobApplications'
 import { EMPTY_JOB_FILTERS, JOB_RECRUIT_STATUSES, filterJobs, jobRecruitStatus } from '../data/jobManageFilter'
 import type { JobManageFilters, JobRecruitStatus, JobSearchField } from '../data/jobManageFilter'
 import { jobCapability } from '../../shared/jobStore'
@@ -18,7 +18,8 @@ import { downloadXlsx } from '../../shared/xlsx'
 // ─────────────────────────────────────────────────────────────────────────
 // 교내공고 관리 — 비교과 「프로그램 관리」(ProgramManage)와 같은 필터·표·엑셀 구성(2026-12-16 사용자 확정).
 // 추천·일반을 나누지 않고 등록 순서대로 한 표에 두며, 추천 공고는 「추천채용」 표시로만 구분한다.
-// 조회·찜 수는 서버 DTO(viewCount·wishCount), 찜 수(파란 테두리 버튼)를 누르면 찜한 학생 목록(GET /jobs/{id}/wishers)을 그때만 연다.
+// 조회·찜 수는 서버 DTO(viewCount·wishCount). 지원·최종합격·찜 숫자는 파란 글자로 눌러진다는 것을 알린다 —
+// 지원·최종합격은 그 공고의 지원자관리로, 찜은 찜한 학생 목록(GET /jobs/{id}/wishers)을 그때만 연다.
 // ─────────────────────────────────────────────────────────────────────────
 
 const SELECTS: { key: 'careerType' | 'gender' | 'employmentType' | 'companyType' | 'region'; label: string; group: string }[] = [
@@ -194,10 +195,17 @@ export default function JobManage() {
                   <span className="admin-roster-cell">{jobLabelsOf(JOB_CODE_GROUPS.region, job.regions).join(', ') || job.location || '—'}</span>
                   <span className="admin-roster-cell">{deadlineText(job)}</span>
                   <span className="admin-roster-cell">{job.viewCount ?? 0}</span>
-                  <span className="admin-roster-cell">{applicants ? applicants.total : '—'}</span>
-                  <span className="admin-roster-cell">{applicants ? applicants.passed : '—'}</span>
+                  {/* 지원·최종합격 = 그 공고의 추천채용 지원자관리로 간다(추천 공고만 지원을 받는다). */}
+                  {(['total', 'passed'] as const).map(key => (
+                    <span key={key} className="admin-roster-cell" onClick={e => e.stopPropagation()} onKeyDown={e => e.stopPropagation()}>
+                      {!applicants ? '—' : isRecommendedInternal(job)
+                        ? <Link className="admin-job-count-link" to={`/jobs/applicants/${job.id}`} title="지원자 관리로 이동"
+                            aria-label={`${job.role} ${key === 'total' ? '지원' : '최종합격'} ${applicants[key]}명 — 지원자 관리`}>{applicants[key]}</Link>
+                        : applicants[key]}
+                    </span>
+                  ))}
                   <span className="admin-roster-cell admin-job-wish-cell" onClick={e => e.stopPropagation()} onKeyDown={e => e.stopPropagation()}>
-                    <button type="button" className="admin-job-wish-btn" aria-label={`${job.role} 찜한 학생 ${job.wishCount ?? 0}명 목록 보기`} title="찜한 학생 목록"
+                    <button type="button" className="admin-job-count-link" aria-label={`${job.role} 찜한 학생 ${job.wishCount ?? 0}명 목록 보기`} title="찜한 학생 목록"
                       onClick={() => setWishersOf(job)}>{job.wishCount ?? 0}</button>
                   </span>
                   <span><span className={`admin-chip ${statusClass(status)}`}>{status}</span></span>

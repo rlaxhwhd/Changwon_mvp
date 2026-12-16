@@ -6,6 +6,7 @@ import {
   LuUser, LuUserCheck, LuUserPlus, LuUsers,
 } from 'react-icons/lu'
 import StudentDetailModal from '../components/StudentDetailModal'
+import { wrapDept, wrapEvery } from '../components/wrapEvery'
 import { getActiveUser } from '../data/staff'
 import { useState } from 'react'
 import type { CSSProperties } from 'react'
@@ -87,24 +88,6 @@ function RateCard({ label, rate, detail, tone }: { label: string; rate: number; 
   )
 }
 
-/**
- * 신청자·선발자 표의 줄바꿈(2026-12-15 사용자 지시) — 학과명은 10글자마다,
- * 대학명은 앞 5글자 뒤에서 한 번만 바꾼다(「글로컬첨단 / 과학기술대학」 — 끝 한 글자만 따로 떨어지지 않게).
- */
-function wrapEvery(text: string | null | undefined, n: number, once = false) {
-  if (!text) return text
-  if (once) {
-    const chars = Array.from(text)
-    return chars.length > n ? <span className="admin-major-wrap">{chars.slice(0, n).join('') + '\n' + chars.slice(n).join('')}</span> : text
-  }
-  const parts = Array.from(text).reduce<string[]>((acc, ch, i) => {
-    if (i % n === 0) acc.push('')
-    acc[acc.length - 1] += ch
-    return acc
-  }, [])
-  // 셀이 flex column 이라 조각마다 요소를 두면 줄 간격(gap)이 벌어진다 — 한 덩어리 안에서 줄을 바꾼다.
-  return <span className="admin-major-wrap">{parts.join('\n')}</span>
-}
 
 export default function ProgramDetail({ mode }: { mode: Mode }) {
   const navigate = useNavigate()
@@ -438,7 +421,7 @@ export default function ProgramDetail({ mode }: { mode: Mode }) {
                   </span>
                   <span className="admin-roster-cell">{studentNo}</span>
                   <span className="admin-roster-cell">{wrapEvery(collegeOf(major), 5, true)}</span>
-                  <span className="admin-roster-cell">{wrapEvery(major, 10)}</span>
+                  <span className="admin-roster-cell">{wrapDept(major)}</span>
                   <span className="admin-roster-cell">
                     {studentType
                       ? <span className={studentTypeClass(studentType)}>{typeLabel(studentType)}</span>
