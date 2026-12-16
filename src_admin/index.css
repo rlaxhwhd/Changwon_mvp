@@ -3044,4 +3044,8 @@ input, textarea, select { font-family: var(--font); }
   box-shadow: none !important;
   padding-left: 0 !important;
   padding-right: 0 !important;
+  font-weight: 600 !important;
 }
+/* 바탕이 빠지면 바탕용 연한 색(green #24B37A · yellow #F2B544)은 흰 배경 위 글자로 흐리다 — 같은 계열 잉크색으로 바꾼다 */
+:is(.admin-chip-done, .admin-enroll-active) { color: var(--on-green) !important; }
+:is(.admin-chip-wait, .admin-enroll-leave, .admin-status-wait) { color: var(--on-yellow) !important; }
