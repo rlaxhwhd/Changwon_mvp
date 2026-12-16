@@ -3033,3 +3033,18 @@ input, textarea, select { font-family: var(--font); }
 .kpi-status-warn { color: var(--on-orange); border-color: var(--orange); background: var(--orange-bg); }
 .kpi-status-alert { color: var(--on-red); border-color: var(--red); background: var(--red-bg); }
 .kpi-status-none, .kpi-status-na { color: var(--text-cap); border-color: var(--border); background: var(--muted); }
+
+/* ── 글자 라벨 제거 (2026-12-16 사용자 지시) ─────────────────────────────────
+   교직원 화면의 배지·칩·상태 라벨은 바탕·테두리를 그리지 않고 글자색만 남긴다
+   (진단유형 · 상담/일정 상태 · 학적 · 메모 칩 등). 화면별 규칙이 선택자를 더 좁게 써서 !important 로 덮는다.
+   편집용 칩(삭제 버튼이 붙은 admin-avail-slot-tag)·필터 버튼은 라벨이 아니므로 넣지 않는다. */
+:is(.badge, .admin-type-tag, .admin-chip, .admin-enroll, .admin-tag, .admin-tag-soft, .admin-status,
+    .cs-status, .sched-day-badge, .counsel-status-badge, .counsel-type-badge, .kpi-status,
+    .dmm-chip, .mm-badge, .sf-badge, .air-badge, .rc-status, .sdv .diagnosis-result-tags span,
+    .student-note-toggle.has-notes b) {
+  background: none !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+  padding-left: 0 !important;
+  padding-right: 0 !important;
+}

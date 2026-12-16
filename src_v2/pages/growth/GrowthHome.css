@@ -205,3 +205,7 @@
   .gh-skill-grid { grid-template-columns: 1fr; }
   .gh-form-row, .gh-form-row:has(> label:nth-child(3)) { grid-template-columns: 1fr; }
 }
+
+/* 글자와 같은 톤의 라벨 바탕 제거 (2026-12-16 사용자 지시) — 글자색만 남긴다. 라운지(AiLounge)도 이 시트를 쓰므로 이 화면(.gh-shell)으로 한정한다. */
+.gh-shell :is(.gh-target-note, .gh-cover-tags span, .gh-tag-list span, .gh-count) { background: none; padding-left: 0; padding-right: 0; min-width: 0; }
+.gh-shell .gh-cover-tags, .gh-shell .gh-tag-list { column-gap: 14px; }
