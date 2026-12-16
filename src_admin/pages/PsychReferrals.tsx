@@ -1,9 +1,10 @@
 import { studentDisplayName } from '../../shared/studentDisplayName'
 import PageNumbers from '../../shared/components/PageNumbers'
 import { useEffect, useRef, useState } from 'react'
-import { LuArrowRightLeft, LuClipboardList, LuRefreshCw, LuSearch } from 'react-icons/lu'
+import { LuArrowRightLeft, LuClipboardList, LuFileText, LuRefreshCw, LuSearch } from 'react-icons/lu'
 import EmptyState from '../components/EmptyState'
 import StudentPicker from '../components/StudentPicker'
+import { PsychReferralFormView, PsychReferralFormWrite } from '../components/PsychReferralForm'
 import { getActiveUser } from '../data/staff'
 import { loadReferralOptions, loadReferrals, loadScreeningReferrals, REFERRAL_STATUS, sendReferral, updateReferral, updateScreeningReferral } from '../data/psychReferrals'
 import type { Referral, ReferralList, ReferralOptions, ReferralStudent, ScreeningList, ScreeningReferral } from '../data/psychReferrals'
@@ -29,6 +30,9 @@ function ReferralPage() {
   const [picking, setPicking] = useState(false)
   const [counselorId, setCounselorId] = useState('')
   const [reasonCode, setReasonCode] = useState('')
+  // 연계 요청 전 상담의뢰서(0039) — 학생 서명·동의를 받아야 요청이 나간다. viewing = 보낸·받은 의뢰서 열람.
+  const [consenting, setConsenting] = useState(false)
+  const [viewing, setViewing] = useState<string | null>(null)
   const [screening, setScreening] = useState<ScreeningList | null>(null)
   const [screeningPage, setScreeningPage] = useState(1)
   // C-5 자동 연계 목록은 심리상담사만 받는다 — 역할을 알고 있으니 옵션 응답을 기다리지 않고 함께 부른다.
@@ -89,7 +93,7 @@ function ReferralPage() {
       {career && <section className="admin-card referral-form">
         <div className="admin-card-head"><h2><LuArrowRightLeft />학생 연계하기</h2></div>
         <p className="admin-field-hint">학생을 검색해 고른 뒤 심리상담사와 연계 사유를 선택해 주세요.</p>
-        <form onSubmit={e => { e.preventDefault(); if (student) void act(async () => { await sendReferral({ studentId: student.id, counselorId, reasonCode }); setStudent(null); setReasonCode('') }, '심리상담사에게 연계를 요청했습니다.') }}>
+        <form onSubmit={e => { e.preventDefault(); if (student) { setError(''); setNotice(''); setConsenting(true) } }}>
           <div className="admin-form-grid">
             <div className="admin-form-field">연계 학생
               <div className="referral-student">
@@ -100,7 +104,7 @@ function ReferralPage() {
             <label className="admin-form-field">담당 심리상담사<select aria-label="담당 심리상담사" required value={counselorId} onChange={e => setCounselorId(e.target.value)}><option value="">상담사 선택</option>{options.counselors.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
             <label className="admin-form-field">연계 사유<select aria-label="연계 사유" required value={reasonCode} onChange={e => setReasonCode(e.target.value)}><option value="">사유 선택</option>{options.reasons.map(r => <option key={r.code} value={r.code}>{r.label}</option>)}</select></label>
           </div>
-          <p className="admin-field-hint">선택한 사유와 학생 기본정보가 담당 심리상담사에게 전달됩니다. 연계 사유는 진단 결과가 아닙니다.</p>
+          <p className="admin-field-hint">연계 요청을 누르면 학생상담센터 상담의뢰서가 열립니다. 학생이 서명·동의해야 담당 심리상담사에게 전달됩니다. 연계 사유는 진단 결과가 아닙니다.</p>
           {!options.counselors.length && <p role="status">등록된 심리상담사가 없습니다.</p>}
           <div className="referral-actions"><button className="admin-btn admin-btn-primary" disabled={busy || !student || !counselorId || !reasonCode}>{busy ? '처리 중' : '연계 요청'}</button></div>
         </form>
@@ -108,7 +112,17 @@ function ReferralPage() {
         {picking && <StudentPicker title="연계 학생 검색" enrolledOnly={false} pickLabel="선택" pickOnRowClick
           onPick={picked => { setStudent({ id: picked.id, name: picked.name, studentNo: picked.studentNo, major: picked.major }); setPicking(false) }}
           onClose={() => setPicking(false)} />}
+        {consenting && student && <PsychReferralFormWrite studentId={student.id} senderName={getActiveUser().name}
+          summary={{ counselor: options.counselors.find(c => c.id === counselorId)?.name ?? '', reason: options.reasons.find(r => r.code === reasonCode)?.label ?? '' }}
+          onClose={() => setConsenting(false)}
+          onSubmit={async form => {
+            // 실패는 의뢰서 창 안에 남긴다(작성한 내용이 날아가지 않게) — 성공했을 때만 닫고 목록을 다시 읽는다.
+            await sendReferral({ studentId: student.id, counselorId, reasonCode, form })
+            setConsenting(false); setStudent(null); setReasonCode('')
+            setNotice('학생 동의를 받아 심리상담사에게 연계를 요청했습니다.'); setRevision(n => n + 1)
+          }} />}
       </section>}
+      {viewing && <PsychReferralFormView referralId={viewing} onClose={() => setViewing(null)} />}
       {psych && screening && <>
         <div className="admin-card-head"><h2><LuClipboardList />진단센터 연계 리스트</h2>
           <span className="admin-field-hint">C-5 진단(PHQ-9·GAD-7) 평균 10점 이상 학생이 자동으로 추가됩니다. 심리상담사 전원이 함께 확인합니다.</span></div>
@@ -133,7 +147,7 @@ function ReferralPage() {
         {!data ? <p className="referral-form" role="status">{error ? '목록 조회를 다시 시도해 주세요.' : '목록을 불러오는 중입니다.'}</p> : !data.items.length ? <EmptyState icon={LuArrowRightLeft} message="해당하는 연계 요청이 없습니다." /> : <div className="referral-table-wrap"><table className="dc-list-table referral-table">
           <thead><tr><th>연계일</th><th>학생</th><th>연계 사유</th><th>{career ? '담당 심리상담사' : '보낸 상담사'}</th><th>상태</th><th>처리</th></tr></thead>
           <tbody>{data.items.map(row => <tr key={row.id}>
-            <td>{date(row.createdAt)}</td><td><strong>{studentDisplayName(row.studentName, row.studentId)}</strong><small>{row.studentNo}<br />{row.major}</small></td><td className="dc-cell-long">{row.reason}</td><td>{career ? row.recipientName : row.senderName}</td>
+            <td>{date(row.createdAt)}</td><td><strong>{studentDisplayName(row.studentName, row.studentId)}</strong><small>{row.studentNo}<br />{row.major}</small></td><td className="dc-cell-long">{row.reason}{row.hasForm && <button type="button" className="admin-btn admin-btn-ghost sm referral-form-btn" onClick={() => setViewing(row.id)}><LuFileText />의뢰서</button>}</td><td>{career ? row.recipientName : row.senderName}</td>
             <td><span className={`admin-chip ${row.status === 'DONE' ? 'admin-chip-done' : row.status === 'PENDING' ? 'admin-chip-wait' : 'admin-chip-ok'}`}>{REFERRAL_STATUS[row.status]}</span><small>{row.completedAt ? date(row.completedAt) : row.cancelledAt ? date(row.cancelledAt) : row.acceptedAt ? date(row.acceptedAt) : ''}</small></td>
             <td>{career && row.status === 'PENDING' ? <button className="admin-btn admin-btn-ghost sm" disabled={busy} onClick={() => change(row, 'CANCEL')}>연계 취소</button> : !career && row.status === 'PENDING' ? <button className="admin-btn admin-btn-primary sm" disabled={busy} onClick={() => change(row, 'ACCEPT')}>접수</button> : !career && row.status === 'IN_PROGRESS' ? <button className="admin-btn admin-btn-ghost sm" disabled={busy} onClick={() => change(row, 'COMPLETE')}>처리 완료</button> : '—'}</td>
           </tr>)}</tbody></table></div>}

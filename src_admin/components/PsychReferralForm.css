@@ -1,0 +1,30 @@
+/* 학생상담센터 상담의뢰서(0039) — 종이 양식의 칸 구성을 따른다. 색은 admin 토큰만 쓴다. */
+.prf-modal .prf-intro { margin: 0 0 10px; color: var(--color-text-secondary); font-size: 13px; line-height: 1.6; }
+.prf-modal .prf-summary { margin: 0 0 14px; font-size: 13px; color: var(--color-text-secondary); }
+.prf-modal .prf-summary b { color: var(--color-text); font-weight: 700; }
+
+.prf-table { width: 100%; margin-bottom: 14px; border-collapse: collapse; font-size: 13px; }
+.prf-table th, .prf-table td { padding: 8px 10px; border: 1px solid var(--color-border); text-align: left; }
+.prf-table th { width: 72px; background: var(--color-section-bg); color: var(--color-text); font-weight: 700; text-align: center; white-space: nowrap; }
+.prf-table input { width: 100%; min-height: 30px; padding: 4px 8px; border: 1px solid var(--color-border); border-radius: 6px; font: inherit; }
+
+.prf-block { display: flex; flex-direction: column; gap: 6px; margin: 0 0 14px; padding: 0; border: 0; }
+.prf-block .prf-head { padding: 0; color: var(--color-text); font-size: 14px; font-weight: 700; }
+.prf-block .prf-head em { margin-left: 4px; color: var(--red, #F05D57); font-size: 12px; font-style: normal; font-weight: 600; }
+.prf-block textarea { width: 100%; padding: 10px 12px; border: 1px solid var(--color-border); border-radius: 8px; font: inherit; font-size: 13px; line-height: 1.6; resize: vertical; }
+.prf-note { margin: 0; color: var(--color-text-secondary); font-size: 12px; }
+.prf-text { margin: 0; padding: 10px 12px; border: 1px solid var(--color-border); border-radius: 8px; font-size: 13px; line-height: 1.6; white-space: pre-wrap; }
+.prf-kinds { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; font-size: 13px; }
+.prf-kinds label { display: inline-flex; align-items: center; gap: 5px; }
+.prf-inline { display: flex; gap: 12px; }
+.prf-inline label { display: flex; flex: 1; flex-direction: column; gap: 4px; font-size: 13px; font-weight: 600; }
+.prf-inline input, .prf-sign input { min-height: 34px; padding: 6px 10px; border: 1px solid var(--color-border); border-radius: 6px; font: inherit; font-weight: 400; }
+
+.prf-consent { display: flex; flex-direction: column; align-items: center; gap: 10px; margin: 6px 0 4px; padding: 16px; border-top: 1px solid var(--color-border); }
+.prf-date { margin: 0; font-size: 14px; font-weight: 700; }
+.prf-agree { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 13px; font-weight: 700; }
+.prf-agree input { width: 18px; height: 18px; }
+.prf-sign { display: flex; align-self: flex-end; align-items: center; gap: 20px; font-size: 13px; }
+.prf-sign label { display: flex; align-items: center; gap: 8px; font-weight: 600; }
+.prf-sign b { font-weight: 700; }
+.prf-error { margin: 0; color: var(--red, #F05D57); font-size: 12px; font-weight: 600; }
