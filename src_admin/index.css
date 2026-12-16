@@ -3038,6 +3038,7 @@ input, textarea, select { font-family: var(--font); }
 :is(.badge, .admin-type-tag, .admin-chip, .admin-enroll, .admin-tag, .admin-tag-soft, .admin-status,
     .cs-status, .sched-day-badge, .counsel-status-badge, .counsel-type-badge, .kpi-status,
     .dmm-chip, .mm-badge, .sf-badge, .air-badge, .rc-status, .sdv .diagnosis-result-tags span,
+    .pcg-category, .pcg-dday,
     .student-note-toggle.has-notes b) {
   background: none !important;
   border-color: transparent !important;
