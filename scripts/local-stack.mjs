@@ -31,8 +31,14 @@ if (['up', 'migrate'].includes(command)) {
   mkdirSync('_workspace/db-backups', { recursive: true })
   compose(['exec', '-T', 'db', 'pg_dump', '-U', 'postgres', '-d', 'dreamcatch', '-Fc', '-f', backup])
   compose(['cp', `db:${backup}`, `_workspace/db-backups/local-before-migrate-${stamp}.dump`])
+  // A successful host copy is the backup; do not accumulate a second copy in the container.
+  compose(['exec', '-T', 'db', 'rm', '--', backup])
   // Never reseed an existing database during a routine code update.
   compose(['--profile', 'bootstrap', 'run', '--rm', '--no-deps', 'bootstrap', 'python', '-m', 'app.migrate'])
   if (command === 'up') compose(['up', '-d', ...(noBuild ? ['--no-build', '--pull', 'never'] : []), '--wait', '--wait-timeout', '240'])
+  const retention = spawnSync('powershell.exe', ['-NoProfile', '-File', 'scripts/workspace-retention.ps1', '-Apply'], { stdio: 'inherit' })
+  if (retention.error || retention.status !== 0) {
+    console.warn('Workspace archive/retention failed. Backups remain on C; run npm run workspace:cleanup after checking D:.')
+  }
 } else if (command === 'logs') compose(['logs', '--tail', '100', '-f'])
 else compose([command])

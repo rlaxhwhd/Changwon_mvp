@@ -4,6 +4,7 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
+    "workspace:cleanup": "powershell.exe -NoProfile -File scripts/workspace-retention.ps1 -Apply",
     "docker:bootstrap": "node scripts/bootstrap-local.mjs",
     "docker:up": "node scripts/local-stack.mjs up",
     "docker:migrate": "node scripts/local-stack.mjs migrate",

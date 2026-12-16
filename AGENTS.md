@@ -1,5 +1,10 @@
 # 프로젝트 공통 작업 지침
 
+## 로컬 백업 보관 (2026-12-16 사용자 확정)
+
+- `_workspace`의 배포 묶음과 DB 백업은 각각 최신 3개만 C에 유지한다. 오래된 항목은 `D:\ProjectCleanup\Changwon_mvp-main`에 ZIP 보관하고 전체 SHA256 검증 후 C 원본을 정리한다. D 접근이나 검증 실패 시 원본을 유지한다.
+- `npm run docker:up`/`docker:migrate`는 성공 후 이 정리를 실행한다. 별도 배포 묶음을 만든 작업은 묶음 생성이 끝난 후 `npm run workspace:cleanup`을 실행한다. `graphify-care7` 등 도구 데이터는 보존한다.
+
 ## RAG·벡터DB 공통 기획 (2026-11-25)
 
 - 모든 세션은 작업 시작 시 루트 [RAG_VECTOR.md](RAG_VECTOR.md)를 읽는다. RAG·대량 임베딩·Qdrant·검색·FAQ·응답 캐시·AI 품질/성능 작업의 절차와 완료 기준은 이 문서를 적용한다.
