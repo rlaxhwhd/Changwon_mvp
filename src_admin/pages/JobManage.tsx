@@ -1,4 +1,4 @@
-import { LuBriefcase, LuDownload, LuEllipsisVertical, LuPlus } from 'react-icons/lu'
+import { LuBriefcase, LuDownload, LuPlus } from 'react-icons/lu'
 import { useState } from 'react'
 import type { FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
@@ -18,7 +18,7 @@ import { downloadXlsx } from '../../shared/xlsx'
 // ─────────────────────────────────────────────────────────────────────────
 // 교내공고 관리 — 비교과 「프로그램 관리」(ProgramManage)와 같은 필터·표·엑셀 구성(2026-12-16 사용자 확정).
 // 추천·일반을 나누지 않고 등록 순서대로 한 표에 두며, 추천 공고는 「추천채용」 표시로만 구분한다.
-// 조회·찜 수는 서버 DTO(viewCount·wishCount), 찜 수 옆 ⋮ 는 찜한 학생 목록(GET /jobs/{id}/wishers)을 그때만 연다.
+// 조회·찜 수는 서버 DTO(viewCount·wishCount), 찜 수(파란 테두리 버튼)를 누르면 찜한 학생 목록(GET /jobs/{id}/wishers)을 그때만 연다.
 // ─────────────────────────────────────────────────────────────────────────
 
 const SELECTS: { key: 'careerType' | 'gender' | 'employmentType' | 'companyType' | 'region'; label: string; group: string }[] = [
@@ -197,9 +197,8 @@ export default function JobManage() {
                   <span className="admin-roster-cell">{applicants ? applicants.total : '—'}</span>
                   <span className="admin-roster-cell">{applicants ? applicants.passed : '—'}</span>
                   <span className="admin-roster-cell admin-job-wish-cell" onClick={e => e.stopPropagation()} onKeyDown={e => e.stopPropagation()}>
-                    {job.wishCount ?? 0}
-                    <button type="button" className="admin-icon-btn" aria-label={`${job.role} 찜한 학생 목록 보기`} title="찜한 학생 목록"
-                      onClick={() => setWishersOf(job)}><LuEllipsisVertical /></button>
+                    <button type="button" className="admin-job-wish-btn" aria-label={`${job.role} 찜한 학생 ${job.wishCount ?? 0}명 목록 보기`} title="찜한 학생 목록"
+                      onClick={() => setWishersOf(job)}>{job.wishCount ?? 0}</button>
                   </span>
                   <span><span className={`admin-chip ${statusClass(status)}`}>{status}</span></span>
                 </div>

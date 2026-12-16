@@ -1740,6 +1740,14 @@ input, textarea, select { font-family: var(--font); }
 .admin-job-badges { display: flex; flex-wrap: wrap; gap: 4px; }
 .admin-job-badges:empty { display: none; }
 .admin-job-wish-cell { flex-direction: row; align-items: center; justify-content: center; gap: 2px; }
+/* 찜 수 자체가 버튼 — 파란 테두리로 눌러서 찜한 학생 목록을 볼 수 있음을 알린다. */
+.admin-job-wish-btn {
+  min-width: 36px; padding: 3px 10px; border: 1px solid var(--blue); border-radius: var(--radius-sm);
+  background: #fff; color: var(--on-blue); font: inherit; font-weight: 700; cursor: pointer;
+  transition: background-color 0.15s ease;
+}
+.admin-job-wish-btn:hover { background: var(--blue-bg); }
+.admin-job-wish-btn:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
 
 .admin-editor-hint {
   display: flex; align-items: center; gap: 10px;
