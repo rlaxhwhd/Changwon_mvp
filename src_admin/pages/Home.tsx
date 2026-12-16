@@ -26,12 +26,12 @@ function Ico({ id }: { id: string }) {
   return <svg viewBox="0 0 24 24" aria-hidden="true"><use href={`#i-${id}`} /></svg>
 }
 
-/** KPI 카드 3장의 아이콘(카드 우측 상단)·목적지 — key 는 getKpis() 가 정한다 */
-const KPI_META: Record<string, { icon: string; to: string }> = {
-  intake: { icon: 'clip', to: '/counsel/requests' },
-  roadmap: { icon: 'route', to: '/roadmap/requests' },
-  psychTests: { icon: 'doc', to: '/psych/tests' },
-  record: { icon: 'pen', to: '/counsel/journals' },
+/** KPI 카드 3장의 목적지 — key 는 getKpis() 가 정한다. 아이콘은 2026-12-16 사용자 지시로 뺐다. */
+const KPI_META: Record<string, { to: string }> = {
+  intake: { to: '/counsel/requests' },
+  roadmap: { to: '/roadmap/requests' },
+  psychTests: { to: '/psych/tests' },
+  record: { to: '/counsel/journals' },
 }
 
 /** 비교과 현황은 마감 임박 5개를 먼저 보이고 나머지는 펼친다. */
@@ -163,11 +163,11 @@ function HomeContent({ data, error }: { data: Dashboard; error: string }) {
                       <span className="meters">
                         <span className="meter">
                           <span className="row"><span className="lb">신청</span><span className="n">{p.applied}<u> / {p.capacity}명</u></span></span>
-                          <span className="bar"><i className={p.solid} style={bar(p.ratio)} /></span>
+                          <span className="bar"><i className="is-apply" style={bar(p.ratio)} /></span>
                         </span>
                         <span className="meter">
                           <span className="row"><span className="lb">선발</span><span className="n">{p.selected}<u> / {p.selectionCapacity ?? '-'}명</u></span></span>
-                          <span className="bar"><i className="b-green" style={bar(p.selectedRatio)} /></span>
+                          <span className="bar"><i className="is-select" style={bar(p.selectedRatio)} /></span>
                         </span>
                       </span>
                     </Link>
@@ -193,7 +193,6 @@ function HomeContent({ data, error }: { data: Dashboard; error: string }) {
                 const meta = KPI_META[k.key]
                 return (
                   <Link key={k.key} to={meta.to} className="card sm kpi">
-                    <span className={`ico ${k.tint}`}><Ico id={meta.icon} /></span>
                     <div className="name">{k.name}</div>
                     <div className="num">{k.value}<u>{k.unit}</u></div>
                     <div className="bar"><i className={k.solid} style={bar(k.ratio)} /></div>
