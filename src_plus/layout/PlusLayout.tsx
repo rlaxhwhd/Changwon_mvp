@@ -63,7 +63,11 @@ export default function PlusLayout() {
       <header>
         <article className="header">
           <div className="inner">
-            <a href="https://www.instagram.com/cwnu_jobcenter/" className="insta" target="_blank" rel="noreferrer"><span className="hide">인스타그램</span></a>
+            {/* 로고 이미지 한 장을 데스크톱에서는 둘로 잘라 쓴다 — 왼쪽(고용노동부)은 인스타그램 옆, 오른쪽(창원대)은 가운데. 모바일은 한 장 그대로. */}
+            <div className="-left">
+              <a href="https://www.instagram.com/cwnu_jobcenter/" className="insta" target="_blank" rel="noreferrer"><span className="hide">인스타그램</span></a>
+              <span className="logo-gov"><img src={logo} alt="고용노동부" /></span>
+            </div>
             <h1 className="logo"><Link to="/"><img src={logo} alt="고용노동부 국립창원대학교 대학일자리플러스센터" /></Link></h1>
             <div className="-right">
               {member
