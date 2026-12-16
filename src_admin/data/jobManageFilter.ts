@@ -1,15 +1,19 @@
 // ─────────────────────────────────────────────────────────────────────────
-// 교내공고 관리 표의 필터·탭 — 화면은 조건만 들고 있고 거르기는 여기서 한다(programManageFilter 미러).
-// 탭은 채용 유형으로만 나눈다(2026-11-23 사용자 확정): 추천·일반은 마감 여부와 무관, 마감 탭은 마감 공고만.
+// 교내공고 관리 표의 필터 — 화면은 조건만 들고 있고 거르기는 여기서 한다(programManageFilter 미러).
+// 추천·일반을 나누지 않고 등록 순서대로 한 표에 둔다(2026-12-16 사용자 확정 — 옛 전체/추천/일반/마감 탭 대체).
+// 추천 공고는 표에서 「추천채용」 표시로만 구분한다.
 // ─────────────────────────────────────────────────────────────────────────
 import type { JobPosting } from './schema/job'
 import { isJobClosed, jobDdayLabel, jobPostedDate } from './jobsSource'
 
-export type JobManageTab = 'ALL' | 'RECOMMENDATION' | 'GENERAL' | 'CLOSED'
-export const JOB_MANAGE_TABS: { value: JobManageTab; label: string }[] = [
-  { value: 'ALL', label: '전체' }, { value: 'RECOMMENDATION', label: '추천' },
-  { value: 'GENERAL', label: '일반' }, { value: 'CLOSED', label: '마감' },
-]
+/** 모집상태 — 서버 실효 상태(isJobClosed)와 마감 3일 이내(isDeadlineSoon)로만 가른다. */
+export const JOB_RECRUIT_STATUSES = ['모집중', '마감임박', '마감'] as const
+export type JobRecruitStatus = (typeof JOB_RECRUIT_STATUSES)[number]
+
+export function jobRecruitStatus(job: JobPosting): JobRecruitStatus {
+  if (isJobClosed(job)) return '마감'
+  return isDeadlineSoon(job) ? '마감임박' : '모집중'
+}
 
 export type JobSearchField = 'all' | 'company' | 'role'
 
@@ -24,16 +28,12 @@ export interface JobManageFilters {
   companyType: string
   region: string
   categories: string[]
+  statuses: JobRecruitStatus[]
 }
 
 export const EMPTY_JOB_FILTERS: JobManageFilters = {
   postedFrom: '', postedTo: '', searchField: 'all', q: '',
-  careerType: '', gender: '', employmentType: '', companyType: '', region: '', categories: [],
-}
-
-export function inTab(job: JobPosting, tab: JobManageTab): boolean {
-  if (tab === 'CLOSED') return isJobClosed(job)
-  return tab === 'ALL' || job.recruitType === tab
+  careerType: '', gender: '', employmentType: '', companyType: '', region: '', categories: [], statuses: [],
 }
 
 export function filterJobs(jobs: JobPosting[], f: JobManageFilters): JobPosting[] {
@@ -52,6 +52,7 @@ export function filterJobs(jobs: JobPosting[], f: JobManageFilters): JobPosting[
     if (f.companyType && job.companyType !== f.companyType) return false
     if (f.region && !job.regions.includes(f.region)) return false
     if (f.categories.length && !f.categories.some(c => job.jobCategories.includes(c))) return false
+    if (f.statuses.length && !f.statuses.includes(jobRecruitStatus(job))) return false
     return true
   }).sort((a, b) => b.postedAt.localeCompare(a.postedAt))
 }

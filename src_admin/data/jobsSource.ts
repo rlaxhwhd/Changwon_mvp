@@ -107,8 +107,9 @@ const EXPORT_STATUS_LABEL: Record<JobEffectiveStatus, string> = { POSTED: '게�
  */
 export function jobExportRows(jobs: JobPosting[], applicantsOf: ((job: JobPosting) => { total: number; passed: number }) | null): string[][] {
   const head = ['번호', '채용유형', '회사명', '공고제목', '근무형태', '직종', '경력', '지역', '연봉', '마감', '상태', '등록일', '조회수', '지원자 수', '최종합격', '찜한 학생 수']
+  // 번호는 관리 표와 같다 — 등록순 최신이 위, 가장 먼저 등록한 공고가 1번.
   return [head, ...jobs.map((job, index) => [
-    String(index + 1),
+    String(jobs.length - index),
     RECRUIT_TYPE_LABEL[job.recruitType],
     job.company,
     job.role,

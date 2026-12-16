@@ -167,8 +167,9 @@ const ALL_SECTIONS: NavSection[] = [
     path: '/jobs',
     icon: LuBuilding2,
     children: [
-      // 등록·수정은 목록 화면의 버튼으로 간다(jobs.1·jobs.2 메뉴는 156 에서 내렸다).
+      // 등록·수정은 목록·관리 화면의 버튼으로 간다(jobs.2 메뉴는 156 에서 내렸다). 관리 표(jobs.1)는 208 에서 다시 켰다.
       { label: '교내 공고 목록', path: '/jobs', icon: LuList },
+      { menuCode: 'jobs.1', label: '교내공고 관리', path: '/jobs/manage', icon: LuTable },
       { menuCode: 'jobs.3', label: '외부 공고 목록', path: '/jobs/external', icon: LuGlobe },
       { menuCode: 'jobs.4', label: '추천채용 지원자관리', path: '/jobs/applicants', icon: LuUsers },
     ],

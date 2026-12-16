@@ -1727,18 +1727,18 @@ input, textarea, select { font-family: var(--font); }
 
 /* ── 로드맵 편집기 ───────────────────────────────────────────────────── */
 /* 교내공고 관리 표 — 비교과 관리 표(admin-program-manage-roster)와 같은 그리드 방식 */
-.admin-job-manage-roster { overflow-x: auto; margin-top: 4px; }
+.admin-job-manage-roster { overflow-x: auto; }
 .admin-job-manage-roster .admin-roster-head,
 .admin-job-manage-roster .admin-roster-row {
   min-width: 1216px;
-  grid-template-columns: 36px 0.85fr 1fr 2.6fr 1fr 0.95fr 0.5fr 0.5fr 0.65fr 0.65fr 0.7fr;
+  grid-template-columns: 36px 0.45fr 0.85fr 1fr 2.6fr 0.9fr 0.95fr 0.45fr 0.45fr 0.6fr 0.55fr 0.75fr;
 }
+.admin-job-manage-roster .admin-roster-row { cursor: pointer; }
+.admin-job-manage-roster .admin-roster-row strong { white-space: normal; overflow-wrap: anywhere; word-break: keep-all; }
 .admin-job-manage-roster .admin-roster-row.is-closed { color: var(--color-text-secondary); }
 .admin-job-title-cell { align-items: flex-start; gap: 4px; text-align: left; }
 .admin-job-badges { display: flex; flex-wrap: wrap; gap: 4px; }
 .admin-job-badges:empty { display: none; }
-.admin-job-title { font-weight: 700; color: var(--color-primary); text-decoration: none; }
-.admin-job-title:hover { text-decoration: underline; }
 .admin-job-wish-cell { flex-direction: row; align-items: center; justify-content: center; gap: 2px; }
 
 .admin-editor-hint {
