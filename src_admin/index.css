@@ -2201,7 +2201,6 @@ input, textarea, select { font-family: var(--font); }
   transform: translateY(-50%);
 }
 .counsel-filter-search input,
-.counsel-filter-select,
 .counsel-filter-date {
   height: 44px;
   border: 1px solid var(--color-border);
@@ -2211,10 +2210,8 @@ input, textarea, select { font-family: var(--font); }
   font-size: 14px;
 }
 .counsel-filter-search input { width: 100%; padding: 0 12px 0 38px; }
-.counsel-filter-select,
 .counsel-filter-date { padding: 0 12px; }
 .counsel-filter-search input:focus,
-.counsel-filter-select:focus,
 .counsel-filter-date:focus { border-color: var(--color-primary); }
 .counsel-filter-bar .counsel-primary-btn,
 .counsel-filter-bar .counsel-outline-btn { min-height: 44px; }
