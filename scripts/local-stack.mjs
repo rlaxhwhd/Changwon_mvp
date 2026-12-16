@@ -1,5 +1,6 @@
 // Local-only update: build -> backup -> migrate (no seed) -> start services.
 import { spawnSync } from 'node:child_process'
+import { cleanImages } from './image-retention.mjs'
 import { randomBytes } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 
@@ -39,6 +40,11 @@ if (['up', 'migrate'].includes(command)) {
   const retention = spawnSync('powershell.exe', ['-NoProfile', '-File', 'scripts/workspace-retention.ps1', '-Apply'], { stdio: 'inherit' })
   if (retention.error || retention.status !== 0) {
     console.warn('Workspace archive/retention failed. Backups remain on C; run npm run workspace:cleanup after checking D:.')
+  }
+  try {
+    cleanImages(true)
+  } catch (error) {
+    console.warn('Image cleanup incomplete:', error.message)
   }
 } else if (command === 'logs') compose(['logs', '--tail', '100', '-f'])
 else compose([command])
