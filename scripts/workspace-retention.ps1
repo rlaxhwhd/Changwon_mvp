@@ -2,6 +2,7 @@ param(
     [string]$WorkspaceRoot = (Join-Path $PSScriptRoot '../_workspace'),
     [string]$ArchiveRoot = 'D:\ProjectCleanup\Changwon_mvp-main',
     [ValidateRange(1, 100)][int]$Keep = 3,
+    [switch]$CompactDeployTools,
     [switch]$Apply
 )
 $ErrorActionPreference = 'Stop'
@@ -38,6 +39,18 @@ $backups = @(foreach ($name in @('db-backups', 'backups')) {
 })
 $backups = @($backups | Sort-Object @{Expression='LastWriteTimeUtc';Descending=$true}, FullName)
 $files = @(@($oldDeployments | ForEach-Object { Get-SafeFiles $_.FullName }) + @($backups | Select-Object -Skip $Keep))
+if ($CompactDeployTools) {
+    # Only top-level ad-hoc deployment helpers. Keep frozen source, evidence JSON,
+    # SQL, dumps, image archives and graph/tool data intact.
+    $helpers = @(foreach ($directory in ($deployments | Select-Object -First $Keep)) {
+        Assert-SafePath $directory.FullName
+        Get-ChildItem -LiteralPath $directory.FullName -File -Filter '*.py' | ForEach-Object {
+            Assert-SafePath $_.FullName
+            $_
+        }
+    })
+    $files = @(@($files) + $helpers | Sort-Object FullName -Unique)
+}
 $plan = [ordered]@{
     keepDeployments = @($deployments | Select-Object -First $Keep -ExpandProperty Name)
     keepBackups = @($backups | Select-Object -First $Keep | ForEach-Object FullName)

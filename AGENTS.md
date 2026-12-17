@@ -2,6 +2,9 @@
 
 ## 로컬 백업 보관 (2026-12-16 사용자 확정)
 
+- 배포 도구는 `scripts/deploy/release.py`와 [사용 지침](scripts/deploy/README.md)을 재사용한다. `_workspace/deploy-*`에 `build.py`·`remote.py`·공통 검증 Python을 매번 만들거나 복사하지 않는다. 배포별로는 manifest·이미지·로그·검증 결과만 남긴다. 공통 도구가 지원하지 않는 변경은 도구 정본에 기능을 추가하며 DB Astra 승인·데이터 보존 절차를 우회하지 않는다.
+- 과거 배포 폴더의 최상위 Python 복사본 정리는 `npm run workspace:compact`를 사용한다. D에 ZIP 보관하고 모든 SHA256 검증이 끝난 뒤 정리하며 JSON 검증 결과·SQL·이미지·DB 백업·원본 소스와 도구 데이터는 보존한다.
+
 - 로컬 Docker Desktop에서 `docker:up`, `docker:migrate`, `workspace:cleanup` 성공 후 날짜가 붙은 `dreamcatch-web`·`dreamcatch-api` 백업 태그를 최신 작업 3개까지 보존한다. 같은 작업의 before·verify는 한 묶음이며 실행·중지 컨테이너가 참조하는 이미지는 별도로 보호한다.
 
 - `_workspace`의 배포 묶음과 DB 백업은 각각 최신 3개만 C에 유지한다. 오래된 항목은 `D:\ProjectCleanup\Changwon_mvp-main`에 ZIP 보관하고 전체 SHA256 검증 후 C 원본을 정리한다. D 접근이나 검증 실패 시 원본을 유지한다.

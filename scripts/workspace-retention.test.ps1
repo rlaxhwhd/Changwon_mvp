@@ -30,3 +30,27 @@ try { if ($zip.Entries.Count -ne 5) { throw 'Archive incomplete.' } } finally { 
 $again = (& $script -WorkspaceRoot $workspace -ArchiveRoot $archives -Apply | Out-String | ConvertFrom-Json)
 if ($again.archiveFiles -ne 0) { throw 'Retention is not idempotent.' }
 Write-Output "PASS: dry run, latest-three retention, manual backups, complete archive, protected tools, repeat run. Fixture: $fixture"
+
+# Compact helpers only after a verified archive; preserve evidence and frozen source.
+$latest = Join-Path $workspace 'deploy-test-20261205'
+Set-Content (Join-Path $latest 'build.py') 'legacy build'
+Set-Content (Join-Path $latest 'remote.py') 'legacy remote'
+Set-Content (Join-Path $latest 'results.json') '{"verified":true}'
+New-Item -ItemType Directory -Path (Join-Path $latest 'source') | Out-Null
+Set-Content (Join-Path $latest 'source/app.py') 'frozen source'
+$compact = (& $script -WorkspaceRoot $workspace -ArchiveRoot $archives -CompactDeployTools | Out-String | ConvertFrom-Json)
+if ($compact.archiveFiles -ne 2 -or !(Test-Path (Join-Path $latest 'build.py'))) { throw 'Compact dry run incorrect.' }
+# An unavailable destination must never remove a helper.
+$blocked = Join-Path $fixture 'not-a-directory'
+Set-Content $blocked 'occupied'
+$failed = $false
+try { & $script -WorkspaceRoot $workspace -ArchiveRoot $blocked -CompactDeployTools -Apply | Out-Null } catch { $failed = $true }
+if (!$failed -or !(Test-Path (Join-Path $latest 'build.py'))) { throw 'Archive failure removed source.' }
+$compact = (& $script -WorkspaceRoot $workspace -ArchiveRoot $archives -CompactDeployTools -Apply | Out-String | ConvertFrom-Json)
+if ($compact.removedFiles -ne 2 -or (Test-Path (Join-Path $latest 'build.py'))) { throw 'Helpers not compacted.' }
+if (!(Test-Path (Join-Path $latest 'results.json')) -or !(Test-Path (Join-Path $latest 'source/app.py'))) { throw 'Evidence/source modified.' }
+$zip = [IO.Compression.ZipFile]::OpenRead($compact.archive)
+try {
+    if (!$zip.GetEntry('deploy-test-20261205/build.py') -or !$zip.GetEntry('deploy-test-20261205/remote.py')) { throw 'Helper archive incomplete.' }
+} finally { $zip.Dispose() }
+Write-Output 'PASS: helper compaction, dry run, failed archive retains sources, complete archive, protected JSON/source.'

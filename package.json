@@ -6,6 +6,7 @@
   "scripts": {
     "postworkspace:cleanup": "node scripts/image-retention.mjs --apply",
     "workspace:cleanup": "powershell.exe -NoProfile -File scripts/workspace-retention.ps1 -Apply",
+    "workspace:compact": "powershell.exe -NoProfile -File scripts/workspace-retention.ps1 -CompactDeployTools -Apply",
     "docker:bootstrap": "node scripts/bootstrap-local.mjs",
     "docker:up": "node scripts/local-stack.mjs up",
     "docker:migrate": "node scripts/local-stack.mjs migrate",

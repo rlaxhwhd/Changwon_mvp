@@ -1,0 +1,9 @@
+ARG COMPANY_API_BASE
+FROM ${COMPANY_API_BASE}
+USER 0
+# COPY alone retains modules/SQL deleted since the base release.
+RUN rm -rf /app/app /app/migrations
+COPY app/ /app/app/
+COPY migrations/ /app/migrations/
+COPY scripts/release_parity.py /app/scripts/release_parity.py
+USER 10001

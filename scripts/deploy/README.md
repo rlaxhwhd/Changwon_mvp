@@ -1,0 +1,85 @@
+# 공통 배포 도구
+
+배포 때 `_workspace/deploy-*`에 `build.py`, `remote.py`, 검증용 Python을 새로 작성하거나 복사하지 않는다.
+실행 코드는 이 디렉터리에서 재사용한다. 배포별 입력·진행 상태·커밋·도구/SQL/API/이미지 체크섬은
+`_workspace/deploy-<이름>/release.json`에, 결과는 로그와 JSON에 남긴다. 비밀번호·토큰은 저장하지 않는다.
+
+## 범위
+
+- `release.py`: Git 커밋 고정 → 웹/API 빌드 → 로컬 구조 조회 → 서버 사전 점검 → 전송 → 교체 → 검증.
+- `Dockerfile.api`: 회사 런타임을 유지하면서 기존 app/migrations를 비운 후 원본 전체를 복사한다.
+  삭제된 모듈이나 SQL이 베이스 이미지에 남는 문제를 방지한다.
+- `audit.py`, `canonical_schema.py`, `compare_release.py`: 기존 읽기 전용 비교 도구를 보존한 공통 정본.
+  카탈로그 동등성 예외는 과거 승인된 특정 객체에만 적용한다. 배포 runner의 활성화 조건은 더 엄격한 원본 구조 hash 일치다.
+- 이 도구는 **DB 마이그레이션을 실행하지 않는다.** 새 SQL이 있으면 사전 점검/전환을 거부한다.
+  DB가 포함된 릴리스는 Astra 승인·백업·쓰기 중지·정상 migration runner·예상 데이터 지문 대조를
+  담당하는 공통 migration 단계를 검토·추가한 뒤 진행한다. 현재 runner는 SQL 집합이 같은
+  웹/API 릴리스만 지원한다. 이미 DB만 먼저 올렸어도 옛 API 이미지의 SQL 집합이 다르면 차단된다.
+  이를 편법으로 우회하거나 별도 임시 Python을 양산하지 않는다.
+  RAG/새벽 복제·비밀 설정 변경 역시 일반 웹/API 교체와 별도 범위이며 필요 시 이 공통 도구에 검토된 기능을 추가한다.
+- `probe` 등 원격 단계는 해당 작업에서 서버 배포를 명시적으로 지시받았을 때만 실행한다.
+  자동으로 서버를 종료하거나 이미지를 삭제하지 않는다.
+
+## 실행 예시 (PowerShell)
+
+Python 3.12 이상, Docker Desktop, backend 가상환경의 Paramiko가 필요하다.
+서버에 실제 적용된 API/web 태그를 확인해서 두 base 인자를 지정한다. 예시 태그는 현재 서버 상태를 보장하지 않는다.
+
+```powershell
+$releaseName = 'feature-20261218'
+$runner = 'scripts/deploy/release.py'
+$python = 'backend/.venv/Scripts/python.exe'
+git fetch origin
+& $python -B $runner prepare --name $releaseName --ref origin/dev --components web --api-base dreamcatch-api:referral-20261216 --web-base dreamcatch-web:counsel-guide-20261217
+& $python -B $runner build --name $releaseName
+& $python -B $runner local-audit --name $releaseName --audit-image dreamcatch-api:referral-20261216
+```
+
+API도 바뀌면 prepare에 `--components web,api`를 사용한다. API만이면 `--components api`다.
+`local-audit`는 전체 카탈로그가 보이는 postgres 역할로 읽고, 서버 데이터는 로컬에 덮어쓰지 않는다.
+API 소스가 바뀌었으면 먼저 로컬 API 빌드/검증을 완료해야 전환 조건을 충족한다.
+
+로컬 반영은 기존 `npm run docker:up` 절차를 유지한다. 이미 만든 웹을 반영하려면 기존 태그를
+`before-<이름>`으로 보호하고 `verify-<이름>`을 `dreamcatch-web:local`로 태그한 뒤
+`npm run docker:up -- --no-build`를 실행한다. 회사 API 이미지를 무조건 로컬 기본 이미지에 덮어쓰지 않는다.
+
+명시적으로 서버 배포가 허용된 작업에서만 다음을 실행한다. 암호는 프롬프트 또는 비밀 저장소에서 stdin으로 전달한다.
+암호를 명령 문자열·JSON·스크립트에 적지 않는다. 기본 주소/포트는 프로젝트 내부 서버이며 옵션으로 변경 가능하다.
+기존 `~/.ssh/known_hosts` 검증을 강제한다. 미등록/다른 호스트 키를 자동 수락하지 않는다.
+
+```powershell
+& $python -B $runner probe --name $releaseName --password-prompt
+& $python -B $runner transfer --name $releaseName --password-prompt
+& $python -B $runner deploy --name $releaseName --password-prompt
+& $python -B $runner verify --name $releaseName --password-prompt
+npm run workspace:cleanup
+```
+
+`--password-stdin`은 프롬프트 대신 stdin 한 줄을 읽는다. 키 인증은 두 옵션을 생략한다.
+각 단계 성공 후 manifest가 갱신된다. 동일 단계 재실행이나 동시 실행은 차단한다.
+실패 시 성공으로 표시하지 않으며, 운영 상태/로그를 확인한 후 필요한 공통 도구 수정을 수행한다.
+도구를 수정한 뒤에는 기존 manifest로 진행하지 않고 새 이름으로 준비한다.
+배포 도중 장애가 난 bundle은 임의 삭제하거나 잠금 파일만 제거해 재실행하지 않는다.
+복구는 서버 bundle의 `compose.before`와 기존 이미지로 수행하고, DB를 과거 dump로 무심코 되돌리지 않는다.
+
+## 생성 파일과 정리
+
+- `source.tar`, `source/`: 고정된 Git 원본과 빌드 입력. 작업 트리의 미커밋/미추적 파일을 포함하지 않는다.
+- `artifact/`, `web-artifact.tar.gz`, 선택적 `api.tar.gz`: 이미지 및 전송 산출물.
+- `release.json`, `*-structure.json`, `preflight.json`, 로그: 배포 입력·검증 증거. DB JSON은 행 내용 대신 hash/건수/구조만 기록한다.
+- **배포 폴더에 새로운 `.py`는 생성하지 않는다.** 서버에는 공통 검증 도구만 `tools/`에 전송하고 그 checksum을 manifest에 남긴다.
+- `npm run workspace:compact`: 이전 방식으로 남은 배포 폴더 최상위 `.py`들을 D에 ZIP 보관하고
+  전 항목 SHA256 검증 후 C 복사본을 정리한다. JSON·SQL·이미지·dump·원본 소스·graphify 자료는 유지한다.
+  기존 최신 3개 묶음/DB 백업 보관 규칙도 함께 적용한다. D/검증 실패 시 원본을 남긴다.
+- 실행 전 확인만 하려면 `powershell.exe -NoProfile -File scripts/workspace-retention.ps1 -CompactDeployTools`.
+  D의 과거 ZIP은 복구 기록이므로 다시 풀어서 Python을 실행하거나 ZIP 내용을 일괄 삭제하지 않는다.
+
+## 검증
+
+```powershell
+backend/.venv/Scripts/python.exe -B -m unittest discover -s scripts/deploy -p test_release.py -v
+powershell.exe -NoProfile -File scripts/workspace-retention.test.ps1
+```
+
+테스트는 경로 이탈·미적용 SQL·원본 변경·동시 실행·compose 변경 시 교체 차단과
+백업 실패 시 보존, JSON/소스 보존을 확인한다. 실제 서비스 배포/브라우저 시험을 대신하지 않는다.
