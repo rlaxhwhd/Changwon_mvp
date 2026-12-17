@@ -15,11 +15,14 @@ interface Props {
 /**
  * C-CORE 결과가 학생상담센터 연계 유형(T5)일 때의 안내(2026-12-15 사용자 확정 기획안 Ⅰ-1).
  * 화면에 들어오면 레이어 팝업으로 먼저 띄운다(2026-12-17). 닫으면 다시 열 수 있는 한 줄 안내만 남는다.
+ * C-CORE 재진단을 요청한(대기·승인) 학생에게는 자동으로 띄우지 않는다(2026-12-17).
  * 예 → 학생상담센터 사이트로 연결하고 CARE 7+ 대상이 아님을 알린다.
  * 아니오 → C-CORE 재진단을 요청한다(상담사 승인 후 응시). 어느 쪽이든 재진단 전에는 CARE 7+ 단계가 잠긴다.
  */
 export default function PsychCenterGuide({ coreRequest, requesting, onRequestRetake }: Props) {
-  const [open, setOpen] = useState(true)
+  // 직접 열고 닫기 전에는 재진단 요청이 없을 때만 자동으로 뜬다 — 「아니오」로 요청하면 바로 닫히고 다음 방문에도 안 뜬다.
+  const [toggled, setOpen] = useState<boolean | null>(null)
+  const open = toggled ?? !coreRequest
   const [answer, setAnswer] = useState<'yes' | null>(null)
 
   function yes() {
