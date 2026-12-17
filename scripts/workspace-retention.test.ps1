@@ -54,3 +54,19 @@ try {
     if (!$zip.GetEntry('deploy-test-20261205/build.py') -or !$zip.GetEntry('deploy-test-20261205/remote.py')) { throw 'Helper archive incomplete.' }
 } finally { $zip.Dispose() }
 Write-Output 'PASS: helper compaction, dry run, failed archive retains sources, complete archive, protected JSON/source.'
+
+$legacy = Join-Path $workspace 'plus-access-20261211'
+New-Item -ItemType Directory -Path $legacy | Out-Null
+Set-Content (Join-Path $legacy 'probe.py') 'completed one-off probe'
+Set-Content (Join-Path $legacy 'result.json') '{"healthy":true}'
+$selection = @('plus-access-20261211/probe.py')
+$plan = (& $script -WorkspaceRoot $workspace -ArchiveRoot $archives -ArchivePython $selection | Out-String | ConvertFrom-Json)
+if ($plan.archiveFiles -ne 1 -or !(Test-Path (Join-Path $legacy 'probe.py'))) { throw 'Explicit Python dry run incorrect.' }
+foreach ($unsafe in @('../outside.py', 'graphify-care7-20261211/keep.py', 'deploy-test-20261205/source/app.py', 'plus-access-20261211/result.json')) {
+    $rejected = $false
+    try { & $script -WorkspaceRoot $workspace -ArchiveRoot $archives -ArchivePython @($unsafe) | Out-Null } catch { $rejected = $true }
+    if (!$rejected) { throw "Unsafe selection accepted: $unsafe" }
+}
+$result = (& $script -WorkspaceRoot $workspace -ArchiveRoot $archives -ArchivePython $selection -Apply | Out-String | ConvertFrom-Json)
+if ($result.removedFiles -ne 1 -or (Test-Path (Join-Path $legacy 'probe.py')) -or !(Test-Path (Join-Path $legacy 'result.json'))) { throw 'Explicit Python cleanup incorrect.' }
+Write-Output 'PASS: explicit old Python selection, dry run, traversal/protected/nested/non-Python rejection, retained JSON.'

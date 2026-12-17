@@ -3,6 +3,7 @@ param(
     [string]$ArchiveRoot = 'D:\ProjectCleanup\Changwon_mvp-main',
     [ValidateRange(1, 100)][int]$Keep = 3,
     [switch]$CompactDeployTools,
+    [string[]]$ArchivePython = @(),
     [switch]$Apply
 )
 $ErrorActionPreference = 'Stop'
@@ -50,6 +51,18 @@ if ($CompactDeployTools) {
         }
     })
     $files = @(@($files) + $helpers | Sort-Object FullName -Unique)
+}
+foreach ($relative in $ArchivePython) {
+    # Explicitly reviewed, one-off helpers only; no recursive Python sweep.
+    if ($relative -notmatch '^[a-z0-9][a-z0-9_-]*-\d{8}[\\/][a-zA-Z0-9_.-]+\.py$' -or
+        $relative -match '^(graphify|baseline|tools|source|tests)[-_]') {
+        throw "Only explicit dated-work-folder Python helpers may be archived: $relative"
+    }
+    $path = Join-Path $root $relative
+    Assert-SafePath $path
+    $helper = Get-Item -LiteralPath $path -Force
+    if ($helper.PSIsContainer) { throw "Expected a Python file: $relative" }
+    $files = @(@($files) + @($helper) | Sort-Object FullName -Unique)
 }
 $plan = [ordered]@{
     keepDeployments = @($deployments | Select-Object -First $Keep -ExpandProperty Name)

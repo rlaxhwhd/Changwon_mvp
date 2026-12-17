@@ -16,6 +16,12 @@
 `npm run docker:up -- --no-build`도 백업·210 no-op·전체 healthy로 끝났다. 이 작업에서는 서버에 접속/교체하거나 DB SQL을 적용하지 않았다.
 Atlas 도구 미제공으로 공유 기억 조회·저장은 미수행이며 다른 세션도 루트 AGENTS의 공통 도구 지침을 따른다.
 
+추가 정리: 완료된 12월11일 일회성 도구 `plus-access-20261211/fix.py`, `probe.py`,
+`plus-accounts-20261211/transfer.py` 3개(9,504바이트)를 명시 선택해
+`D:\ProjectCleanup\Changwon_mvp-main\history-20261217-013236-4303320.zip`에 전 항목 SHA256 검증 보관 후 C에서 정리했다.
+일반 작업 폴더에도 쓰는 `-ArchivePython` 옵션은 날짜 폴더의 최상위 Python만 허용하고 경로 이탈·중첩 소스·Graphify 자료를 거부한다.
+PowerShell의 명시 선택/dry-run/보호 경로 시험과 `workspace:cleanup`을 통과했다. 서비스·공통 도구·소스 스냅샷·JSON 증거는 보존했다.
+
 ## 2026-12-17 T5 안내 팝업·확정 상담 취소 웹 배포 완료
 
 - 원격 dev `281f551`까지 새 3커밋(`52740ef`, `b1fdc2e`, `281f551`)을 깨끗한 Git 아카이브로 고정해 웹 `counsel-guide-20261217`을 서버에 배포했다. 학생상담센터 T5 안내를 레이어 팝업으로 표시하고 C-CORE 재진단 요청이 있으면 자동 표시하지 않으며, 상담 신청함에서 기존 API를 이용해 확정 상담도 사유와 함께 취소할 수 있게 한다. 제품 API/SQL/의존성 변경은 없고 추가 백엔드 파일은 기존 취소 동작의 회귀 시험이다.

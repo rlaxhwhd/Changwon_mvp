@@ -73,6 +73,9 @@ npm run workspace:cleanup
   기존 최신 3개 묶음/DB 백업 보관 규칙도 함께 적용한다. D/검증 실패 시 원본을 남긴다.
 - 실행 전 확인만 하려면 `powershell.exe -NoProfile -File scripts/workspace-retention.ps1 -CompactDeployTools`.
   D의 과거 ZIP은 복구 기록이므로 다시 풀어서 Python을 실행하거나 ZIP 내용을 일괄 삭제하지 않는다.
+- 배포 폴더 이외의 완료된 일회성 도구는 확인한 파일만 명시해 정리한다.
+  예: `& scripts/workspace-retention.ps1 -ArchivePython @('plus-access-20261211/probe.py') -Apply`.
+  날짜가 붙은 작업 폴더의 최상위 Python 파일만 받으며, 경로 이탈·중첩 소스·Graphify/도구 데이터는 거부한다.
 
 ## 검증
 
