@@ -2,7 +2,7 @@ import { studentDisplayName } from '../../shared/studentDisplayName'
 import { useExportSelection } from '../../shared/useExportSelection'
 import PageNumbers from '../../shared/components/PageNumbers'
 import {
-  LuChevronLeft, LuChevronRight, LuClipboardCheck, LuFilter, LuFrown, LuLoaderCircle, LuSearch, LuSparkles, LuStar, LuTriangleAlert,
+  LuChevronLeft, LuChevronRight, LuClipboardCheck, LuFrown, LuLoaderCircle, LuSearch, LuSparkles, LuStar, LuTriangleAlert,
 } from 'react-icons/lu'
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
@@ -42,6 +42,8 @@ import DiagnosisManagementModal from './DiagnosisManagementModal'
 //   - scopeLabel: 머리글 설명 앞부분. 총원·집중관리 집계는 이 컴포넌트가 붙인다.
 // ─────────────────────────────────────────────────────────────────────────
 const ALL = '전체'
+/** 재검사 신청 시각(ISO) → KST 날짜 YYYY-MM-DD */
+const requestDate = (iso: string) => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Seoul' }).format(new Date(iso))
 
 type RosterSummary = Awaited<ReturnType<typeof fetchRosterMetadata>>['summary']
 
@@ -336,18 +338,15 @@ export default function StudentChargeTable({
 
       <div className="admin-toolbar">
         <span className="admin-toolbar-count">
+          {/* 걸린 필터는 위 「학생 분류」 버튼의 선택 상태로 보인다 — 결과 줄에는 인원만 적는다(2026-12-17 사용자 요청). */}
           검색 결과 {totalCount}명
-          {retakePending && <span className="admin-toolbar-filter"><LuFilter /> 재검사 요청 대기만 보는 중</span>}
-          {/* 걸린 필터를 결과 줄에도 적는다 — 인원이 갑자기 줄어든 이유가 보여야 한다.
-              경고색(집중관리 배지)을 쓰지 않는다. 핵심관리대상은 경고가 아니다. */}
-          {focus && <span className="admin-toolbar-filter">
-            <LuFilter /> {FOCUS_BUTTONS.find(b => b.focus === focus)?.label}만 보는 중
-          </span>}
           {loading && <LuLoaderCircle className="admin-spin" />}
         </span>
-        {academic && <button type="button" className="admin-btn admin-btn-primary" disabled={exporting || loading || !!error || selection.count===0} onClick={exportExcel}>
-          {exporting ? '엑셀 생성 중…' : `엑셀 다운로드 (${selection.count})`}
-        </button>}
+        {academic && <div className="admin-toolbar-actions">
+          <button type="button" className="admin-btn admin-btn-primary" disabled={exporting || loading || !!error || selection.count===0} onClick={exportExcel}>
+            {exporting ? '엑셀 생성 중…' : `엑셀 다운로드 (${selection.count})`}
+          </button>
+        </div>}
       </div>
       {exportError && <p role="alert">{exportError}</p>}
 
@@ -368,7 +367,7 @@ export default function StudentChargeTable({
                 <span>학과</span>
                 <span>학년</span>
                 <span>진단 유형</span>
-                {diagnosis && <><span>진단 관리</span><span>학점</span></>}
+                {diagnosis && <><span>신청 날짜</span><span>진단 관리</span><span>학점</span></>}
                 <span>학적</span>
                 <span>{isRoadmap ? '로드맵' : 'IAP 이행률'}</span>
               </div>
@@ -391,6 +390,7 @@ export default function StudentChargeTable({
                       <span className={studentTypeClass(s.studentType)}><b>{s.studentType}</b>{typeLabel(s.studentType)}</span>
                     </span>
                     {diagnosis && <>
+                      <span className="admin-roster-cell">{s.retakeRequestedAt ? requestDate(s.retakeRequestedAt) : '—'}</span>
                       <span><button type="button" className="admin-btn sm admin-btn-ghost diagnosis-manage-btn" onClick={e => { e.stopPropagation(); setDiagnosisStudent(s) }}><LuClipboardCheck aria-hidden />진단 관리</button></span>
                       <span className="admin-roster-cell">{s.gpa ?? '—'}</span>
                     </>}

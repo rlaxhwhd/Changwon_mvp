@@ -51,6 +51,8 @@ export interface RosterStudent {
   programCount?: number
   /** 상담 누적 횟수 — 목록·집계용 경량 집계(상세는 counselRequests) */
   counselCount?: number
+  /** 진단관리 목록 전용 — 학생이 마지막으로 낸 재검사 요청 시각(ISO). 요청이 없으면 null */
+  retakeRequestedAt?: string | null
   /** 누적 벌점 총점 (벌점 있는 학생만) — 블랙리스트 단일 소스 */
   penaltyTotal?: number
   /** 벌점 변동 이력 (벌점 있는 학생만) */

@@ -228,9 +228,12 @@ def test_diagnosed_roster_and_metadata_use_same_filter(client, db):
     who = student(db)
     uid = who['intg_uid']
     add_academic_user(db, uid, usr_nm='Retake Test', hofc_sta_cd='0001', stu_schgr='3')
+    db.execute("INSERT INTO dc.diagnosis_retake(student_uid,test_id,source,status) VALUES(%s,'ccore','STUDENT','PENDING')", (uid,))
     db.execute('SET LOCAL ROLE dc_app')
     response = client.get('/api/v1/academic-students?filters.diagnosed=Y', headers=headers('psych_lee'))
     assert response.status_code == 200, response.text
+    # 진단관리 표의 신청 날짜 — 학생이 낸 마지막 재검사 요청 시각.
+    assert next(r for r in response.json()['items'] if r['id'] == uid)['retakeRequestedAt']
     metadata = client.get('/api/v1/academic-students/metadata?diagnosed=true', headers=headers('psych_lee'))
     assert metadata.status_code == 200, metadata.text
     assert response.json()['totalCount'] == metadata.json()['summary']['total']

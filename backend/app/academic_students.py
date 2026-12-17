@@ -193,8 +193,11 @@ def students(request: Request, page: int = Query(1, ge=1), pageSize: int = Query
     items = 'to_jsonb(p)'
     joins = ''
     if diagnosed:
-        joins = PAGE_METRICS
-        items = "to_jsonb(p) || jsonb_build_object('progress',COALESCE(metrics.progress,0),'has_roadmap',COALESCE(metrics.has_roadmap,false),'program_count',COALESCE(metrics.program_count,0),'counsel_count',COALESCE(metrics.counsel_count,0))"
+        # 신청 날짜 = 학생이 마지막으로 낸 재검사 요청 시각(상태 무관). 페이지 행에만 붙인다.
+        joins = PAGE_METRICS + '''
+LEFT JOIN LATERAL (SELECT q.requested_at FROM dc.diagnosis_retake q
+  WHERE q.student_uid=p.intg_uid AND q.source='STUDENT' ORDER BY q.id DESC LIMIT 1) retake ON true'''
+        items = "to_jsonb(p) || jsonb_build_object('progress',COALESCE(metrics.progress,0),'has_roadmap',COALESCE(metrics.has_roadmap,false),'program_count',COALESCE(metrics.program_count,0),'counsel_count',COALESCE(metrics.counsel_count,0),'retake_requested_at',retake.requested_at)"
     # Count and page share one snapshot; ties remain stable between pages.
     # 이름 정렬은 코드포인트(COLLATE "C") — 한글 음절이 가나다 순으로 놓이고, en_US 정렬(공백 무시·한글 오정렬)보다 3.7만 행 정렬이 ~150ms 빠르다.
     result = conn.execute(roster_query(diagnosed, scoped) + f''', filtered AS MATERIALIZED (
@@ -215,7 +218,9 @@ def students(request: Request, page: int = Query(1, ge=1), pageSize: int = Query
              academicLevel=r['academic_level'],status=r['status'],studentType=r['student_type'],star=r['star'],
              tier=r['tier'],progress=r['progress'],hasRoadmap=r['has_roadmap'],hasDetail=False,
              canReadDetail=scoped or is_counselor(user) or r['intg_uid'] in readable,
-             programCount=r['program_count'],counselCount=r['counsel_count']) for r in result['items']],
+             programCount=r['program_count'],counselCount=r['counsel_count'],
+             # 진단관리 목록(diagnosed)에만 붙인다 — 학생 전체 목록의 응답 키는 그대로 둔다.
+             **({'retakeRequestedAt': r['retake_requested_at']} if diagnosed else {})) for r in result['items']],
             'totalCount': result['total'], 'page': page, 'pageSize': pageSize}
 
 
