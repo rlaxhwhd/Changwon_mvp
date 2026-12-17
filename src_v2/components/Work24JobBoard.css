@@ -1,0 +1,27 @@
+/* 외부 채용공고(고용24) — 카드·툴바는 JobBoard.css 를 그대로 쓰고 여기는 차이만 둔다.
+   학생·교직원 두 SPA 가 같이 쓰므로 토큰에는 폴백을 붙인다(admin :root 에 없는 변수가 있다). */
+.w24-card { color: inherit; text-decoration: none; }
+.w24-card:focus-visible { outline: 2px solid var(--color-primary, #1a5fcc); outline-offset: 2px; }
+.w24-card .jc-foot { margin-top: auto; }
+.w24-go { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 700; color: var(--color-primary, #1a5fcc); }
+.w24-go i { font-size: 11px; }
+
+.w24-submit {
+  height: 40px; padding: 0 18px; border: 0; border-radius: var(--radius-sm, 6px);
+  background: var(--color-primary, #1a5fcc); color: #fff; font: inherit; font-weight: 700; cursor: pointer;
+}
+.w24-submit:focus-visible { outline: 2px solid var(--color-primary, #1a5fcc); outline-offset: 2px; }
+
+.w24-loading { opacity: 0.6; transition: opacity 0.15s; }
+
+.w24-paging { display: flex; justify-content: center; align-items: center; gap: 4px; margin-top: 24px; }
+.w24-paging button,
+.w24-paging strong {
+  min-width: 36px; height: 36px; padding: 0 8px; display: inline-flex; align-items: center; justify-content: center;
+  border: 1px solid var(--color-border, #dee2e6); border-radius: var(--radius-sm, 6px);
+  background: #fff; color: var(--color-text, #212529); font: inherit; font-size: 14px; cursor: pointer;
+}
+.w24-paging strong { background: var(--color-primary, #1a5fcc); border-color: var(--color-primary, #1a5fcc); color: #fff; }
+.w24-paging button:disabled { opacity: 0.4; cursor: default; }
+
+.w24-source { margin-top: 16px; font-size: 12px; color: var(--color-text-secondary, #6c757d); text-align: right; }
