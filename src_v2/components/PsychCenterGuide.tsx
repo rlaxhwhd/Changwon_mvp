@@ -17,13 +17,18 @@ interface Props {
  * 화면에 들어오면 레이어 팝업으로 먼저 띄운다(2026-12-17). 닫으면 다시 열 수 있는 한 줄 안내만 남는다.
  * C-CORE 재진단을 요청한(대기·승인) 학생에게는 자동으로 띄우지 않는다(2026-12-17).
  * 예 → 학생상담센터 사이트로 연결하고 CARE 7+ 대상이 아님을 알린다.
- * 아니오 → C-CORE 재진단을 요청한다(상담사 승인 후 응시). 어느 쪽이든 재진단 전에는 CARE 7+ 단계가 잠긴다.
+ * 아니오 → 바로 요청하지 않고 「재진단 요청을 희망하십니까?」를 한 번 더 묻는다(2026-12-17 사용자 요청 — 오해 방지).
+ *   거기서 예 → C-CORE 재진단 요청(상담사 승인 후 응시), 아니오 → 팝업을 닫는다.
+ * 어느 쪽이든 재진단 전에는 CARE 7+ 단계가 잠긴다.
  */
 export default function PsychCenterGuide({ coreRequest, requesting, onRequestRetake }: Props) {
-  // 직접 열고 닫기 전에는 재진단 요청이 없을 때만 자동으로 뜬다 — 「아니오」로 요청하면 바로 닫히고 다음 방문에도 안 뜬다.
-  const [toggled, setOpen] = useState<boolean | null>(null)
+  // 직접 열고 닫기 전에는 재진단 요청이 없을 때만 자동으로 뜬다 — 재진단을 요청하면 다음 방문에도 안 뜬다.
+  const [toggled, setOpenState] = useState<boolean | null>(null)
   const open = toggled ?? !coreRequest
   const [answer, setAnswer] = useState<'yes' | null>(null)
+  const [step, setStep] = useState<'center' | 'retake'>('center')
+  // 다시 열면 항상 첫 질문부터 보여 준다.
+  const setOpen = (value: boolean) => { setOpenState(value); setStep('center'); setAnswer(null) }
 
   function yes() {
     setAnswer('yes')
@@ -56,15 +61,25 @@ export default function PsychCenterGuide({ coreRequest, requesting, onRequestRet
             우리 대학 학생상담센터는 여러분이 외부의 기준에 맞추려 애쓰던 마음을 잠시 내려놓고, 나 자신을 이해하며 의미 있는 삶을 설계할 수 있도록 전문적인 심리 상담을 지원하는 곳입니다.
           </p>
 
-          <div className="pcg-ask">
-            <strong>학생상담센터 상담을 희망하십니까?</strong>
-            <div className="pcg-actions">
-              <button type="button" className="pcg-btn is-primary" onClick={yes}>예</button>
-              <button type="button" className="pcg-btn" disabled={requesting || !!coreRequest} onClick={onRequestRetake}>
-                {requesting ? '요청 중…' : '아니오'}
-              </button>
+          {step === 'center' ? (
+            <div className="pcg-ask">
+              <strong>학생상담센터 상담을 희망하십니까?</strong>
+              <div className="pcg-actions">
+                <button type="button" className="pcg-btn is-primary" onClick={yes}>예</button>
+                <button type="button" className="pcg-btn" onClick={() => { setAnswer(null); setStep('retake') }}>아니오</button>
+              </div>
             </div>
-          </div>
+          ) : (
+            <div className="pcg-ask">
+              <strong>재진단 요청을 통해 다시 진단이 가능합니다.<br />재진단 요청을 희망하십니까?</strong>
+              <div className="pcg-actions">
+                <button type="button" className="pcg-btn is-primary" disabled={requesting || !!coreRequest} onClick={onRequestRetake}>
+                  {requesting ? '요청 중…' : '예'}
+                </button>
+                <button type="button" className="pcg-btn" disabled={requesting} onClick={() => setOpen(false)}>아니오</button>
+              </div>
+            </div>
+          )}
 
           {answer === 'yes' && (
             <div className="de-access-notice" role="status">
