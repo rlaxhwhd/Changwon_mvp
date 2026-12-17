@@ -22,6 +22,14 @@ Atlas 도구 미제공으로 공유 기억 조회·저장은 미수행이며 다
 일반 작업 폴더에도 쓰는 `-ArchivePython` 옵션은 날짜 폴더의 최상위 Python만 허용하고 경로 이탈·중첩 소스·Graphify 자료를 거부한다.
 PowerShell의 명시 선택/dry-run/보호 경로 시험과 `workspace:cleanup`을 통과했다. 서비스·공통 도구·소스 스냅샷·JSON 증거는 보존했다.
 
+## 2026-12-17 상담기록 상세 확정 상담 취소 웹 배포 완료
+
+- 원격 dev `b27fe12`를 Git 아카이브로 고정해 공통 `scripts/deploy/release.py`의 prepare/build/local-audit/probe/transfer/deploy/verify 전 단계를 완료했다. 상담기록 상세에서도 신청함과 같은 기존 API로 확정 상담을 사유와 함께 취소한다. 배포별 Python 파일은 생성하지 않았다.
+- 동일 웹을 로컬 Docker와 서버 `dreamcatch-web:counsel-record-cancel-20261217`에 반영했다. 로컬 `npm run docker:up -- --no-build`의 DB 백업 `local-before-migrate-20261217015110232.dump`와 정상 기동을 확인했다. API `referral-20261216`·DB210은 유지하며 신규 SQL·데이터 이관은 없다. 화면/기능 시험은 기존 사용자 생략 지시에 따라 수행하지 않았다.
+- 서버 API91파일·SQL/적용 원장210개·로컬/서버 원본 DB 구조가 일치했고 API/웹/DB/RAG/LLM healthy, nginx 문법·실제 Plus 경로·admin/v2/plus HTML SHA·crond active를 확인했다. 호스트 nginx·chatbot compose·복제 env/runner/테스트 계정 registry·03:30 cron은 배포 전후 바이트 그대로다. Atlas 도구 미제공으로 공유 기억 조회·저장은 미수행이다.
+- 증거·복구 compose는 `/opt/dreamcatch/ai/counsel-record-cancel-20261217/`, 로컬 묶음의 `release.json`에 전체 단계와 해시를 남겼다. 웹 archive SHA256 `d9c629b28a0981d46d992114c7df6eeeb71b6c1747f6d43abe70eee2409c7531`, admin HTML `34b18d6afa24582ea394e9df347b4a3f35ce5266fc9754248be55fde93c00341`; v2/plus HTML은 직전 배포와 동일하다. 복구는 보존 compose의 웹 `counsel-guide-20261217`로 되돌린다. 서버 종료·이미지 정리·즉시 원천 수집은 하지 않았다.
+- 로컬 정리는 만료 묶음/백업 1,886파일·600,601,200바이트를 `D:\ProjectCleanup\Changwon_mvp-main\history-20261217-015140-1286235.zip`에 전체 SHA256 검증 보관 후 C에서 제거했다. 최신 세 묶음/백업을 유지하고 마지막 `workspace:cleanup`도 성공했다. 로컬 이미지 보관 정책으로 오래된 `dreamcatch-api:referral-20261216` 태그는 정리됐으므로 후속 로컬 감사에서 이 태그의 존재를 가정하지 않는다. 서버의 동일 API 태그는 유지됐다.
+
 ## 2026-12-17 T5 안내 팝업·확정 상담 취소 웹 배포 완료
 
 - 원격 dev `281f551`까지 새 3커밋(`52740ef`, `b1fdc2e`, `281f551`)을 깨끗한 Git 아카이브로 고정해 웹 `counsel-guide-20261217`을 서버에 배포했다. 학생상담센터 T5 안내를 레이어 팝업으로 표시하고 C-CORE 재진단 요청이 있으면 자동 표시하지 않으며, 상담 신청함에서 기존 API를 이용해 확정 상담도 사유와 함께 취소할 수 있게 한다. 제품 API/SQL/의존성 변경은 없고 추가 백엔드 파일은 기존 취소 동작의 회귀 시험이다.
