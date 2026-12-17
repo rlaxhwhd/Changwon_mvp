@@ -38,7 +38,7 @@ export default function ProgramSatisfaction() {
   }, [program.id])
 
   if (error) return <section className="admin-card"><p role="alert">{error}</p></section>
-  if (!stats) return <p role="status" className="admin-page-desc">응답을 집계하는 중입니다…</p>
+  if (!stats) return <p role="status" className="admin-page-meta">응답을 집계하는 중입니다…</p>
   if (!stats.satisfactionSurvey) {
     return (
       <section className="admin-card">

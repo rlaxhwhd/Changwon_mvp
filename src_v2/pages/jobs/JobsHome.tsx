@@ -10,7 +10,7 @@ import { usePageHead } from '../../components/PageCrumb'
 
 /* ── AI 자소서/인터뷰 홈 ─────────────────────────────────────────── */
 export default function JobsHome() {
-  usePageHead('AI 자소서', 'AI가 작성을 도와주고, 완성된 자소서를 평가해드립니다.')
+  usePageHead('AI 자소서')
   const navigate = useNavigate()
   // 자소서 정본은 서버다 — 삭제하면 AI 자소서 화면에서도 같이 사라진다.
   useJobStore()
@@ -52,17 +52,37 @@ export default function JobsHome() {
     navigate(`/jobs/home/consulting?resumeId=${encodeURIComponent(resume.id)}${view ? '&view=last' : ''}`)
   }
 
-  const removeResume = (id: string) => {
-    void deleteUserResume(id).then(() => refresh(x => x + 1)).catch(() => { /* 서버 상태 유지 */ })
+  const [deleting, setDeleting] = useState<SavedResume | null>(null)
+  const [deleteBusy, setDeleteBusy] = useState(false)
+  const [deleteError, setDeleteError] = useState('')
+  const confirmDelete = async () => {
+    if (!deleting || deleteBusy) return
+    setDeleteBusy(true)
+    setDeleteError('')
+    try {
+      await deleteUserResume(deleting.id)
+      setDeleting(null)
+      refresh(x => x + 1)
+    } catch (cause: unknown) {
+      setDeleteError(cause instanceof Error ? cause.message : '삭제하지 못했습니다.')
+    } finally {
+      setDeleteBusy(false)
+    }
   }
 
   return (
     <div className="jh-wrap jobs-workspace">
-      {/* 헤더 */}
-      {/* 작성된 자소서 */}
-      <div className="jh-section-head">
-        <h2><i className="fa-solid fa-folder-open" /> 작성된 자소서</h2>
-        <p>총 {resumes.length}개의 자소서가 저장되어 있습니다.</p>
+      {/* 목록 머리 — 건수 + 할 일 버튼. 전에는 맨 아래 큰 카드 두 장이 같은 이동을 맡아 목록이 길면 보이지 않았다. */}
+      <div className="jh-toolbar">
+        <h2>작성된 자소서 <span className="jh-count">{resumes.length}</span></h2>
+        <div className="jh-toolbar-actions">
+          <button type="button" className="jh-btn jh-btn--ghost" onClick={() => navigate('/jobs/home/consulting')}>
+            <i className="fa-solid fa-magnifying-glass-chart" aria-hidden="true" /> AI 컨설팅
+          </button>
+          <button type="button" className="jh-btn jh-btn--primary" onClick={() => navigate('/jobs/home/resume')}>
+            <i className="fa-solid fa-plus" aria-hidden="true" /> 새 자소서 생성
+          </button>
+        </div>
       </div>
       {evaluatedError && <p className="jh-notice" role="alert">컨설팅 이력을 불러오지 못했습니다. {evaluatedError}</p>}
 
@@ -70,7 +90,9 @@ export default function JobsHome() {
         <div className="jh-empty">
           <i className="fa-solid fa-file-circle-plus" />
           <p>아직 작성된 자소서가 없습니다.</p>
-          <span>아래 [AI 자소서 생성] 버튼을 눌러 첫 자소서를 만들어보세요.</span>
+          <button type="button" className="jh-btn jh-btn--primary" onClick={() => navigate('/jobs/home/resume')}>
+            <i className="fa-solid fa-wand-magic-sparkles" aria-hidden="true" /> AI로 첫 자소서 만들기
+          </button>
         </div>
       ) : (
         <div className="jh-resume-grid">
@@ -84,8 +106,8 @@ export default function JobsHome() {
                 <span className="jh-resume-badge">{resume.categoryLabel}</span>
                 <button
                   className="jh-resume-del"
-                  onClick={e => { e.stopPropagation(); removeResume(resume.id) }}
-                  aria-label="삭제"
+                  onClick={e => { e.stopPropagation(); setDeleteError(''); setDeleting(resume) }}
+                  aria-label={`${resume.title} 삭제`}
                 >
                   <i className="fa-solid fa-trash" />
                 </button>
@@ -130,30 +152,21 @@ export default function JobsHome() {
         </div>
       )}
 
-      {/* 액션 버튼 */}
-      <div className="jh-actions">
-        <button className="jh-action jh-action--create" onClick={() => navigate('/jobs/home/resume')}>
-          <span className="jh-action-icon">
-            <i className="fa-solid fa-wand-magic-sparkles" />
-          </span>
-          <span className="jh-action-text">
-            <strong>AI 자소서 생성</strong>
-            <small>기본정보 입력부터 AI 생성까지 한 번에</small>
-          </span>
-          <i className="fa-solid fa-arrow-right jh-action-arrow" />
-        </button>
-
-        <button className="jh-action jh-action--consult" onClick={() => navigate('/jobs/home/consulting')}>
-          <span className="jh-action-icon">
-            <i className="fa-solid fa-magnifying-glass-chart" />
-          </span>
-          <span className="jh-action-text">
-            <strong>AI 컨설팅</strong>
-            <small>작성된 자소서를 AI가 평가합니다</small>
-          </span>
-          <i className="fa-solid fa-arrow-right jh-action-arrow" />
-        </button>
-      </div>
+      {/* 삭제 확인 — 휴지통 한 번에 바로 지워졌다(되돌릴 수 없다). */}
+      <Modal open={deleting !== null} onClose={() => !deleteBusy && setDeleting(null)} title="자소서 삭제" size="sm">
+        {deleting && (
+          <div className="jh-confirm">
+            <p><strong>{deleting.title}</strong> 자소서를 삭제할까요? 삭제하면 되돌릴 수 없습니다.</p>
+            {deleteError && <p className="jh-notice" role="alert">{deleteError}</p>}
+            <div className="jh-confirm-actions">
+              <button type="button" className="jh-btn jh-btn--ghost" disabled={deleteBusy} onClick={() => setDeleting(null)}>취소</button>
+              <button type="button" className="jh-btn jh-btn--danger" disabled={deleteBusy} onClick={() => void confirmDelete()}>
+                {deleteBusy ? '삭제하는 중…' : '삭제'}
+              </button>
+            </div>
+          </div>
+        )}
+      </Modal>
 
       {/* 자소서 상세 보기 모달 */}
       <Modal

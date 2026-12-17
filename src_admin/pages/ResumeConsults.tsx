@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import { LuArrowLeft, LuCircleCheck, LuExternalLink, LuFileText, LuRefreshCw, LuX } from 'react-icons/lu'
 import PageNumbers from '../../shared/components/PageNumbers'
 import EmptyState from '../components/EmptyState'
+import { PageTitle } from '../components/PageCrumb'
 import {
   loadResumeConsult, loadResumeConsults, openResumeConsultSession, RESUME_CONSULT_STATUS_LABEL, syncResumeConsult,
   type ResumeConsultDetail, type ResumeConsultPage, type ResumeConsultStatus,
@@ -46,8 +47,7 @@ export default function ResumeConsults() {
     <div className="admin-page resume-consults">
       <header className="admin-page-head">
         <div>
-          <h1 className="admin-page-title">자소서 컨설팅</h1>
-          <p className="admin-page-desc">학생이 나를 지정해 보낸 자소서 컨설팅 신청입니다. 컨설팅 의견은 DeepResume 에서 남기며 드림캐치에는 저장하지 않습니다.</p>
+          <PageTitle>자소서 컨설팅</PageTitle>
         </div>
       </header>
 
@@ -145,8 +145,8 @@ export function ResumeConsultDetailPage() {
       <header className="admin-page-head">
         <div>
           <button type="button" className="rc-back" onClick={() => navigate('/counsel/resume-consults')}><LuArrowLeft /> 자소서 컨설팅 목록</button>
-          <h1 className="admin-page-title">{detail ? detail.resume.title : '자소서 컨설팅'}</h1>
-          {detail && <p className="admin-page-desc">
+          <PageTitle>{detail ? detail.resume.title : '자소서 컨설팅'}</PageTitle>
+          {detail && <p className="admin-page-meta">
             {detail.student.name} ({detail.student.studentNo}) · {detail.student.major}{gradeText(detail.student.grade)} · {when(detail.requestedAt)} 신청
           </p>}
         </div>

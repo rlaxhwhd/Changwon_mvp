@@ -14,6 +14,7 @@ import { useMemo, useState } from 'react'
 import { Link, Navigate, useParams } from 'react-router-dom'
 import { LuArrowLeft, LuDownload, LuFileText, LuUsers } from 'react-icons/lu'
 import EmptyState from '../components/EmptyState'
+import { PageTitle } from '../components/PageCrumb'
 import { wrapDept } from '../components/wrapEvery'
 import { getJobById, jobDdayLabel } from '../data/jobsSource'
 import {
@@ -83,8 +84,8 @@ export default function JobApplicants() {
 
       <header className="admin-page-head">
         <div>
-          <h1 className="admin-page-title">[추천채용] {job.company} — {job.role}</h1>
-          <p className="admin-page-desc">
+          <PageTitle>[추천채용] {job.company} — {job.role}</PageTitle>
+          <p className="admin-page-meta">
             {job.companyType && `${jobLabelOf(JOB_CODE_GROUPS.companyType, job.companyType)} · `}마감 {jobDdayLabel(job)}
             {summary && ` · 지원 ${summary.total}명 (진행중 ${summary.open} · 합격 ${summary.passed} · 탈락 ${summary.rejected})`}
           </p>

@@ -8,6 +8,7 @@ import {
 import { PROGRESS_RULE, loadRoadmapProgressStats } from '../data/roadmapProgressStats'
 import type { GroupStat, RoadmapProgressStats } from '../data/roadmapProgressStats'
 import { studentTypeClass } from '../data/studentRoster'
+import { PageTitle } from '../components/PageCrumb'
 import { useStore } from '../../shared/useRoadmapStore'
 import { ROADMAP_EVENT } from '../../shared/roadmapStore'
 import './RoadmapProgress.css'
@@ -57,10 +58,7 @@ export default function RoadmapProgress() {
     <div className="admin-page rmp-page">
       <header className="admin-page-head">
         <div>
-          <h1 className="admin-page-title">로드맵 이행률 현황</h1>
-          <p className="admin-page-desc">
-            전체 학생의 로드맵 이행률을 구간·유형·학년·단과대학별로 확인합니다.
-          </p>
+          <PageTitle>로드맵 이행률 현황</PageTitle>
           {loading && <p className="admin-field-hint">이행률을 불러오는 중…</p>}
           {error && <p role="alert" className="admin-form-hint-warn">{error}</p>}
         </div>

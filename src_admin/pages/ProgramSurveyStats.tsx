@@ -36,7 +36,7 @@ export default function ProgramSurveyStats() {
   }, [program.id])
 
   if (error) return <section className="admin-card"><p role="alert">{error}</p></section>
-  if (!stats) return <p role="status" className="admin-page-desc">통계를 집계하는 중입니다…</p>
+  if (!stats) return <p role="status" className="admin-page-meta">통계를 집계하는 중입니다…</p>
   if (!stats.competencySurvey || stats.areas.length === 0) {
     return (
       <section className="admin-card">

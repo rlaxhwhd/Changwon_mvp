@@ -9,7 +9,7 @@ import './TodayGrowthMission.css'
 type Current = { weekStart: string; weekEnd: string; items: LearningWeek[] }
 type Attempt = { id: string; title: string; questions: LearningQuestion[]; questPassCount?: number | null }
 export default function TodayGrowthMission() {
-  usePageHead('성장 미션', '오늘의 TOEIC 영단어와 NCS·GSAT 문제를 풀고 일일 퀘스트를 이수합니다.')
+  usePageHead('성장 미션')
   const [data, setData] = useState<Current | null>(null)
   const [kind, setKind] = useState<WeekKind>('TOEIC')
   const [attempt, setAttempt] = useState<Attempt | null>(null)

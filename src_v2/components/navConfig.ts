@@ -236,24 +236,26 @@ export function getActiveChildPath(pathname: string, section: NavSection, hash =
   return matches.reduce((best, child) => (child.path.length > best.path.length ? child : best)).path
 }
 
-/** 경로 표시(빵부스러기) 한 칸. path 가 없으면 링크가 아니라 현재 위치다. */
+/** 경로 표시(빵부스러기) 한 칸. path 가 없으면 링크가 아니라 현재 위치다. menu = 마우스를 올리면 펼칠 하위 화면. */
 export interface CrumbItem {
   label: string
   path?: string
+  menu?: NavChild[]
 }
 
 /**
- * 현재 경로의 상위 계층을 상단바 구성(NAV_SECTIONS)에서 파생한다.
+ * 현재 경로의 상위 계층을 상단바 구성에서 파생한다.
  * 예: '/counsel/career' → [학생상담센터, 진로취업상담]
  *
  * ★ 라벨을 화면에 다시 적지 않는다 — 상단바 이름이 바뀌면 경로 표시도 같이 바뀌어야 한다.
  *   중첩 children(예: 취업지원 > AI 자소서/면접 > AI 자소서 생성)도 조상까지 모두 담는다.
+ * @param sections 상단바와 같은 목록(권한·단계 필터 후, DB 라벨) — 경로 표시의 하위 메뉴가 상단바와 같아야 한다.
  */
-export function getCrumbTrail(pathname: string): CrumbItem[] {
-  const section = getSectionForPath(pathname)
+export function getCrumbTrail(pathname: string, sections: NavSection[] = NAV_SECTIONS): CrumbItem[] {
+  const section = sections.find(item => item.basePaths.some(basePath => matchesPath(pathname, basePath)))
   if (!section) return []
 
-  const trail: CrumbItem[] = [{ label: section.label, path: section.path }]
+  const trail: CrumbItem[] = [{ label: section.label, path: section.path, menu: section.children }]
 
   // 활성 child 를 찾은 뒤, 그 조상 체인을 되짚어 담는다.
   const activePath = getActiveChildPath(pathname, section)
@@ -273,7 +275,7 @@ export function getCrumbTrail(pathname: string): CrumbItem[] {
   // 섹션과 첫 child 의 이름이 같으면(예: 비교과 프로그램) 같은 말을 두 번 쓰지 않는다.
   for (const child of chain) {
     if (trail.some(item => item.label === child.label)) continue
-    trail.push({ label: child.label, path: child.path.split('#')[0] })
+    trail.push({ label: child.label, path: child.path.split('#')[0], menu: child.children })
   }
   return trail
 }

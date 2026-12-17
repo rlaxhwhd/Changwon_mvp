@@ -1,9 +1,10 @@
 import { studentDisplayName } from '../../shared/studentDisplayName'
-import { LuArrowRight, LuFolderOpen, LuInfo, LuSearch, LuTrash2 } from 'react-icons/lu'
+import { LuArrowRight, LuFolderOpen, LuSearch, LuTrash2 } from 'react-icons/lu'
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import AdminModal from '../components/AdminModal'
 import EmptyState from '../components/EmptyState'
+import { PageTitle } from '../components/PageCrumb'
 import StudentDetailModal from '../components/StudentDetailModal'
 import { getActiveCounselor } from '../data/counselors'
 import { refreshCounselRequests, rejectRequest } from '../data/counselRequests'
@@ -92,22 +93,15 @@ export default function CounselSessions() {
     <div className="admin-page">
       <header className="admin-page-head">
         <div>
-          <h1 className="admin-page-title">상담 진행</h1>
-          <p className="admin-page-desc">
-            일정이 확정된 담당 상담입니다. 오늘 {summary.오늘}건 · 예정 {summary.예정}건 · 지난 일정 {summary.지남}건
+          <PageTitle>상담 진행</PageTitle>
+          <p className="admin-page-meta">
+            오늘 {summary.오늘}건 · 예정 {summary.예정}건 · 지난 일정 {summary.지남}건
           </p>
         </div>
       </header>
 
       {refreshError && <p role="alert" className="admin-form-hint-warn">{refreshError} 아래 목록은 마지막으로 불러온 내용입니다.</p>}
 
-      <div className="admin-editor-hint">
-        <LuInfo />
-        <span>
-          접수함에서 <strong>확정</strong>한 상담이 이 목록에 모입니다. <strong>상담 진행</strong>을 누르면 기록지를 작성하는
-          {' '}상담 진행 화면으로 이동하고, 완료 처리하면 「상담일지」로 넘어갑니다.
-        </span>
-      </div>
 
       <div className="admin-stat-grid">
         <div className="admin-stat-card">

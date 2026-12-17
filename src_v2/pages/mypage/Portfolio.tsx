@@ -75,7 +75,7 @@ function GrowthLink({ children = '내 성장에서 등록' }: { children?: React
 
 /* ── Page ───────────────────────────────────────────────────────── */
 export default function Portfolio() {
-  usePageHead('포트폴리오', '내 성장에 쌓은 기록을 모아 보고, 회사에 낼 포트폴리오를 만들어 대표로 지정할 수 있어요.')
+  usePageHead('포트폴리오')
   // 지원 모달의 「포트폴리오 만들기·편집」 링크가 이 탭으로 바로 들어온다.
   const [searchParams] = useSearchParams()
   const [tab, setTab] = useState<TabId>(searchParams.get('tab') === 'versions' ? 'versions' : 'profile')

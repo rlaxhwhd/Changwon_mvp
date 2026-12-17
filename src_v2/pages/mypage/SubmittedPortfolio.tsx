@@ -9,7 +9,7 @@ import './MyApplications.css'
 
 /** 제출한 포트폴리오를 읽기 전용으로 본다. 제출 시점의 내용이며 원본을 고쳐도 바뀌지 않는다. */
 export default function SubmittedPortfolio() {
-  usePageHead('제출한 포트폴리오', '지원할 때 제출한 내용입니다. 원본을 고쳐도 바뀌지 않습니다.')
+  usePageHead('제출한 포트폴리오')
   const { id = '' } = useParams()
   const [portfolio, setPortfolio] = useState<Submitted | null>(null)
   const [error, setError] = useState('')

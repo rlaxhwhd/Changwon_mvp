@@ -10,7 +10,7 @@ import './CareerRecords.css'
 type Plan = { version: number; confirmedAt: string | null; targetRole: string; cells: { axis: string; title: string; status: string }[] }
 
 export default function CareerRecords() {
-  usePageHead('나의 활동 기록', '지난 진단·상담·로드맵 기록을 확인하세요.')
+  usePageHead('나의 활동 기록')
   const student = getActiveStudent()
   const { data, error: diagnosisError } = useDiagnosisHistory(student.id)
   const [plans, setPlans] = useState<Plan[]>([])

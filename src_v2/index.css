@@ -485,7 +485,13 @@ select:focus-visible {
   font-weight: 800;
 }
 
-.nav-dropdown-link.depth-1 { padding-left: 26px; }
+/* 하위의 하위(예: AI 자소서/면접 › AI 컨설팅) — 들여쓰기만으로는 같은 층으로 읽혀 왼쪽 안내선·작은 글자로 묶는다(2026-12-17). */
+.nav-dropdown-link.has-children { font-weight: 700; color: var(--foreground); }
+.nav-dropdown-link.depth-1 { position: relative; padding: 7px 12px 7px 28px; font-size: var(--fs-meta); }
+.nav-dropdown-link.depth-1::before {
+  content: ""; position: absolute; left: 17px; top: 2px; bottom: 2px; width: 1px; background: var(--border);
+}
+.nav-dropdown-link.depth-1.active::before { width: 2px; left: 16px; background: var(--primary); }
 
 /* 준비중 메뉴(navConfig comingSoon) — 데스크톱 드롭다운·모바일 메뉴 공용 */
 .nav-dropdown-link.is-soon,
@@ -785,33 +791,19 @@ select:focus-visible {
    .welcome 의 kicker/h1 위계를 그대로 쓰되 배경·테두리는 두지 않는다. */
 /* 머리글은 한 칸이다 — 두 칸 grid 였을 때 빈 둘째 칸의 gap(24px)만큼 경로 표시가
    본문(카드)보다 좁았다(1368 vs 1392). 폭은 --page-content 를 그대로 따른다. */
+/* /plus 배치(2026-12-17) — 제목이 위, 경로 표시(⌂ › …)가 아래. 설명 문구는 두지 않는다.
+   경로 표시 규격은 shared/PageCrumbNav.css, 색만 여기서 준다. */
 .v2-page-head {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  align-items: end;
-  margin-bottom: 8px;
+  margin-bottom: 20px;
+  --crumb-text: var(--muted-foreground);
+  --crumb-muted: #9aa3b2;
+  --crumb-accent: var(--primary);
+  --crumb-accent-bg: #edf3fd;
+  --crumb-hover-bg: var(--muted);
+  --crumb-line: var(--border);
 }
-
-.v2-page-crumb {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin-bottom: 6px;
-  color: var(--muted-foreground);
-  font-size: var(--fs-label);
-  font-weight: 600;
-}
-
-.v2-page-crumb .icon { width: 14px; height: 14px; }
-.v2-page-crumb i { font-size: 10px; opacity: .7; }
-
-/* Layout 이 서브페이지 맨 위에 한 번 그리는 경로 표시 — 전 서브페이지 같은 자리·같은 규격.
-   기준 시안은 /counsel/career 다. 페이지 헤더 안에 다시 만들지 말 것. */
-.v2-crumb-bar { margin-bottom: 14px; flex-wrap: wrap; }
-.v2-crumb-item { display: inline-flex; align-items: center; gap: 6px; }
-.v2-crumb-bar > :last-child { color: var(--foreground); font-weight: 800; }
-.v2-page-crumb a:hover { color: var(--primary); }
-.v2-page-crumb > :last-child { color: var(--foreground); font-weight: 800; }
 
 .v2-page-kicker,
 .section-kicker {
@@ -832,13 +824,6 @@ select:focus-visible {
 }
 
 .v2-page-title span { color: var(--primary); }
-
-.v2-page-desc {
-  margin-top: 6px;
-  color: var(--muted-foreground);
-  font-size: var(--fs-body);
-  line-height: 20px;
-}
 
 .v2-page-actions { display: flex; align-items: center; gap: 8px; }
 

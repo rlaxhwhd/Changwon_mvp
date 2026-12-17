@@ -22,7 +22,7 @@ export default function ProgramDetail() {
   useStore(PROGRAM_EVENT)
   const program = getProgramById(programId)
   const studentId = getActiveStudentId()
-  usePageHead(program?.title, '프로그램 내용과 일정을 확인하고 신청합니다.')
+  usePageHead(program?.title)
   // 신청 모달이 신청할 차수 — null 이면 닫혀 있다. 1회차 공고는 늘 1차다.
   const [applyRound, setApplyRound] = useState<number | null>(null)
   const applyOpen = applyRound !== null

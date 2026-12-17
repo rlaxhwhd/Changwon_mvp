@@ -45,7 +45,7 @@ const MODES: { op: RoadmapRequestOp; label: string; hint: string }[] = [
 ]
 
 export default function RoadmapRequest() {
-  usePageHead('로드맵 수정요청', '생성된 로드맵에서 바꾸고 싶은 부분을 상담사에게 요청합니다.')
+  usePageHead('로드맵 수정요청')
   const navigate = useNavigate()
   const student = getActiveStudent()
   const revision = useRoadmap(student.id)

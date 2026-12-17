@@ -5,6 +5,7 @@ import { getProgramById, selectedApplicants } from '../data/programs'
 import type { Program } from '../data/schema/program'
 import { categoryLabel } from '../data/schema/program'
 import EmptyState from '../components/EmptyState'
+import { PageTitle } from '../components/PageCrumb'
 import { PROGRAM_EVENT, refreshProgram } from '../../shared/programStore'
 import { useStore } from '../../shared/useRoadmapStore'
 
@@ -52,7 +53,7 @@ export default function ProgramShell() {
     return (
       <div className="admin-page">
         <header className="admin-page-head">
-          <div><h1 className="admin-page-title">프로그램 상세</h1></div>
+          <div><PageTitle>프로그램 상세</PageTitle></div>
         </header>
         <section className="admin-card">
           <EmptyState
@@ -74,10 +75,10 @@ export default function ProgramShell() {
     <div className="admin-page">
       <header className="admin-page-head">
         <div>
-          <h1 className="admin-page-title">
+          <PageTitle>
             <LuGraduationCap /> {program.title}
-          </h1>
-          <p className="admin-page-desc">
+          </PageTitle>
+          <p className="admin-page-meta">
             <span className="admin-tag admin-tag-soft">{categoryLabel(program.category)}</span>{' '}
             {program.startDate} ~ {program.endDate} · {program.location || '장소 미정'} · 정원 {program.capacity}명
           </p>

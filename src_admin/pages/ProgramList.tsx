@@ -5,6 +5,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { getPrograms, countPrograms } from '../data/programs'
 import { programStatusLabel } from '../data/schema/program'
 import EmptyState from '../components/EmptyState'
+import { PageTitle } from '../components/PageCrumb'
 import ProgramBrowser from '../../src_v2/pages/growth/ProgramBrowser'
 
 export default function ProgramList() {
@@ -17,9 +18,9 @@ export default function ProgramList() {
     <div className="admin-page">
       <header className="admin-page-head">
         <div>
-          <h1 className="admin-page-title">비교과 프로그램</h1>
-          <p className="admin-page-desc">
-            등록 {counts.total}건 · {programStatusLabel('RECRUITING')} {counts.RECRUITING} — 학생 비교과 신청의 공급 측. 신청자·출석을 관리합니다.
+          <PageTitle>비교과 프로그램</PageTitle>
+          <p className="admin-page-meta">
+            등록 {counts.total}건 · {programStatusLabel('RECRUITING')} {counts.RECRUITING}
           </p>
         </div>
         <div className="admin-head-actions">

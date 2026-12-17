@@ -1,6 +1,7 @@
 import { useState, type CSSProperties, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
 import StatsFilterBar from '../components/StatsFilterBar'
+import { PageTitle } from '../components/PageCrumb'
 import { getActiveUser } from '../data/staff'
 import {
   defaultStatsFilters, STATS_AREAS, useStatsOverview,
@@ -37,8 +38,8 @@ export default function StatsDashboard({ scope }: { scope: StatsScope }) {
     <div className="admin-page sd-page">
       <header className="admin-page-head">
         <div>
-          <h1 className="admin-page-title">통계 현황</h1>
-          <p className="admin-page-desc">
+          <PageTitle>통계 현황</PageTitle>
+          <p className="admin-page-meta">
             {scope === 'mine' ? '내가 상담했거나 담당 학과인 학생' : '재학생'} 기준
             {data && <> · {scope === 'mine' ? '모집단' : '재학생'} <strong>{data.population.toLocaleString()}</strong>명 · {data.refDate} 조회</>}
           </p>

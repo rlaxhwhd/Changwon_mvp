@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import AdminModal from '../components/AdminModal'
 import StudentPicker from '../components/StudentPicker'
+import { PageTitle } from '../components/PageCrumb'
 import PageNumbers from '../../shared/components/PageNumbers'
 import PsychExtraWriterTable from '../../shared/components/PsychExtraWriterTable'
 import { useAsyncAction } from '../../shared/useAsyncAction'
@@ -91,8 +92,7 @@ export default function PsychExtraRequests() {
   const pages = Math.max(1, Math.ceil(data.totalCount / PAGE_SIZE))
   return <div className="admin-page professor-counsel-page">
     <header className="admin-page-head"><div>
-      <h1 className="admin-page-title">추가 심리상담신청</h1>
-      <p className="admin-page-desc">심리상담 자리가 마감되어 신청하지 못한 학생이 남긴 희망 날짜·시간대입니다. 연락한 뒤 확인 처리합니다.</p>
+      <PageTitle>추가 심리상담신청</PageTitle>
     </div></header>
 
     <form className="professor-report-filters" onSubmit={e => { e.preventDefault(); setSearch({ ...draft }); setPage(1) }}>

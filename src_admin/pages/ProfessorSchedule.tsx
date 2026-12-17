@@ -35,9 +35,6 @@ export default function ProfessorSchedule({ embedded = false }: { embedded?: boo
       <header className="admin-page-head">
         <div>
           <h2 className="admin-page-title">상담 제한일정</h2>
-          <p className="admin-page-desc">
-            {user.name} 교수님은 기본적으로 모든 시간대에 상담이 가능합니다. 불가 시간대만 등록하세요.
-          </p>
         </div>
       </header>
       <section className="admin-card">

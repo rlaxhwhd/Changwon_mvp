@@ -16,7 +16,7 @@ type Filter = typeof ALL | NoticeCategory
 const formatDate = (value: string) => value.replaceAll('-', '.')
 
 export default function Notices() {
-  usePageHead('공지사항', '프로그램과 진로·취업 관련 새 소식을 확인합니다.')
+  usePageHead('공지사항')
 
   const [filter, setFilter] = useState<Filter>(ALL)
   const [openId, setOpenId] = useState<string | null>(null)

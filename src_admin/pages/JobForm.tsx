@@ -17,7 +17,7 @@ import { DOCUMENT_ACCEPT, IMAGE_ACCEPT } from '../../shared/uploadPolicy'
 import type { ReactNode } from 'react'
 import { LuFrown } from 'react-icons/lu'
 import { useEffect, useMemo, useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { useNavigate, useParams } from 'react-router-dom'
 import {
   addJob, getJobById, queryCompanyHistory, removeJob, updateJob, uploadJobFile,
 } from '../data/jobsSource'
@@ -26,6 +26,7 @@ import {
   blankGuideFields, blankJob, districtOptions, districtParent, JOB_CODE_GROUPS, jobLabelOf, jobLabelsOf, jobOptions, regionText,
 } from '../data/schema/job'
 import JobGuideEditor, { JobGuidePreview } from '../components/JobGuideEditor'
+import { PageTitle } from '../components/PageCrumb'
 import type { JobFile, JobPostingInput, RecruitType } from '../data/schema/job'
 import AdminModal from '../components/AdminModal'
 import EmptyState from '../components/EmptyState'
@@ -285,12 +286,7 @@ export default function JobForm() {
   return (
     <div className="jf">
       <div className="jf-inner">
-        <h1 className="jf-page-title">{isEdit ? '채용공고 수정' : '채용공고 등록'}</h1>
-        <nav className="jf-crumbs" aria-label="breadcrumb">
-          <Link to="/jobs">채용공고 관리</Link>
-          <span className="jf-crumb-sep">›</span>
-          <span className="is-current">{isEdit ? '채용공고 수정' : '채용공고 등록'}</span>
-        </nav>
+        <PageTitle>{isEdit ? '채용공고 수정' : '채용공고 등록'}</PageTitle>
 
         {/* 왼쪽 입력 · 오른쪽 모집요강 미리보기(스크롤을 따라온다) — ProgramForm 과 같은 2열 */}
         <div className="jf-grid">

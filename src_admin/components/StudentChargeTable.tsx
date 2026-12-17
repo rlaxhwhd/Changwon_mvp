@@ -20,6 +20,7 @@ import { STUDENT_TYPES, typeLabel } from '../../src_v2/data/careerProcess'
 import { totalPages } from '../data/query'
 import { useListData } from '../hooks/useListData'
 import EmptyState from './EmptyState'
+import { PageTitle } from './PageCrumb'
 import StudentDetailModal from './StudentDetailModal'
 import { getActiveUser } from '../data/staff'
 import { queryAcademicStudents, fetchAcademicStudentMetadata, downloadAcademicStudents } from '../data/academicStudents'
@@ -205,9 +206,9 @@ export default function StudentChargeTable({
     <div className="admin-page">
       <header className="admin-page-head">
         <div>
-          <h1 className="admin-page-title">{title}</h1>
+          <PageTitle>{title}</PageTitle>
           {scopeLabel && (
-            <p className="admin-page-desc">
+            <p className="admin-page-meta">
               {scopeLabel} · 총 {summary.total}명
               {summary.focusCount > 0 && (
                 <>

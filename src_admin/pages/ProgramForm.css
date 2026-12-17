@@ -56,16 +56,6 @@
   gap: 20px;
   margin-bottom: 22px;
 }
-.pf-title { font-size: 28px; font-weight: 700; letter-spacing: -0.03em; color: var(--pf-text); }
-.pf-crumbs {
-  display: flex; align-items: center; gap: 7px;
-  margin-top: 8px; font-size: 13px; color: var(--pf-muted);
-}
-.pf-crumbs a { color: var(--pf-muted); display: inline-flex; align-items: center; gap: 7px; }
-.pf-crumbs a:hover { color: var(--pf-primary); }
-.pf-crumbs svg { width: 14px; height: 14px; }
-.pf-crumbs .pf-crumb-sep { color: var(--pf-border-strong); }
-.pf-crumbs .is-current { color: var(--pf-text-2); font-weight: 600; }
 .pf-topbar-actions { display: flex; gap: 10px; flex: 0 0 auto; }
 
 /* ─── Buttons ─────────────────────────────────────────────────────── */

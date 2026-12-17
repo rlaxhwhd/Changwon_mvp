@@ -11,6 +11,7 @@ import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import AdminModal from '../components/AdminModal'
 import EmptyState from '../components/EmptyState'
+import { PageTitle } from '../components/PageCrumb'
 import StudentDetailModal from '../components/StudentDetailModal'
 import { formatRelativeTime } from '../data/counselRequests'
 import {
@@ -152,8 +153,7 @@ export default function ProfessorCounselRequests() {
     <div className="admin-page">
       <header className="admin-page-head">
         <div>
-          <h1 className="admin-page-title">상담 신청 접수</h1>
-          <p className="admin-page-desc">{user.name} · 나에게 신청된 교수상담</p>
+          <PageTitle>상담 신청 접수</PageTitle>
         </div>
         <div className="admin-head-actions">
           <button type="button" className="admin-btn admin-btn-ghost" onClick={reset}>초기화</button>

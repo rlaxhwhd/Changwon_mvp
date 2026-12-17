@@ -2,6 +2,7 @@ import { LuSave } from 'react-icons/lu'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { getActiveCounselor, updateCounselorProfile } from '../data/counselors'
+import { PageTitle } from '../components/PageCrumb'
 
 export default function SettingsProfile() {
   const counselor = getActiveCounselor()
@@ -41,8 +42,7 @@ export default function SettingsProfile() {
       {error && <p role="alert" className="admin-form-hint-warn">{error}</p>}
       <header className="admin-page-head">
         <div>
-          <h1 className="admin-page-title">내 프로필</h1>
-          <p className="admin-page-desc">상담사 프로필 정보를 조회·수정합니다.</p>
+          <PageTitle>내 프로필</PageTitle>
         </div>
       </header>
 

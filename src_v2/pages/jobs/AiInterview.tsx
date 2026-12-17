@@ -64,7 +64,7 @@ async function recordFinish(id: string, resultId: string): Promise<void> {
 }
 
 export default function AiInterview() {
-  usePageHead('AI 인터뷰', '내 자소서나 지원 정보로 AI 면접관과 모의면접을 진행합니다.')
+  usePageHead('AI 인터뷰')
   const navigate = useNavigate()
   const resumes = useSyncExternalStore(subscribeResumes, getAllResumes)
 
@@ -261,10 +261,8 @@ export default function AiInterview() {
 
   return (
     <div className="ac-wrap jobs-workspace iv-wrap">
+      {/* 화면 간 이동은 위 작업 공간 탭이 맡는다 — 뒤로가기 화살표를 따로 두지 않는다(2026-12-17). */}
       <header className="ac-header">
-        <button className="ac-back-btn" onClick={() => navigate('/jobs/home')} aria-label="AI 자소서/면접으로">
-          <i className="fa-solid fa-arrow-left" />
-        </button>
         {step !== 'done' && (
           <ol className="iv-steps" aria-label="진행 단계">
             {STEPS.map((item, index) => (
@@ -283,7 +281,6 @@ export default function AiInterview() {
         <>
           <div className="ac-card">
             <h2 className="ac-card-title"><i className="fa-solid fa-list-check" /> 면접 질문 방식</h2>
-            <p className="ac-card-desc">어떤 내용으로 면접 질문을 만들지 선택해 주세요.</p>
             <div className="iv-sources" role="radiogroup" aria-label="면접 질문 방식">
               {SOURCES.map(item => (
                 <button key={item.id} type="button" role="radio" aria-checked={source === item.id}
@@ -300,11 +297,6 @@ export default function AiInterview() {
           {source !== 'cover' && (
             <div className="ac-card">
               <h2 className="ac-card-title"><i className="fa-solid fa-building-user" /> 지원 정보</h2>
-              <p className="ac-card-desc">
-                {source === 'company'
-                  ? '지원 기업을 목록에서 고르면 그 기업에 등록된 실제 면접 질문으로 면접을 봅니다.'
-                  : '자소서 없이 지원 정보와 경험 글을 바탕으로 직무 공통 질문을 만듭니다.'}
-              </p>
               <div className="iv-fields">
                 <div className="iv-combo">
                   <label className="rs-application-text">기업명
@@ -357,7 +349,6 @@ export default function AiInterview() {
 
           {source === 'cover' && <div className="ac-card">
             <h2 className="ac-card-title"><i className="fa-solid fa-file-lines" /> 면접에 쓸 자소서</h2>
-            <p className="ac-card-desc">선택한 자소서의 문항과 본문으로 면접관이 질문합니다.</p>
             <div className="ac-pick-list">
               {resumes.length === 0 && <div className="ac-empty">
                 <h3>저장된 자소서가 없습니다.</h3>
@@ -396,10 +387,7 @@ export default function AiInterview() {
           {resume && askInfo && (
             <div className="ac-card">
               <h2 className="ac-card-title"><i className="fa-solid fa-building-user" /> 지원 정보</h2>
-              <p className="ac-card-desc">
-                {resume.company} · {resume.jobType} · {resume.position} 지원으로 면접을 봅니다.
-                이 자소서에 저장되지 않은 정보만 선택해 주세요.
-              </p>
+              <p className="ac-card-desc">{resume.company} · {resume.jobType} · {resume.position}</p>
               {!info.industry && <ChoiceField label="업종" options={INDUSTRIES} value={industry} onChange={setIndustry} />}
               {!info.companyType && <ChoiceField label="기업형태" options={COMPANY_TYPES} value={companyType} onChange={setCompanyType} />}
               {!info.experience && <ChoiceField label="경력" options={EXPERIENCES} value={experience} onChange={setExperience} />}
@@ -407,7 +395,6 @@ export default function AiInterview() {
           )}
 
           <div className="ac-actions">
-            <button className="ac-btn-ghost" onClick={() => navigate('/jobs/home')}>취소</button>
             <button className="ac-btn-primary" disabled={!setupReady}
               onClick={() => { setError(''); setStep('device') }}>
               다음 <i className="fa-solid fa-arrow-right" />

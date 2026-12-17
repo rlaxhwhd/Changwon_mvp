@@ -36,7 +36,7 @@ function SubLinks({
         <div key={child.path}>
           <Link
             to={child.path}
-            className={`${className}${child.path === activeChildPath ? ' active' : ''}${child.comingSoon ? ' is-soon' : ''}`}
+            className={`${className}${child.path === activeChildPath ? ' active' : ''}${child.comingSoon ? ' is-soon' : ''}${child.children?.length ? ' has-children' : ''}`}
             onClick={onNavigate}
           >
             {child.label}

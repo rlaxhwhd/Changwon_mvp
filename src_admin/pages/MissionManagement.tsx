@@ -4,6 +4,7 @@ import { api, queryString } from '../../shared/api'
 import { currentMonday, missionError, type MissionQuestion, type MissionWeek, type QuestionKind, type WeekKind } from '../../shared/missions'
 import { codeItems, codeLabel } from '../../shared/metadataStore'
 import { useMetadata } from '../../shared/useMetadata'
+import { PageTitle } from '../components/PageCrumb'
 import './MissionManagement.css'
 
 const difficultyOptions = () => codeItems.filter(x => x.group_code === 'TOEIC_DIFFICULTY' && x.is_active).sort((a,b) => a.sort_order - b.sort_order)
@@ -104,7 +105,7 @@ export default function MissionManagement() {
   function move(index: number, offset: number) {
     const copy = [...selected]; [copy[index], copy[index + offset]] = [copy[index + offset], copy[index]]; setSelected(copy)
   }
-  return <div className="admin-page mm-page"><header className="admin-page-head"><div><h1 className="admin-page-title">일일퀘스트관리</h1><p className="admin-page-desc">문제 풀에서 주간 학습을 구성하고, 준비한 미션을 학생에게 게시합니다.</p></div></header>
+  return <div className="admin-page mm-page"><header className="admin-page-head"><div><PageTitle>일일퀘스트관리</PageTitle></div></header>
     <fieldset disabled={saving || !!editor} className="mm-toolbar"><label>출제 주 · 월요일<input type="date" value={date} onChange={e => { if (e.target.value) { const value = new Date(e.target.value + 'T00:00:00Z'); value.setUTCDate(value.getUTCDate() - (value.getUTCDay() + 6) % 7); setDate(value.toISOString().slice(0, 10)) } }} /></label><div className="mm-tabs">{(['TOEIC', 'NCS_GSAT'] as const).map(value => <button type="button" key={value} aria-pressed={kind === value} onClick={() => { setKind(value); setBankKind(value === 'TOEIC' ? 'TOEIC' : 'NCS'); setPage(1); setSearch(''); setQ('') }}>{value === 'TOEIC' ? 'TOEIC 영단어' : 'NCS / GSAT'}</button>)}</div><span className="mm-badge">{loading ? '조회 중' : week?.published ? '게시 중' : '비공개'}</span></fieldset>
     <p className="mm-hint">한국 시간 월요일~일요일 기준입니다. 게시한 미션도 ‘비공개 저장’을 누르면 노출이 중단됩니다.</p>
     {editor ? <QuestionEditor key={`${editor.kind}-${editor.item?.id ?? 0}`} {...editor} onClose={() => setEditor(null)} onSaved={item => { setSelected(previous => previous.map(x => x.id === item.id ? item : x)); setEditor(null); setRevision(x => x + 1); setMessage('문제 풀에 저장했습니다. 주간 목록에 선택한 뒤 게시하세요.') }} /> : <fieldset disabled={saving} className="mm-layout">

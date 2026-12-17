@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { LuChevronDown, LuChevronUp, LuFilePlus, LuPlus, LuSend, LuTrash2, LuX } from 'react-icons/lu'
 import EmptyState from '../components/EmptyState'
+import { PageTitle } from '../components/PageCrumb'
 import { useAsyncAction } from '../../shared/useAsyncAction'
 import { SURVEY_SCALE } from '../../shared/surveyStore'
 import {
@@ -238,11 +239,7 @@ export default function SurveyForms() {
     <div className="admin-page sf-page">
       <header className="admin-page-head">
         <div>
-          <h1 className="admin-page-title">설문조사 관리</h1>
-          <p className="admin-page-desc">
-            문항과 영역은 코드관리에 쌓인 부품이고, 설문지는 그 부품을 조립한 결과입니다.
-            구성을 바꾸려면 새 설문지를 만들어 게시하세요. 문장만 고치는 것은 버전을 올리지 않습니다.
-          </p>
+          <PageTitle>설문조사 관리</PageTitle>
         </div>
       </header>
 

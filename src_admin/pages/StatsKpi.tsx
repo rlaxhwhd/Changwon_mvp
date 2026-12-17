@@ -3,6 +3,7 @@ import { LuFileDown } from 'react-icons/lu'
 import { downloadXlsx } from '../../shared/xlsx'
 import { ChartTheme, FunnelBars, STAGE_COLORS } from '../components/charts/StatsCharts'
 import StatsFilterBar from '../components/StatsFilterBar'
+import { PageTitle } from '../components/PageCrumb'
 import { getActiveUser } from '../data/staff'
 import { defaultStatsFilters, type StatsFilters } from '../data/statsOverview'
 import { formatKpiTarget, formatKpiValue, KPI_STATUS_LABEL, kpiReportRows, useKpiStats, type KpiIndicator } from '../data/statsKpi'
@@ -24,8 +25,8 @@ export default function StatsKpi() {
     <div className="admin-page sd-page">
       <header className="admin-page-head">
         <div>
-          <h1 className="admin-page-title">KPI통계</h1>
-          <p className="admin-page-desc">CARE+7 통합 성과 — 재학생 기준
+          <PageTitle>KPI통계</PageTitle>
+          <p className="admin-page-meta">재학생 기준
             {data && <> · 재학생 <strong>{data.enrolled.toLocaleString()}</strong>명 · {data.refDate} 조회</>}</p>
         </div>
         <button type="button" className="admin-btn admin-btn-primary" disabled={!data}

@@ -5,6 +5,7 @@ import PageNumbers from '../../shared/components/PageNumbers'
 import { useAsyncAction } from '../../shared/useAsyncAction'
 import AdminModal from '../components/AdminModal'
 import EmptyState from '../components/EmptyState'
+import { PageTitle } from '../components/PageCrumb'
 import {
   deleteEmployments, dotMonth, downloadEmployments, fetchEmploymentOptions, queryEmployments, saveEmployment,
   searchAcademicStudents, uploadEmployments, UploadRejected,
@@ -253,8 +254,7 @@ export default function EmploymentForecast() {
     <div className="admin-page">
       <header className="admin-page-head">
         <div>
-          <h1 className="admin-page-title">취업예측분석시스템</h1>
-          <p className="admin-page-desc">졸업(예정)자의 취업 현황을 등록하고 엑셀로 내려받거나 일괄 등록합니다.</p>
+          <PageTitle>취업예측분석시스템</PageTitle>
         </div>
       </header>
       <form className="forecast-filters" onSubmit={event => {

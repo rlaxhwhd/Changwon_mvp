@@ -4,6 +4,7 @@ import { api, queryString } from '../../shared/api'
 import CollegeDeptFilter from '../../shared/CollegeDeptFilter'
 import type { CollegeDeptValue, OrgOption } from '../../shared/CollegeDeptFilter'
 import AdminModal from '../components/AdminModal'
+import { PageTitle } from '../components/PageCrumb'
 import './DepartmentAssignments.css'
 
 type Role = 'assistant' | 'professor'
@@ -94,7 +95,7 @@ export default function DepartmentAssignments({ role }: { role: Role }) {
     } catch (e) { setError(message(e)) } finally { setSaving(false) }
   }
   return <div className="admin-page da-page">
-    <header className="admin-page-head"><div><h1 className="admin-page-title">{label}학과배정</h1><p className="admin-page-desc">{role === 'professor' ? '상담을 담당할 교수를 학과·전공별로 등록합니다. 학사 소속과 별도로 관리하며, 같은 교수를 여러 전공에 등록할 수 있습니다.' : '학과·전공별 조교를 확인하고 등록합니다.'}</p></div></header>
+    <header className="admin-page-head"><div><PageTitle>{label}학과배정</PageTitle></div></header>
     <div className="da-toolbar"><CollegeDeptFilter collegeLabel="소속대학" deptLabel="학부/학과" options={data?.depts ?? []} college={org.college} dept={org.dept} onChange={next => { setOrg(next); setPage(1); setLoading(true) }} /><label className="da-query">학과·전공 검색<input value={q} maxLength={100} placeholder="학부/학과, 전공 또는 코드 검색" onChange={e => { setQ(e.target.value); setPage(1); setLoading(true) }} /></label><button className="admin-btn admin-btn-ghost" onClick={() => { setLoading(true); setRevision(n => n + 1) }}>새로고침</button></div>
     {notice && <p className="da-notice" role="status">{notice}</p>}
     {error && <p className="da-error" role="alert">{error}</p>}

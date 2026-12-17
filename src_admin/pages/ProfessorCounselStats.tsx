@@ -6,6 +6,7 @@ import type { OrgOption } from '../../shared/CollegeDeptFilter'
 import PageNumbers from '../../shared/components/PageNumbers'
 import { studentDisplayName } from '../../shared/studentDisplayName'
 import EmptyState from '../components/EmptyState'
+import { PageTitle } from '../components/PageCrumb'
 import ProfessorMonthlyTable from '../components/ProfessorMonthlyTable'
 import { loadMonthlyCounselStats, queryCounselStatsRecords } from '../data/professorCounselManage'
 import type { MonthlyCounselStats, StatsFilters, StatsSort } from '../data/professorCounselManage'
@@ -52,7 +53,7 @@ export default function ProfessorCounselStats() {
   </th>
   const pages = Math.max(1, Math.ceil(data.totalCount / PAGE_SIZE))
   return <div className="admin-page professor-counsel-page">
-    <header className="admin-page-head"><div><h1 className="admin-page-title">상담실적</h1><p className="admin-page-desc">완료된 교수 상담을 상담일 기준 월별로 집계합니다.</p></div></header>
+    <header className="admin-page-head"><div><PageTitle>상담실적</PageTitle></div></header>
     <form className="professor-report-filters" onSubmit={event => {
       event.preventDefault()
       if (draft.dateFrom && draft.dateTo && draft.dateFrom > draft.dateTo) { setMessage('시작일은 종료일보다 늦을 수 없습니다.'); return }

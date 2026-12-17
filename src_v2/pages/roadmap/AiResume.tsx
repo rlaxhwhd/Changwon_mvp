@@ -37,7 +37,7 @@ function makeJournalSnippet(entry: Entry) {
 type DraftState = 'idle' | 'loading' | 'done'
 
 export default function AiResume() {
-  usePageHead('AI 자소서 생성', 'AI가 맞춤형 피드백과 예시를 제공해 효과적인 자기소개서 작성을 도와드립니다.')
+  usePageHead('AI 자소서 생성')
   const navigate = useNavigate()
   useMetadata()
   const categories = resumeCategoryOptions()
@@ -122,6 +122,21 @@ export default function AiResume() {
     setDraftState('done')
     setOpenResume(null)
     goToStep(2)
+  }
+
+  // 「새 문서」 — 편집기를 비우고 1단계로 돌아간다. 쓰던 본문이 있으면 먼저 묻는다(저장된 문서는 목록에 그대로 있다).
+  const startNewResume = () => {
+    if (text.trim() && !window.confirm('작성 중인 내용을 비우고 새 자소서를 시작할까요? 저장하지 않은 내용은 사라집니다.')) return
+    resumeIdRef.current = null
+    setTitle('')
+    setText('')
+    setBrief('')
+    setAttachedIds([])
+    setApplication(emptyApplication)
+    setDraftState('idle')
+    setSaveError('')
+    setDeepNotice('')
+    goToStep(1)
   }
 
   const handleDeleteResume = (id: string) => {
@@ -392,7 +407,7 @@ export default function AiResume() {
       <aside className="rs-right">
         <div className="rs-doc-head">
           <h2>저장된 자소서</h2>
-          <button><i className="fa-solid fa-plus" /> 새 문서</button>
+          <button type="button" onClick={startNewResume}><i className="fa-solid fa-plus" /> 새 문서</button>
         </div>
 
         {saveError && <p className="rs-doc-empty" role="alert">{saveError}</p>}
@@ -439,7 +454,7 @@ export default function AiResume() {
                 <p className="rs-doc-meta"><i className="fa-solid fa-building" /> {resume.company} · {resume.jobType} · {resume.position}</p>
                 <p className="rs-doc-preview">{resume.content.slice(0, 80)}…</p>
                 <div className="rs-doc-bottom">
-                  <span>{resume.createdAt}</span>
+                  <span>{resume.createdAt.slice(0, 10)}</span>
                   <span>{resume.content.length.toLocaleString()}자</span>
                 </div>
               </button>
@@ -488,7 +503,7 @@ export default function AiResume() {
               <span className="rs-detail-chip">{openResume.categoryLabel}</span>
               <span><i className="fa-solid fa-building" /> {openResume.company}</span>
               <span><i className="fa-solid fa-briefcase" /> {openResume.jobType} · {openResume.position}</span>
-              <span><i className="fa-solid fa-calendar" /> {openResume.createdAt}</span>
+              <span><i className="fa-solid fa-calendar" /> {openResume.createdAt.slice(0, 10)}</span>
               <span><i className="fa-solid fa-align-left" /> {openResume.content.length.toLocaleString()}자</span>
             </div>
             <div className="rs-detail-body">

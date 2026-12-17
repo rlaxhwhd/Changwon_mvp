@@ -36,12 +36,7 @@
 .admin-crumb-bar + .jf { padding-top: 14px; }
 
 /* ── 헤더 ── */
-.jf-page-title { font-size: 28px; font-weight: 700; letter-spacing: -0.03em; color: var(--jf-text); }
-.jf-crumbs { display: flex; align-items: center; gap: 7px; margin: 8px 0 22px; font-size: 13px; color: var(--jf-muted); }
-.jf-crumbs a { color: var(--jf-muted); }
-.jf-crumbs a:hover { color: var(--jf-primary); }
-.jf-crumb-sep { color: var(--jf-input-border); }
-.jf-crumbs .is-current { color: var(--jf-primary); font-weight: 600; }
+.jf-inner > .admin-title-block { margin-bottom: 22px; }
 
 /* ── 2열: 입력 · 미리보기 ── 오른쪽 칸은 ProgramForm(.pf-aside)처럼 스크롤을 따라온다.
    교직원 화면은 최소 1280 이라 좁은 화면 분기는 두지 않는다. */

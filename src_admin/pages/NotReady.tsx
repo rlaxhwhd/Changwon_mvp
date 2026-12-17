@@ -1,5 +1,6 @@
 import { LuWrench } from 'react-icons/lu'
 import EmptyState from '../components/EmptyState'
+import { PageTitle } from '../components/PageCrumb'
 
 /** 이번 슬라이스에서 미구현인 nav 항목용 플레이스홀더. */
 export default function NotReady({ title }: { title: string }) {
@@ -7,8 +8,7 @@ export default function NotReady({ title }: { title: string }) {
     <div className="admin-page">
       <header className="admin-page-head">
         <div>
-          <h1 className="admin-page-title">{title}</h1>
-          <p className="admin-page-desc">준비 중인 화면입니다.</p>
+          <PageTitle>{title}</PageTitle>
         </div>
       </header>
       <section className="admin-card">

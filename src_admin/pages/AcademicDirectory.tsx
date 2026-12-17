@@ -1,6 +1,7 @@
 import PageNumbers from '../../shared/components/PageNumbers'
 import { useEffect, useState } from 'react'
 import { api } from '../../shared/api'
+import { PageTitle } from '../components/PageCrumb'
 import './SystemManagement.css'
 
 type Row = Record<string, string | string[] | null>
@@ -44,9 +45,7 @@ export default function AcademicDirectory() {
     : dataset === 'organizations' ? [['Y', '사용'], ['N', '미사용']]
       : dataset === 'counselors' ? [['0001', '승인']] : []
   return <div className="admin-page system-management">
-    <header className="admin-page-head"><div><h1 className="admin-page-title">학사 인원·조직 조회</h1>
-      <p className="admin-page-desc">학사에서 가져온 인원과 조직 정보를 조회합니다. 전체 상태를 선택하면 과거 이력도 확인할 수 있습니다.</p>
-      {(dataset === 'counselors' || dataset === 'assistant-assignments') && <p className="admin-page-desc">이 목록은 이전 학사 코드 기준(동결) 자료입니다. 새 학사 학과·전공 코드와 맞지 않을 수 있습니다.</p>}</div></header>
+    <header className="admin-page-head"><div><PageTitle>학사 인원·조직 조회</PageTitle></div></header>
     <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', marginBottom: 20 }}>
       <label>조회 대상 <select value={dataset} onChange={e => { const next = e.target.value as Dataset; setDataset(next); setState(next === 'organizations' ? 'Y' : ''); setCategory('all'); setPage(1); setQuery(''); setInput('') }}>{datasets.map(([v, label]) => <option key={v} value={v}>{label}</option>)}</select></label>
       {dataset === 'people' && <label>인원 구분 <select value={category} onChange={e => { setCategory(e.target.value); setState(''); setPage(1) }}>{categories.map(([v, label]) => <option key={v} value={v}>{label}</option>)}</select></label>}

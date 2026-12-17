@@ -63,7 +63,7 @@ const regionMatches = (jobLoc: string, checked: string[]) => {
 }
 
 export default function AiJobs() {
-  usePageHead('AI 맞춤채용', '나의 스펙과 역량을 분석해 최적화된 기업을 추천합니다. 합격 가능성이 높은 순서로 정렬됩니다.')
+  usePageHead('AI 맞춤채용')
   const student = getActiveStudent()
   const JOBS = student.jobs
   const SKILLS = student.jobSkills

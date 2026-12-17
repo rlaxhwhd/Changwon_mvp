@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { LuCalendarPlus, LuUsersRound, LuUserPlus, LuX } from 'react-icons/lu'
 import AdminModal from '../components/AdminModal'
 import EmptyState from '../components/EmptyState'
+import { PageTitle } from '../components/PageCrumb'
 import StudentPicker from '../components/StudentPicker'
 import { getActiveCounselor } from '../data/counselors'
 import {
@@ -240,9 +241,7 @@ export default function GroupCounsels() {
     <div className="admin-page">
       <header className="admin-page-head">
         <div>
-          <h1 className="admin-page-title">{kind}</h1>
-          <p className="admin-page-desc">여러 학생을 한 회차로 묶어 진행하는 상담을 개설·관리합니다.</p>
-          <p className="admin-field-hint">1:1 상담과 별도 도메인입니다 — 신청 접수함과 상담 통계에는 집계되지 않습니다.</p>
+          <PageTitle>{kind}</PageTitle>
         </div>
         <button type="button" className="admin-btn admin-btn-primary" onClick={() => setCreating(true)}>
           <LuCalendarPlus /> 회차 개설

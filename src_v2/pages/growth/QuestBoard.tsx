@@ -28,7 +28,7 @@ const activityPath: Record<string, string> = {
 const dayKey = () => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Seoul' }).format(new Date())
 
 export default function QuestBoard() {
-  usePageHead('퀘스트 대시보드', '기간별 퀘스트와 출석을 확인하고, 나의 성장을 경험치로 기록하세요.')
+  usePageHead('퀘스트 대시보드')
   const [period, setPeriod] = useState<QuestPeriod>('DAILY')
   const [today, setToday] = useState(dayKey)
   const [previousDates, setPreviousDates] = useState<string[] | null>(null)

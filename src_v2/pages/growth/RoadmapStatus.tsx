@@ -28,7 +28,7 @@ import { usePageHead } from '../../components/PageCrumb'
  *    이 화면은 실제 로드맵(getStudentRoadmap)만 본다.
  */
 export default function RoadmapStatus() {
-  usePageHead('로드맵 진행 현황', '상담사와 협의해 확정한 3축 로드맵의 이행률과 칸별 수행 현황을 확인합니다.')
+  usePageHead('로드맵 진행 현황')
   const student = getActiveStudent()
   const type = getStudentTypeMeta(student)
   const revision = useRoadmap(student.id)

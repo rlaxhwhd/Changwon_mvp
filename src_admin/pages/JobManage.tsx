@@ -4,6 +4,7 @@ import type { FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import EmptyState from '../components/EmptyState'
 import AdminModal from '../components/AdminModal'
+import { PageTitle } from '../components/PageCrumb'
 import JobWishersModal from '../components/JobWishersModal'
 import { getInternalJobs, jobDeadlineAt, jobExportRows, jobHighlights, jobPostedDate, removeJob } from '../data/jobsSource'
 import type { JobPosting } from '../data/jobsSource'
@@ -94,8 +95,7 @@ export default function JobManage() {
     <div className="admin-page">
       <header className="admin-page-head">
         <div>
-          <h1 className="admin-page-title">교내공고 관리</h1>
-          <p className="admin-page-desc">등록된 교내 채용공고를 등록 순서대로 확인하고 관리합니다.</p>
+          <PageTitle>교내공고 관리</PageTitle>
         </div>
       </header>
 

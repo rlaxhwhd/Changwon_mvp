@@ -3,6 +3,7 @@ import PageNumbers from '../../shared/components/PageNumbers'
 import { useEffect, useRef, useState } from 'react'
 import { LuArrowRightLeft, LuClipboardList, LuFileText, LuRefreshCw, LuSearch } from 'react-icons/lu'
 import EmptyState from '../components/EmptyState'
+import { PageTitle } from '../components/PageCrumb'
 import StudentPicker from '../components/StudentPicker'
 import { PsychReferralFormView, PsychReferralFormWrite } from '../components/PsychReferralForm'
 import { getActiveUser } from '../data/staff'
@@ -82,8 +83,7 @@ function ReferralPage() {
   const career = options?.role === 'career'
   return <div className="admin-page psych-referrals">
     <header className="admin-page-head"><div>
-      <h1 className="admin-page-title">심리상담센터 연계</h1>
-      <p className="admin-page-desc">{career ? '심리상담이 필요한 학생을 담당 상담사에게 연계하고 처리 현황을 확인합니다.' : '전달받은 학생의 연계 사유를 확인하고 접수·처리 현황을 관리합니다.'}</p>
+      <PageTitle>심리상담센터 연계</PageTitle>
     </div><button type="button" className="admin-btn admin-btn-ghost" onClick={() => setRevision(n => n + 1)}><LuRefreshCw />새로고침</button></header>
     {error && <p className="admin-field-hint" role="alert">{error} 목록을 불러오지 못한 경우 새로고침해 주세요.</p>}
     {notice && <p className="admin-save-hint" role="status">{notice}</p>}

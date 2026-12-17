@@ -1,0 +1,58 @@
+/* 제목 아래 경로 표시 — /plus 머리글 배치(제목 → ⌂ › 메뉴 › 현재). 색은 SPA 가 --crumb-* 로 준다.
+   --crumb-text(기본 글자) · --crumb-muted(구분자·아이콘) · --crumb-accent(현재 위치·강조)
+   --crumb-accent-bg(펼친 목록의 현재 항목 배경) · --crumb-line(목록 테두리) */
+.pc-crumb { margin-top: 12px; font-size: 14px; color: var(--crumb-text, #4b5563); }
+.pc-crumb ol { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 0; margin: 0; padding: 0; list-style: none; }
+
+.pc-node { position: relative; display: inline-flex; align-items: center; }
+.pc-sep { width: 14px; height: 14px; margin: 0 6px; color: var(--crumb-muted, #9ca3af); flex: none; }
+.pc-home { width: 17px; height: 17px; display: block; }
+.pc-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+.pc-trigger {
+  display: inline-flex; align-items: center; gap: 4px;
+  padding: 4px 2px; border: 0; background: none;
+  font: inherit; font-weight: 500; color: inherit; text-decoration: none;
+  border-radius: 6px; cursor: pointer;
+}
+span.pc-trigger { cursor: default; }
+.pc-trigger:hover, .pc-node.has-menu:hover > .pc-trigger { color: var(--crumb-accent, #1a5fcc); }
+.pc-trigger.is-current { color: var(--crumb-accent, #1a5fcc); font-weight: 700; }
+.pc-trigger:focus-visible { outline: 2px solid var(--crumb-accent, #1a5fcc); outline-offset: 2px; }
+
+.pc-caret { width: 13px; height: 13px; margin-left: 1px; color: var(--crumb-muted, #9ca3af); transition: transform .15s ease; }
+.pc-node.has-menu:hover > .pc-caret,
+.pc-node.has-menu:focus-within > .pc-caret { transform: rotate(180deg); color: var(--crumb-accent, #1a5fcc); }
+.pc-crumb.is-closed .pc-node.has-menu > .pc-caret { transform: none; }
+
+/* 목록 — 칸과 목록 사이 틈에서 포인터가 빠져도 닫히지 않게 투명한 다리를 둔다. */
+.pc-node.has-menu::after { content: ''; position: absolute; left: 0; right: 0; top: 100%; height: 10px; }
+.pc-menu {
+  position: absolute; top: calc(100% + 8px); left: 0; z-index: 40;
+  display: none; min-width: 188px; max-width: 280px; margin: 0; padding: 6px;
+  list-style: none; background: #fff;
+  border: 1px solid var(--crumb-line, #e5e7eb); border-radius: 12px;
+  box-shadow: 0 12px 28px rgba(15, 23, 42, .12);
+}
+.pc-node:first-child .pc-menu { left: -6px; }
+.pc-node.has-menu:hover > .pc-menu,
+.pc-node.has-menu:focus-within > .pc-menu { display: block; }
+/* 메뉴를 눌러 이동한 직후 — :hover 규칙(0,4,0)보다 강해야 닫힌다. */
+.pc-crumb.is-closed .pc-node.has-menu > .pc-menu { display: none; }
+
+.pc-menu a {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  padding: 9px 12px; border-radius: 8px;
+  font-size: 14px; font-weight: 500; color: var(--crumb-text, #374151); text-decoration: none; white-space: nowrap;
+}
+.pc-menu a:hover, .pc-menu a:focus-visible { background: var(--crumb-hover-bg, #f3f4f6); color: var(--crumb-accent, #1a5fcc); outline: none; }
+.pc-menu a.is-active { background: var(--crumb-accent-bg, #eef4ff); color: var(--crumb-accent, #1a5fcc); font-weight: 700; }
+.pc-menu small { font-size: 11px; font-weight: 600; color: var(--crumb-muted, #9ca3af); }
+
+@media (max-width: 760px) {
+  .pc-crumb { font-size: 13px; }
+  .pc-sep { margin: 0 3px; }
+  .pc-menu { min-width: 168px; }
+}
+
+@media print { .pc-crumb { display: none; } }

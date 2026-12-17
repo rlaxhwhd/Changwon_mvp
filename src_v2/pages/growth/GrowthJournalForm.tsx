@@ -30,7 +30,7 @@ export default function GrowthJournalForm() {
   const navigate = useNavigate()
   const { entryId } = useParams()
   const isEdit = Boolean(entryId)
-  usePageHead(isEdit ? '일지 상세/수정' : '새 일지 작성', '아르바이트·팀프로젝트에서 겪은 일을 기록해 두면 자기소개서 작성에 쓸 수 있어요.')
+  usePageHead(isEdit ? '일지 상세/수정' : '새 일지 작성')
   const studentId = getActiveStudentId()
   useGrowth(studentId)
   const entries = loadJournalEntries(studentId)

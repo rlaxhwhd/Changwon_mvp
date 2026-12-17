@@ -5,7 +5,7 @@ import { usePageHead } from '../../components/PageCrumb'
 
 /* ── AI 자소서/면접 앞단 — 자소서와 인터뷰 중 하나를 고른다 ─────────────── */
 export default function JobsHub() {
-  usePageHead('AI 자소서/면접', '자기소개서 작성·컨설팅과 AI 모의면접 중 하나를 선택해 주세요.')
+  usePageHead('AI 자소서/면접')
   const navigate = useNavigate()
 
   return (

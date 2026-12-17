@@ -29,8 +29,7 @@ function ProgramSurveyForm({ id, phase }: { id: string; phase: string }) {
   const [loadError, setLoadError] = useState('')
   const [answers, setAnswers] = useState<Record<string, number | string>>({})
   const action = useAsyncAction()
-  usePageHead(form ? `${form.programTitle} · ${SURVEY_PHASE_LABEL[surveyPhase]}` : SURVEY_PHASE_LABEL[surveyPhase],
-              '각 문항에 해당하는 정도를 선택한 뒤 제출합니다. 제출 후에는 수정할 수 없습니다.')
+  usePageHead(form ? `${form.programTitle} · ${SURVEY_PHASE_LABEL[surveyPhase]}` : SURVEY_PHASE_LABEL[surveyPhase])
 
   useEffect(() => {
     if (!valid) return

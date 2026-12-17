@@ -8,7 +8,6 @@ import {
   LuChevronsRight,
   LuDownload,
   LuHand,
-  LuInfo,
   LuLoaderCircle,
   LuRotateCcw,
   LuSearch,
@@ -39,6 +38,7 @@ import { useAsyncAction } from '../../shared/useAsyncAction'
 import { downloadXlsx } from '../../shared/xlsx'
 import AdminModal from '../components/AdminModal'
 import EmptyState from '../components/EmptyState'
+import { PageTitle } from '../components/PageCrumb'
 import './ProgramBlacklist.css'
 
 const KIND_LABEL: Record<PenaltyEntry['kind'], { label: string; icon: IconType }> = {
@@ -207,19 +207,14 @@ export default function ProgramBlacklist() {
     <div className="admin-page blk">
       <header className="admin-page-head">
         <div>
-          <h1 className="admin-page-title">비교과 블랙리스트</h1>
-          <p className="admin-page-desc">
-            비교과 프로그램 신청 후 미참여(노쇼)한 학생의 누적 벌점을 관리합니다. 대상 {summary.total}명 · 누적 {summary.totalPoints}점
+          <PageTitle>비교과 블랙리스트</PageTitle>
+          <p className="admin-page-meta">
+            대상 {summary.total}명 · 누적 {summary.totalPoints}점
           </p>
         </div>
         <div className="admin-head-actions">{excel.buttons}</div>
       </header>
 
-      <div className="admin-editor-hint">
-        <LuInfo />
-        벌점은 프로그램 상세의 <strong>출석 체크(노쇼)</strong>에서 자동 부여됩니다. 행을 클릭하면 벌점 이력을 확인하고 차감·해제할 수 있습니다. 누적 벌점·사유는 학생 화면에도 반영됩니다.
-        엑셀 양식(학번·벌점·사유)으로 여러 학생에게 벌점을 한 번에 부여할 수 있습니다 — 한 행이라도 틀리면 아무것도 저장되지 않습니다.
-      </div>
       {excel.result}
 
       {/* 검색·필터 카드 */}

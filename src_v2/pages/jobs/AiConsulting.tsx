@@ -233,7 +233,7 @@ export default function AiConsulting() {
 }
 
 function AiConsultingScreen() {
-  usePageHead('AI 컨설팅', '작성된 자소서를 AI가 항목별로 분석하고 평가합니다.')
+  usePageHead('AI 컨설팅')
   const navigate = useNavigate()
   const [params] = useSearchParams()
   const resumes = useSyncExternalStore(subscribeResumes, getAllResumes)
@@ -302,19 +302,13 @@ function AiConsultingScreen() {
 
   return (
     <div className="ac-wrap jobs-workspace">
-      {/* 헤더 */}
-      <header className="ac-header">
-        <button className="ac-back-btn" onClick={() => navigate('/jobs/home/cover')} aria-label="홈으로">
-          <i className="fa-solid fa-arrow-left" />
-        </button>
-      </header>
+      {/* 화면 간 이동은 위 작업 공간 탭이 맡는다 — 뒤로가기 화살표를 따로 두지 않는다(2026-12-17). */}
       {error && <p className="ac-preview-notice" role="alert">{error}</p>}
 
       {/* ── 자소서 선택 ── */}
       {!evaluation && !evaluating && !loadingLast && (
         <div className="ac-card">
           <h2 className="ac-card-title">컨설팅 받을 자소서 선택</h2>
-          <p className="ac-card-desc">평가를 진행할 자소서를 하나 선택해 주세요.</p>
 
           <div className="ac-pick-list">
             {resumes.length === 0 && <div className="ac-empty">
@@ -363,7 +357,6 @@ function AiConsultingScreen() {
           </div>
 
           <div className="ac-actions">
-            <button className="ac-btn-ghost" onClick={() => navigate('/jobs/home/cover')}>취소</button>
             {resumes.length > 0 && <button className="ac-btn-primary" disabled={!selected} onClick={() => void startEval()}>
               <i className="fa-solid fa-play" /> AI 평가 받기
             </button>}
@@ -452,7 +445,7 @@ function AiConsultingScreen() {
               </button>
             )}
             <button className="ac-btn-primary" onClick={() => navigate('/jobs/home/cover')}>
-              <i className="fa-solid fa-house" /> 홈으로
+              <i className="fa-solid fa-folder-open" /> 내 자소서 목록
             </button>
           </div>
         </div>

@@ -18,6 +18,7 @@ import { roadmapEnvelope } from '../../shared/roadmapStore'
 import { useRoadmap, useStore } from '../../shared/useRoadmapStore'
 import { isCare7 } from '../../src_v2/data/counselTrack'
 import EmptyState from '../components/EmptyState'
+import { PageTitle } from '../components/PageCrumb'
 import StudentDetailView, { type TabKey } from '../components/StudentDetailView'
 import CounselRecordFields from '../components/CounselRecordFields'
 import PsychJournalFields from '../components/PsychJournalFields'
@@ -243,8 +244,7 @@ function CounselSessionContent({ studentId }: { studentId?: string }) {
       <div className="admin-page">
         <header className="admin-page-head">
           <div>
-            <h1 className="admin-page-title">상담 진행</h1>
-            <p className="admin-page-desc">학생 정보를 찾을 수 없습니다.</p>
+            <PageTitle>상담 진행</PageTitle>
           </div>
         </header>
         <section className="admin-card">
@@ -263,9 +263,9 @@ function CounselSessionContent({ studentId }: { studentId?: string }) {
     <div className="admin-page">
       <header className="admin-page-head">
         <div>
-          <h1 className="admin-page-title">상담 진행</h1>
-          <p className="admin-page-desc">
-            {studentDisplayName(student.name, student.id)} · {targetRequest?.type ?? myType} 상담 · 좌측 진단결과를 참고해 기록지를 작성합니다.
+          <PageTitle>상담 진행</PageTitle>
+          <p className="admin-page-meta">
+            {studentDisplayName(student.name, student.id)} · {targetRequest?.type ?? myType} 상담
           </p>
         </div>
         <Link to="/counsel/requests" className="admin-btn admin-btn-ghost">

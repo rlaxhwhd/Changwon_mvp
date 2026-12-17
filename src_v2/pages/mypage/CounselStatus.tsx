@@ -20,7 +20,7 @@ function professorLabel(id?: string): string {
 }
 
 export default function CounselStatus() {
-  usePageHead('상담 현황', '지금까지의 상담 내역을 한눈에 확인하고, 앞으로의 상담 일정을 관리할 수 있습니다.')
+  usePageHead('상담 현황')
   useStore('dc:counsel-updated')
   const records = new Map(counselRecords().filter(r => r.status === '완료').map(r => [r.requestId, r]))
   const rows: CounselHistoryRow[] = getStudentCounselRequests(getActiveStudentId()).map(r => {

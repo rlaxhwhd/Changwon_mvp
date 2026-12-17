@@ -42,7 +42,7 @@ function SurveyCell({ program: p, column }: { program: AppliedProgram; column: t
 }
 
 export default function MyPrograms() {
-  usePageHead('비교과프로그램 현황', '신청한 프로그램의 일정과 참여 내역을 한눈에 확인합니다.')
+  usePageHead('비교과프로그램 현황')
   const [items, setItems] = useState<MyProgram[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')

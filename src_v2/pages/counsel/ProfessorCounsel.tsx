@@ -33,7 +33,7 @@ const times = ['09:00', '10:00', '11:00', '12:00', '13:00', '14:00', '15:00', '1
 
 export default function ProfessorCounsel() {
   // 경로 표시 마지막 칸 — 상단바 항목 이름과 화면 이름이 다르다.
-  usePageHead('상담 신청', '교수님을 선택하고 온라인 또는 오프라인 상담을 신청하세요.')
+  usePageHead('상담 신청')
   const professorGroups = getCounselableProfessorGroups()
   if (!professorGroups.length) return (
     <div className="cc-wrap cc-professor pc-wrap">

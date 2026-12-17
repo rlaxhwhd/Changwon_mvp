@@ -7,6 +7,7 @@ import PageNumbers from '../../shared/components/PageNumbers'
 import { studentDisplayName } from '../../shared/studentDisplayName'
 import AdminModal from '../components/AdminModal'
 import EmptyState from '../components/EmptyState'
+import { PageTitle } from '../components/PageCrumb'
 import { PROF_COUNSEL_CATEGORIES } from '../data/schema/profCounselRecord'
 import { deleteProfessorReport, emptyReportFilters, queryProfessorReports } from '../data/professorCounselManage'
 import type { CounselChannel, ReportFilters } from '../data/professorCounselManage'
@@ -35,7 +36,7 @@ export default function ProfessorCounselRecords({ channel }: { channel: CounselC
   const label = channel === 'offline' ? '오프라인' : '온라인'
   const pages = Math.max(1, Math.ceil(data.totalCount / PAGE_SIZE))
   return <div className="admin-page professor-counsel-page">
-    <header className="admin-page-head"><h1 className="admin-page-title">{label} 상담현황</h1></header>
+    <header className="admin-page-head"><PageTitle>{label} 상담현황</PageTitle></header>
     <form className="professor-report-filters" onSubmit={event => {
       event.preventDefault()
       if (draft.dateFrom && draft.dateTo && draft.dateFrom > draft.dateTo) { setMessage('시작일은 종료일보다 늦을 수 없습니다.'); return }

@@ -5,6 +5,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import EmptyState from '../components/EmptyState'
 import { getPrograms, sortByPriority, updateProgram, removeProgram } from '../data/programs'
 import AdminModal from '../components/AdminModal'
+import { PageTitle } from '../components/PageCrumb'
 import ProgramStatsModal from '../components/ProgramStatsModal'
 import type { Program } from '../data/schema/program'
 import { categoryLabel, programCategories, programMiddleCategories } from '../data/schema/program'
@@ -107,8 +108,7 @@ export default function ProgramManage() {
     <div className="admin-page">
       <header className="admin-page-head">
         <div>
-          <h1 className="admin-page-title">프로그램 관리</h1>
-          <p className="admin-page-desc">등록된 비교과 프로그램의 운영 현황을 확인합니다.</p>
+          <PageTitle>프로그램 관리</PageTitle>
         </div>
       </header>
 

@@ -12,7 +12,7 @@ export default function DiagnosisResultHistory() {
   const { data, error, retry } = useDiagnosisHistory(student.id)
   const navigate = useNavigate()
   const external = ['ccore', 'c2', 'c3', 'c4'].includes(testId)
-  usePageHead(`${getModuleByTestId(testId)?.name ?? '진단'} 전체 결과 이력`, '회차별 그래프와 영역점수, 저장된 AI 코멘트를 비교합니다.')
+  usePageHead(`${getModuleByTestId(testId)?.name ?? '진단'} 전체 결과 이력`)
   return <div className="dr-wrap">
     <div className="dr-header"><button className="dr-history-btn" onClick={() => navigate(`/diagnosis/employment/${testId}`)}>진단 결과로 돌아가기</button></div>
     {error ? <div className="dr-card" role="alert"><p>{error}</p><button className="dr-history-btn" onClick={retry}>다시 시도</button></div> :

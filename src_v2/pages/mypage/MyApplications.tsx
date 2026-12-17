@@ -44,7 +44,7 @@ function formatDateTime(iso: string): string {
 
 export default function MyApplications() {
   // 경로 표시 마지막 칸 — 상단바 항목 이름과 화면 이름이 다르다.
-  usePageHead('나의 지원 내역', '교내 추천채용 공고에 지원한 내역과 전형 진행 상황입니다.')
+  usePageHead('나의 지원 내역')
   const me = getActiveStudent()
   const tick = useJobStore()
   const applications = useMemo(() => getApplicationsByStudent(me.id), [me.id, tick])

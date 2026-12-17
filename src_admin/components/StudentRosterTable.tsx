@@ -14,6 +14,7 @@ import { totalPages } from '../data/query'
 import type { ListParams, Paginated } from '../data/query'
 import { useListData } from '../hooks/useListData'
 import EmptyState from './EmptyState'
+import { PageTitle } from './PageCrumb'
 import StudentDetailModal from './StudentDetailModal'
 
 // ─────────────────────────────────────────────────────────────────────────
@@ -33,11 +34,10 @@ interface StudentRosterTableProps {
   studentIds?: string[]
   professorId?: string
   title: string
-  subtitle: string
   viewerRole: StaffRole
 }
 
-export default function StudentRosterTable({ departments, studentIds, professorId, title, subtitle, viewerRole }: StudentRosterTableProps) {
+export default function StudentRosterTable({ departments, studentIds, professorId, title, viewerRole }: StudentRosterTableProps) {
   const academic = !professorId && (viewerRole === 'professor' || viewerRole === 'assistant')
 
   const [query, setQuery] = useState('')
@@ -98,8 +98,8 @@ export default function StudentRosterTable({ departments, studentIds, professorI
     <div className="admin-page">
       <header className="admin-page-head">
         <div>
-          <h1 className="admin-page-title">{title}</h1>
-          <p className="admin-page-desc">{subtitle} · 총 {summary?.total ?? '…'}명</p>
+          <PageTitle>{title}</PageTitle>
+          <p className="admin-page-meta">총 {summary?.total ?? '…'}명</p>
         </div>
       </header>
 

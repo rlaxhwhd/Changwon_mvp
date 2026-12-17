@@ -2,6 +2,7 @@ import { studentDisplayName } from '../../shared/studentDisplayName'
 import AdminModal from '../components/AdminModal'
 import CounselRecordContext from '../components/CounselRecordContext'
 import CounselJournalFields from '../components/CounselJournalFields'
+import { PageTitle } from '../components/PageCrumb'
 import { emptyCounselTemplate } from '../data/schema/counselTemplate'
 import { emptyPsychJournal } from '../data/schema/psychJournal'
 import { isCare7 } from '../../src_v2/data/counselTrack'
@@ -50,7 +51,7 @@ export default function CounselHistory() {
   })
   return <div className="admin-page admin-counsel-history">
     {/* 같은 화면을 심리상담사 메뉴에서는 「상담현황」(counsel.10)으로 부른다. */}
-    <header className="admin-page-head"><div><h1 className="admin-page-title">{getActiveUser().role === 'psych' ? '상담현황' : '상담기록'}</h1><p className="admin-page-desc">내가 담당한 상담 일정과 기록을 한눈에 확인합니다.</p></div></header>
+    <header className="admin-page-head"><div><PageTitle>{getActiveUser().role === 'psych' ? '상담현황' : '상담기록'}</PageTitle></div></header>
     {error && <p role="alert">{error}</p>}
     {loading && <p role="status">상담기록을 불러오는 중입니다.</p>}
     <CounselHistoryView rows={rows} showStudent onExport={downloadCounselHistoryXlsx} onOpenDetail={setDetail} />

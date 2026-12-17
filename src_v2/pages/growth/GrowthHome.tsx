@@ -65,7 +65,7 @@ const EDITOR_LABEL: Record<EditorKind, string> = {
 }
 
 export default function GrowthHome() {
-  usePageHead('나의 성장 기록', '프로젝트, 보유 기술, 자격·어학과 활동 경험을 기록해 포트폴리오를 준비합니다.')
+  usePageHead('나의 성장 기록')
   useMetadata()
   const skillCategories = catalogOptions('GROWTH_SKILL_CATEGORY')
   const skillOptions = catalogOptions('GROWTH_SKILL_OPTION').filter(item => skillCategories.some(category => category.code === catalogText(item, 'categoryCode')))

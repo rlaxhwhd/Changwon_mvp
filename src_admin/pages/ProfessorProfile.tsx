@@ -24,7 +24,6 @@ export default function ProfessorProfile({ embedded = false }: { embedded?: bool
       <header className="admin-page-head">
         <div>
           <h2 className="admin-page-title">상담 노출 설정</h2>
-          <p className="admin-page-desc">{user.name} 교수님의 학생 상담 신청 화면 노출을 설정합니다.</p>
         </div>
       </header>
       <section className="admin-card admin-profile-card">

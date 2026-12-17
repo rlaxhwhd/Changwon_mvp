@@ -10,7 +10,7 @@ import './JobsWorkspace.css'
 
 // AI 인터뷰 결과 목록. 결과의 정본은 DeepResume 이라 매번 거기서 읽는다(우리 DB에는 결과가 없다).
 export default function AiInterviewResultList() {
-  usePageHead('AI 인터뷰 결과', '지난 AI 인터뷰의 평가 결과표를 확인합니다.')
+  usePageHead('AI 인터뷰 결과')
   const navigate = useNavigate()
   const [items, setItems] = useState<InterviewResultSummary[] | null>(null)
   const [error, setError] = useState('')
@@ -25,20 +25,15 @@ export default function AiInterviewResultList() {
 
   return (
     <div className="ac-wrap jobs-workspace iv-wrap">
-      <header className="ac-header">
-        <button className="ac-back-btn" onClick={() => navigate('/jobs/home/interview')} aria-label="AI 인터뷰로">
-          <i className="fa-solid fa-arrow-left" />
+      {/* 제목은 머리글이, 화면 간 이동은 작업 공간 탭이 맡는다 — 카드 안에 같은 제목·뒤로가기를 다시 두지 않는다(2026-12-17). */}
+      <div className="jh-toolbar">
+        <h2>결과표 <span className="jh-count">{items?.length ?? 0}</span></h2>
+        <button className="ac-btn-ghost" onClick={() => navigate('/jobs/home/interview/results/deep')}>
+          <i className="fa-solid fa-film" /> 면접 영상 보기
         </button>
-      </header>
+      </div>
       {error && <p className="ac-preview-notice" role="alert">{error}</p>}
       <div className="ac-card">
-        <div className="iv-live-head">
-          <h2 className="ac-card-title"><i className="fa-solid fa-square-poll-vertical" /> AI 인터뷰 결과</h2>
-          <button className="ac-btn-ghost" onClick={() => navigate('/jobs/home/interview/results/deep')}>
-            <i className="fa-solid fa-film" /> 면접 영상 보기
-          </button>
-        </div>
-        <p className="ac-card-desc">결과표를 누르면 질문별 평가와 종합 점수를 볼 수 있습니다. 면접 영상은 DeepResume 응시내역 화면에서 봅니다.</p>
         {items === null && !error && <p className="ac-card-desc" role="status">결과 목록을 불러오는 중입니다.</p>}
         {items?.length === 0 && (
           <div className="ac-empty">

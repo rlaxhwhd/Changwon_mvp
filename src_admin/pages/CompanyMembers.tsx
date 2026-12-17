@@ -2,6 +2,7 @@ import PageNumbers from '../../shared/components/PageNumbers'
 import { useEffect, useState } from 'react'
 import { api, queryString } from '../../shared/api'
 import AdminModal from '../components/AdminModal'
+import { PageTitle } from '../components/PageCrumb'
 import './DepartmentAssignments.css'
 
 type Status = 'PENDING' | 'APPROVED' | 'REJECTED'
@@ -50,7 +51,7 @@ export default function CompanyMembers() {
     }, 250)
     return () => { clearTimeout(timer); controller.abort() }
   }, [q, status, page, revision])
-  return <div className="admin-page da-page"><header className="admin-page-head"><div><h1 className="admin-page-title">기업회원관리</h1><p className="admin-page-desc">기업회원 가입 신청을 확인하고 승인·반려합니다.</p></div></header>
+  return <div className="admin-page da-page"><header className="admin-page-head"><div><PageTitle>기업회원관리</PageTitle></div></header>
     <div className="da-toolbar"><label>처리 상태<select value={status} onChange={e => { setStatus(e.target.value as Status | 'ALL'); setPage(1); setLoading(true) }}><option value="ALL">전체</option>{Object.entries(labels).map(([code, label]) => <option key={code} value={code}>{label}</option>)}</select></label><label className="da-query">가입 신청 검색<input value={q} maxLength={100} placeholder="회사명, 사업자등록번호 또는 담당자" onChange={e => { setQ(e.target.value); setPage(1); setLoading(true) }} /></label><button className="admin-btn admin-btn-ghost" onClick={() => { setLoading(true); setRevision(n => n + 1) }}>새로고침</button></div>
     {error && <p className="da-error" role="alert">{error}</p>}{notice && <p className="da-notice" role="status">{notice}</p>}<p className="da-count">총 <strong>{data?.totalCount.toLocaleString() ?? 0}</strong>건</p>
     <div className="da-table-wrap"><table className="dc-list-table"><thead><tr>{['회사명', '사업자등록번호', '담당자', '이메일', '연락처', '신청일', '상태', '관리'].map(label => <th key={label}>{label}</th>)}</tr></thead><tbody>

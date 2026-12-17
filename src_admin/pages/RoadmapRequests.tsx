@@ -21,6 +21,7 @@ import { getActiveCounselor } from '../data/counselors'
 import { getModule } from '../../src_v2/data/careerProcess'
 import { axisLabel } from '../../src_v2/data/schema/roadmap'
 import EmptyState from '../components/EmptyState'
+import { PageTitle } from '../components/PageCrumb'
 
 /** 재진단을 요청할 검사 — 검사 키는 careerProcess 단일 소스에서 가져온다(문자열을 박지 않는다). */
 const CCORE = getModule('CCORE')!
@@ -124,10 +125,7 @@ export default function RoadmapRequests() {
     <div className="admin-page">
       <header className="admin-page-head">
         <div>
-          <h1 className="admin-page-title">로드맵 변경 요청함</h1>
-          <p className="admin-page-desc">
-            학생이 신청한 로드맵 변경 요청을 접수해 편집기에서 반영합니다.
-          </p>
+          <PageTitle>로드맵 변경 요청함</PageTitle>
         </div>
       </header>
 

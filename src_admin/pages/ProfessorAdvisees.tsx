@@ -9,7 +9,6 @@ export default function ProfessorAdvisees() {
       departments={[]}
       professorId={user.id}
       title="지도학생 목록"
-      subtitle={`${user.name}의 지도학생`}
       viewerRole="professor"
     />
   )

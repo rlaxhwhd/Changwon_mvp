@@ -49,7 +49,6 @@ export default function ResumeApplicationFields({ value, onChange }: {
   return <section className="rs-application" aria-labelledby="rs-application-heading">
     <div className="rs-application-heading">
       <h2 id="rs-application-heading">지원 정보</h2>
-      <p>자기소개서를 작성할 기업과 직무를 선택해 주세요.</p>
     </div>
     <ChoiceField label="직종" options={OCCUPATIONS} value={value.occupation} onChange={next => update('occupation', next)} />
     <ChoiceField label="업종" options={INDUSTRIES} value={value.industry} onChange={next => update('industry', next)} />

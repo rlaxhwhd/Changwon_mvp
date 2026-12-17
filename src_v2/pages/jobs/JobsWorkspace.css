@@ -1,3 +1,36 @@
+/* ── AI 자소서/면접 작업 공간 탭(AiWorkspaceTabs) — 머리글 바로 아래 한 줄. 2026-12-17 ── */
+.aiw-tabs {
+  display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none;
+  margin: 0 0 24px; border-bottom: 1px solid var(--border);
+}
+.aiw-tabs::-webkit-scrollbar { display: none; }
+.aiw-tabs a {
+  position: relative; display: inline-flex; align-items: center; gap: 8px; flex: none;
+  padding: 12px 16px 13px; border-radius: 10px 10px 0 0;
+  color: var(--muted-foreground); font-size: var(--fs-body); font-weight: 600; text-decoration: none; white-space: nowrap;
+  transition: color .15s, background .15s;
+}
+.aiw-tabs a i { font-size: 14px; opacity: .75; }
+.aiw-tabs a:hover { color: var(--foreground); background: var(--muted); }
+.aiw-tabs a.is-active { color: var(--primary); font-weight: 700; }
+.aiw-tabs a.is-active i { opacity: 1; }
+.aiw-tabs a.is-active::after {
+  content: ''; position: absolute; left: 12px; right: 12px; bottom: -1px; height: 2px; border-radius: 2px; background: var(--primary);
+}
+.aiw-tabs a:focus-visible { outline: 2px solid var(--primary); outline-offset: -2px; }
+.aiw-checking { padding: 40px 0; color: var(--muted-foreground); font-size: var(--fs-body); }
+
+/* 목록 머리 — 제목 + 건수 + 오른쪽 버튼. 내 자소서·인터뷰 결과 목록 공용. */
+.jh-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
+.jh-toolbar h2 { display: flex; align-items: center; gap: 8px; margin: 0; font-size: var(--fs-card, 18px); font-weight: 700; color: var(--foreground); }
+.jh-count {
+  min-width: 26px; padding: 1px 8px; border-radius: 999px;
+  background: var(--muted); color: var(--muted-foreground);
+  font-size: 13px; font-weight: 700; text-align: center;
+}
+.jh-toolbar-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+@media (max-width: 760px) { .aiw-tabs a { padding: 10px 12px 11px; } }
+
 /* 라운지의 공통 서체·중립색·파랑/민트 토큰을 자소서 작업 화면에 적용한다. */
 .jobs-workspace {
   --color-primary: color-mix(in srgb, var(--blue) 80%, var(--foreground));
@@ -48,21 +81,12 @@
 .jobs-workspace .rs-keyword-input button { color: var(--foreground); background: var(--muted); }
 .jobs-workspace :is(.rs-doc-card--button:hover, .rs-title-input > input:focus) { box-shadow: none; }
 .jobs-workspace .rs-step-heading { scroll-margin-top: calc(var(--topbar-h) + 76px); }
+/* 단계 표시(1 지원정보 입력 · 2 자소서 작성)와 같은 말이 바로 아래 큰 제목으로 한 번 더 나왔다(2026-12-17).
+   단계가 바뀔 때 포커스·스크롤이 가는 자리라 요소는 남기고 눈에만 감춘다(화면 읽기 프로그램은 읽는다). */
+.jobs-workspace .rs-main { position: relative; }
+.jobs-workspace .rs-step-heading { position: absolute; top: 0; left: 0; width: 1px; height: 1px; margin: 0; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .jobs-workspace .rs-steps li.active > span { background: var(--color-primary); }
 .jobs-workspace .jh-resume-badge { color: var(--color-primary); background: var(--blue-soft); }
-.jobs-workspace .jh-action { border: 1px solid; border-radius: 14px; padding: 22px 24px; box-shadow: none; filter: none; }
-.jobs-workspace .jh-action--create { background: var(--blue-soft); border-color: var(--blue-border); color: var(--color-primary); }
-.jobs-workspace .jh-action--consult { background: var(--mint-soft); border-color: var(--mint-border); color: var(--button-mint-ink); }
-.jobs-workspace .jh-action-icon { width: 46px; height: 46px; border-radius: 12px; background: var(--card); font-size: 20px; }
-.jobs-workspace .jh-action-text strong { color: var(--foreground); }
-.jobs-workspace .jh-action-text small { color: var(--muted-foreground); }
-.jobs-workspace .jh-action-arrow { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: var(--card); font-size: 15px; }
-.jobs-workspace .jh-action:hover { transform: translateY(-2px); filter: none; }
-.jobs-workspace .jh-action--create:hover { border-color: var(--color-primary); box-shadow: 0 6px 18px color-mix(in srgb, var(--blue) 9%, transparent); }
-.jobs-workspace .jh-action--consult:hover { border-color: var(--mint-ink); box-shadow: 0 6px 18px color-mix(in srgb, var(--mint) 9%, transparent); }
-.jobs-workspace .jh-action:active { transform: translateY(0); box-shadow: none; }
-.jobs-workspace .jh-action-text strong { font-size: var(--fs-sub); font-weight: 700; }
-.jobs-workspace .jh-action-text small { font-size: var(--fs-body); font-weight: 400; }
 .jobs-workspace .ac-card-title { font-size: var(--fs-sub); font-weight: 700; }
 .jobs-workspace .ac-header h1 i { color: var(--color-primary); }
 .jobs-workspace .ac-badge { background: var(--muted); color: var(--muted-foreground); border-radius: 6px; }
@@ -79,9 +103,8 @@
 @media (max-width: 768px) {
   .jobs-workspace .ac-card { padding: 20px 16px; }
   .jobs-workspace .ac-actions { flex-wrap: wrap; }
-  .jobs-workspace .jh-action { padding: 18px; gap: 12px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .jobs-workspace button, .jobs-workspace .jh-action-arrow { transition: none; }
-  .jobs-workspace :is(.jh-action, .rs-primary-btn, .ac-btn-primary):hover { transform: none; }
+  .jobs-workspace button { transition: none; }
+  .jobs-workspace :is(.rs-primary-btn, .ac-btn-primary):hover { transform: none; }
 }

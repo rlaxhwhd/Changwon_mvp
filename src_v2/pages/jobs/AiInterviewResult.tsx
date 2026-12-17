@@ -15,7 +15,7 @@ const QUESTION_FIELDS: [keyof InterviewResult['questions'][number], string][] = 
 ]
 
 export default function AiInterviewResult() {
-  usePageHead('AI 면접 결과표', '질문별 AI 평가와 종합 점수를 확인합니다.')
+  usePageHead('AI 면접 결과표')
   const navigate = useNavigate()
   const { resultId = '' } = useParams()
   const [result, setResult] = useState<InterviewResult | null>(null)

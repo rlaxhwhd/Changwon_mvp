@@ -320,6 +320,8 @@ export function getActiveChildPath(pathname: string, section: NavSection): strin
 export interface CrumbItem {
   label: string
   path?: string
+  /** 마우스를 올리면 펼칠 하위 화면(역할 권한이 반영된 상단바와 같은 목록). */
+  menu?: NavChild[]
 }
 
 /**
@@ -333,7 +335,7 @@ export function getCrumbTrail(pathname: string, sections: NavSection[]): CrumbIt
   const section = getSectionForPath(pathname, sections)
   if (!section) return []
 
-  const trail: CrumbItem[] = [{ label: section.label, path: section.path }]
+  const trail: CrumbItem[] = [{ label: section.label, path: section.path, menu: section.children }]
   const activePath = getActiveChildPath(pathname, section)
   if (!activePath) return trail
 
@@ -351,7 +353,7 @@ export function getCrumbTrail(pathname: string, sections: NavSection[]): CrumbIt
   // 섹션과 첫 child 의 이름이 같으면 같은 말을 두 번 쓰지 않는다.
   for (const child of chain) {
     if (trail.some(item => item.label === child.label)) continue
-    trail.push({ label: child.label, path: child.path })
+    trail.push({ label: child.label, path: child.path, menu: child.children })
   }
   return trail
 }

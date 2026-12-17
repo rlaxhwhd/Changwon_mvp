@@ -1,12 +1,13 @@
 import {
-  LuCalendar, LuCalendarClock, LuCalendarRange, LuChevronRight,
-  LuCircleHelp, LuClipboardList, LuClock, LuGripVertical, LuHouse, LuImage,
+  LuCalendar, LuCalendarClock, LuCalendarRange,
+  LuCircleHelp, LuClipboardList, LuClock, LuGripVertical, LuImage,
   LuMapPin, LuMinus, LuPlus, LuSmile,
   LuUpload, LuUserRound, LuUsers, LuX,
 } from 'react-icons/lu'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router-dom'
+import { useNavigate, useParams } from 'react-router-dom'
 import AdminModal from '../components/AdminModal'
+import { PageTitle } from '../components/PageCrumb'
 import ProgramSurveySelect from '../components/ProgramSurveySelect'
 import RichEditor from '../components/RichEditor'
 import { DOCUMENT_ACCEPT, IMAGE_ACCEPT, validateUpload } from '../../shared/uploadPolicy'
@@ -351,16 +352,7 @@ export default function ProgramForm() {
         {/* Top bar — 신규 등록(standalone)에서만. 수정 탭은 부모 셸이 헤더·탭을 제공. */}
         {!editing && (
           <div className="pf-topbar">
-            <div>
-              <h1 className="pf-title">프로그램 개설 관리</h1>
-              <nav className="pf-crumbs" aria-label="breadcrumb">
-                <Link to="/"><LuHouse /></Link>
-                <LuChevronRight className="pf-crumb-sep" />
-                <Link to="/programs/manage">프로그램 관리</Link>
-                <LuChevronRight className="pf-crumb-sep" />
-                <span className="is-current">프로그램 개설 관리</span>
-              </nav>
-            </div>
+            <PageTitle>프로그램 개설 관리</PageTitle>
             <div className="pf-topbar-actions">
               <button type="button" className="pf-btn pf-btn-ghost" onClick={() => navigate('/programs')}>취소</button>
               <button type="button" className="pf-btn pf-btn-primary" disabled={!canSave} onClick={handleSave}>{saved ? '저장됨' : '저장'}</button>

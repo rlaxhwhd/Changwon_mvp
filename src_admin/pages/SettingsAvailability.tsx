@@ -1,12 +1,13 @@
 import { LuCalendarDays, LuChevronLeft, LuChevronRight, LuClock, LuSettings2 } from 'react-icons/lu'
 import { useMemo, useState } from 'react'
-import { getActiveCounselor, getActiveCounselorId } from '../data/counselors'
+import { getActiveCounselorId } from '../data/counselors'
 import {
   SCHEDULE_HOURS, dateGrid, getAvailability, getDateOverride, gridToRanges, sameGrid,
   saveDateGrid, saveWeekdayGrid, weekdayGrid, weekdayOfDate, type HourGrid,
 } from '../data/availability'
 import { WEEKDAY_LABEL, WEEKDAY_ORDER, type WeekdayKey } from '../data/schema/availability'
 import AdminModal from '../components/AdminModal'
+import { PageTitle } from '../components/PageCrumb'
 import './SettingsAvailability.css'
 
 // 현행 드림캐치 「상담스케줄」(CoMc030L)·「스케줄 등록」 팝업을 옮겼다(2026-12-08, handoff 0036).
@@ -35,7 +36,6 @@ type Editor =
   | { mode: 'date'; dates: string[]; selected: string[] }
 
 export default function SettingsAvailability() {
-  const counselor = getActiveCounselor()
   const counselorId = getActiveCounselorId()
   // 저장하면 스토어(PUT 응답)가 바뀐다 — 새로고침 없이 다시 그리기만 한다.
   const [, setRevision] = useState(0)
@@ -52,10 +52,7 @@ export default function SettingsAvailability() {
     <div className="admin-page sched-page">
       <header className="admin-page-head">
         <div>
-          <h1 className="admin-page-title">가능 시간대</h1>
-          <p className="admin-page-desc">
-            {counselor.name} · 요일별 기본 상담 시간을 정하고, 특정 날짜만 다르게 받을 수 있습니다. 학생 상담 신청과 신청 접수함이 이 시간을 따릅니다.
-          </p>
+          <PageTitle>가능 시간대</PageTitle>
         </div>
       </header>
 

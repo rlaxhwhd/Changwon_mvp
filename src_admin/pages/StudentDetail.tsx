@@ -18,6 +18,7 @@ export default function StudentDetail() {
       <StudentDetailView
         studentId={id ?? ''}
         role={role}
+        asPage
         headerAction={
           <Link to="/students" className="admin-btn admin-btn-ghost">
             <LuArrowLeft /> 목록

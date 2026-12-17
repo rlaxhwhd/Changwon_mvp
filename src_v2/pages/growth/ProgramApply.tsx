@@ -15,7 +15,7 @@ import { usePageHead } from '../../components/PageCrumb'
 
 export default function ProgramApply() {
   useMetadata()
-  usePageHead('비교과 프로그램 신청', 'CWNU 학생을 위한 진로·취업 역량 강화 프로그램을 신청하고 XP와 수료증을 획득하세요.')
+  usePageHead('비교과 프로그램 신청')
   const navigate = useNavigate()
   const profile = getActiveStudent()
   const programs = useMemo(() => getPrograms(), [])

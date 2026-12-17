@@ -8,7 +8,7 @@ import { usePageHead } from '../../components/PageCrumb'
 import './TodayGrowthMission.css'
 interface History { items: { id: string; title: string; kind: string; submitted_at: string; result: MissionResult }[]; totalCount: number }
 export default function GrowthMissionLog() {
-  usePageHead('내 풀이 기록', '제출한 미션의 답안과 해설을 다시 확인합니다.')
+  usePageHead('내 풀이 기록')
   const [data, setData] = useState<History | null>(null)
   const [page, setPage] = useState(1)
   const [revision, setRevision] = useState(0)

@@ -14,6 +14,7 @@ import {
 } from 'react-icons/lu'
 import AdminModal from '../components/AdminModal'
 import EmptyState from '../components/EmptyState'
+import { PageTitle } from '../components/PageCrumb'
 import { getActiveCounselor } from '../data/counselors'
 import {
   addComment,
@@ -147,13 +148,7 @@ export default function DiagnosisStatus() {
       {(summaryError || readError || writeError) && <p role="alert">{summaryError || readError?.message || writeError}</p>}
       <header className="admin-page-head">
         <div>
-          <h1 className="admin-page-title">검사 현황</h1>
-          <p className="admin-page-desc">
-            재학생의 진단검사 응시 현황과 결과를 상담 준비용으로 확인합니다.
-          </p>
-          <p className="admin-field-hint">
-            대상 검사는 필수진단 C-CORE(전원)와 진단 결과 유형별 후속진단 C1~C6 1종으로 산정됩니다.
-          </p>
+          <PageTitle>검사 현황</PageTitle>
         </div>
       </header>
 

@@ -53,12 +53,7 @@ export default function CareerCounsel() {
   const generalOpen = isGeneralCounselOpen(pipeline)
 
   // 경로 표시 마지막 칸 — 상단바 항목 이름과 화면 이름이 다르다.
-  usePageHead(
-    track ? CARE_TRACK_LABEL[track].student : '상담 신청',
-    track
-      ? '상담사를 선택하고 원하는 날짜와 시간을 선택해 주세요.'
-      : '어떤 상담이 필요한지 먼저 골라 주세요.',
-  )
+  usePageHead(track ? CARE_TRACK_LABEL[track].student : '상담 신청')
   const [selectedCounselor, setSelectedCounselor] = useState<CounselorId>('')
   const [search, setSearch] = useState('')
   const [selectedSlot, setSelectedSlot] = useState<SelectedSlot | null>(null)

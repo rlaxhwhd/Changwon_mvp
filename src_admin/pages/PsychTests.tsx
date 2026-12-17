@@ -2,6 +2,7 @@ import { studentDisplayName } from '../../shared/studentDisplayName'
 import { useState } from 'react'
 import { LuPlus, LuTrash2 } from 'react-icons/lu'
 import AdminModal from '../components/AdminModal'
+import { PageTitle } from '../components/PageCrumb'
 import PageNumbers from '../../shared/components/PageNumbers'
 import { codeItems } from '../../shared/metadataStore'
 import { queryPsychTestRequests, upsertPsychTest } from '../data/psychTests'
@@ -188,8 +189,7 @@ export default function PsychTests() {
     <div className="admin-page professor-counsel-page">
       <header className="admin-page-head">
         <div>
-          <h1 className="admin-page-title">심리검사 현황</h1>
-          <p className="admin-page-desc">학생이 신청한 오프라인 심리검사를 확인하고, 검사 후 결과를 작성합니다. 결과 작성 완료가 곧 신청 완료입니다.</p>
+          <PageTitle>심리검사 현황</PageTitle>
         </div>
         <div className="admin-page-actions">
           <button type="button" className="admin-btn psych-test-view" onClick={download}>명단 다운로드</button>

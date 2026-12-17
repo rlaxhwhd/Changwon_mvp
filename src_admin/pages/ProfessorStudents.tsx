@@ -7,7 +7,6 @@ export default function ProfessorStudents() {
     <StudentRosterTable
       departments={[]}
       title="학생 검색"
-      subtitle="현재 유효한 학과·전담학생 배정에 따른 학사 학생(서비스 미이용 포함)"
       viewerRole="professor"
     />
   )

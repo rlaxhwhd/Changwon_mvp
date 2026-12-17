@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactElement } from 'react'
 import { agreeInterviewConsent, loadConsentState } from './interviewApi'
 import { usePageHead } from '../../components/PageCrumb'
+import AiWorkspaceTabs from './AiWorkspaceTabs'
 import '../roadmap/AiResume.css'
 import './AiConsulting.css'
 import './AiInterview.css'
@@ -58,16 +59,19 @@ export default function DeepConsentGate({ children }: { children: ReactElement }
       .catch((cause: unknown) => { if (!stale) setError(cause instanceof Error ? cause.message : '동의 여부를 확인하지 못했습니다.') })
     return () => { stale = true }
   }, [attempt])
-  if (consented) return children
-  return <DeepConsentForm loading={consented === null && !error} error={error}
+  // 동의한 학생은 하위 화면 위에 작업 공간 탭을 한 번만 그린다(화면마다 따로 두지 않는다).
+  if (consented) return <><AiWorkspaceTabs />{children}</>
+  // 확인 중에는 동의서 제목·경로를 띄우지 않는다 — 이미 동의한 학생도 첫 진입마다 동의서 화면이 번쩍였다.
+  if (consented === null && !error) return <p className="aiw-checking" role="status">불러오는 중…</p>
+  return <DeepConsentForm error={error}
     onRetry={() => { setError(''); setAttempt(count => count + 1) }}
     onAgreed={() => { known = true; setConsented(true) }} />
 }
 
-function DeepConsentForm({ loading, error, onRetry, onAgreed }: {
-  loading: boolean; error: string; onRetry: () => void; onAgreed: () => void
+function DeepConsentForm({ error, onRetry, onAgreed }: {
+  error: string; onRetry: () => void; onAgreed: () => void
 }) {
-  usePageHead('AI 자소서·인터뷰 이용 동의', '외부 AI 서비스(DeepResume)에 정보를 제공하는 데 동의합니다.')
+  usePageHead('AI 자소서·인터뷰 이용 동의')
   const [agreed, setAgreed] = useState<Record<string, boolean>>({})
   const [saving, setSaving] = useState(false)
   const [saveError, setSaveError] = useState('')
@@ -89,15 +93,15 @@ function DeepConsentForm({ loading, error, onRetry, onAgreed }: {
 
   return (
     <div className="ac-wrap jobs-workspace iv-wrap">
-      {loading && <p className="ac-card-desc" role="status">동의 여부를 확인하는 중입니다.</p>}
       {error && (
         <p className="ac-preview-notice" role="alert">
           {error} <button type="button" className="ac-btn-ghost" onClick={onRetry}><i className="fa-solid fa-rotate" /> 다시 시도</button>
         </p>
       )}
-      {!loading && !error && (
+      {!error && (
         <div className="ac-card">
           <h2 className="ac-card-title"><i className="fa-solid fa-shield-halved" /> AI 자소서·AI 인터뷰 이용 동의서</h2>
+          {/* 동의서 본문은 법정 고지라 안내문구 삭제(2026-12-17) 대상이 아니다. */}
           <p className="ac-card-desc">
             AI 자소서 작성·컨설팅과 AI 인터뷰는 외부 AI 서비스(DeepResume)가 처리하며, 입력한 정보와 면접 영상은 외부 사이트에 저장됩니다.
             아래 내용을 읽고 모두 동의해야 이용할 수 있습니다. 한 번 동의하면 다시 묻지 않습니다.

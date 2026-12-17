@@ -1,7 +1,8 @@
 /* ─── AI 자소서/인터뷰 홈 (jh- prefix) ───────────────────────────── */
 
+/* 위 여백은 작업 공간 탭(.aiw-tabs)이 준다. */
 .jh-wrap {
-  padding: 32px 0 44px;
+  padding: 0 0 44px;
 }
 
 /* ── 헤더 ─────────────────────────────────────────────── */
@@ -21,29 +22,23 @@
   color: var(--color-text-sub);
 }
 
-/* ── 섹션 헤더 ────────────────────────────────────────── */
-.jh-section-head {
-  margin-bottom: 14px;
-}
+/* 목록 머리(.jh-toolbar)는 JobsWorkspace.css 에 있다 — 인터뷰 결과 목록도 같이 쓴다. */
 
-.jh-section-head h2 {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 20px;
-  font-weight: 800;
-  color: var(--color-navy);
+/* 이 화면의 버튼 — 기본(파랑)·보조(테두리)·위험(빨강). 색 대비를 분명히 해 「눌리지 않는 버튼」처럼 보이지 않게 한다. */
+.jh-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  min-height: 40px; padding: 0 16px; border-radius: 10px; border: 1px solid transparent;
+  font-size: var(--fs-body); font-weight: 700; cursor: pointer; white-space: nowrap;
 }
+.jh-btn--primary { background: var(--cta, var(--primary)); border-color: var(--cta, var(--primary)); color: #fff; }
+.jh-btn--primary:hover:not(:disabled) { background: var(--cta-hover, var(--primary)); }
+.jh-btn--ghost { background: var(--card, #fff); border-color: var(--border); color: var(--foreground); }
+.jh-btn--ghost:hover:not(:disabled) { background: var(--muted); }
+.jh-btn--danger { background: var(--color-danger, #d92d20); border-color: var(--color-danger, #d92d20); color: #fff; }
+.jh-btn:disabled { opacity: .55; cursor: not-allowed; }
 
-.jh-section-head h2 i {
-  color: var(--color-primary);
-}
-
-.jh-section-head p {
-  margin-top: 4px;
-  font-size: 16px;
-  color: var(--color-text-muted);
-}
+.jh-confirm p { font-size: var(--fs-body); line-height: 1.6; }
+.jh-confirm-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 20px; }
 
 /* ── 자소서 카드 그리드 ──────────────────────────────── */
 .jh-resume-grid {
@@ -81,7 +76,7 @@
 .jh-resume-badge {
   background: var(--color-primary-bg);
   color: var(--color-primary);
-  font-size: 16px;
+  font-size: 13px;
   font-weight: 700;
   padding: 3px 10px;
   border-radius: 20px;
@@ -105,8 +100,8 @@
 }
 
 .jh-resume-title {
-  font-size: 18px;
-  font-weight: 800;
+  font-size: 17px;
+  font-weight: 700;
   color: var(--color-navy);
   margin-bottom: 10px;
   line-height: 1.35;
@@ -120,7 +115,7 @@
 }
 
 .jh-resume-meta span {
-  font-size: 16px;
+  font-size: 14px;
   color: var(--color-text-sub);
   font-weight: 500;
 }
@@ -131,7 +126,7 @@
 }
 
 .jh-resume-preview {
-  font-size: 16px;
+  font-size: 14px;
   line-height: 1.6;
   color: var(--color-text-muted);
   display: -webkit-box;
@@ -148,7 +143,7 @@
   margin-top: auto;
   padding-top: 11px;
   border-top: 1px solid var(--color-border);
-  font-size: 16px;
+  font-size: 13px;
   color: var(--color-text-muted);
 }
 
@@ -184,82 +179,6 @@
 .jh-empty span {
   font-size: 16px;
   color: var(--color-text-muted);
-}
-
-/* ── 액션 버튼 ────────────────────────────────────────── */
-.jh-actions {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 16px;
-}
-
-.jh-action {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  padding: 22px 24px;
-  border-radius: var(--radius-lg);
-  border: none;
-  cursor: pointer;
-  text-align: left;
-  color: #fff;
-  font-family: var(--font);
-  transition: transform 0.15s, box-shadow 0.15s, filter 0.15s;
-}
-
-.jh-action--create {
-  background: var(--cta);
-  box-shadow: 0 12px 28px rgba(91, 75, 224, 0.28);
-}
-
-.jh-action--consult {
-  background: var(--mint-ink);
-  box-shadow: 0 12px 28px rgba(18, 168, 122, 0.26);
-}
-
-.jh-action:hover {
-  transform: translateY(-2px);
-  filter: brightness(1.04);
-}
-
-.jh-action-icon {
-  width: 48px;
-  height: 48px;
-  border-radius: var(--radius-md);
-  background: rgba(255, 255, 255, 0.22);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 24px;
-  flex-shrink: 0;
-}
-
-.jh-action-text {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  min-width: 0;
-}
-
-.jh-action-text strong {
-  font-size: 20px;
-  font-weight: 800;
-}
-
-.jh-action-text small {
-  font-size: 12px;
-  color: rgba(255, 255, 255, 0.82);
-}
-
-.jh-action-arrow {
-  font-size: 20px;
-  flex-shrink: 0;
-  transition: transform 0.15s;
-}
-
-.jh-action:hover .jh-action-arrow {
-  transform: translateX(4px);
 }
 
 /* ── 자소서 상세 모달 ────────────────────────────────── */
@@ -327,8 +246,7 @@
   .jh-wrap {
     padding: 0 18px 32px;
   }
-  .jh-resume-grid,
-  .jh-actions {
+  .jh-resume-grid {
     grid-template-columns: 1fr;
   }
 }
@@ -365,17 +283,15 @@
 /* 카드 하단 두 버튼 — AI 컨설팅 / 컨설턴트 컨설팅(0031) */
 .jh-resume-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 12px; }
 .jh-resume-actions .jh-resume-consult { margin-top: 0; }
-.jh-resume-consult.is-consultant { background: #fff; color: var(--color-primary); }
-.jh-resume-consult.is-consultant.is-view { background: var(--color-primary-bg); }
+/* 2026-12-17 — 「보기」 상태가 옅은 파랑 바탕 + 흐린 글자로 눌리지 않는 버튼처럼 보였다. 색을 명시해 대비를 분명히 한다.
+   AI 컨설팅: 새로 받기 = 파랑 채움 / 결과 보기 = 옅은 파랑 + 진한 파랑 글자. 컨설턴트: 테두리 버튼. */
+.jh-resume-consult { font-size: 14px; color: #fff; background: var(--cta, var(--primary)); border-color: var(--cta, var(--primary)); }
+.jh-resume-consult.is-view { background: var(--blue-soft, #edf3fd); border-color: var(--blue-border, #c9dbf6); color: var(--primary); }
+.jh-resume-consult.is-consultant { background: var(--card, #fff); border-color: var(--border); color: var(--foreground); }
+.jh-resume-consult.is-consultant.is-view { background: var(--muted); border-color: var(--border); color: var(--foreground); }
 
 .jh-resume-consult:hover {
-  filter: brightness(0.95);
-}
-
-/* 이미 받은 컨설팅은 보기 — 새로 하기와 구분되게 옅은 바탕 */
-.jh-resume-consult.is-view {
-  background: var(--color-primary-bg);
-  color: var(--color-primary);
+  filter: brightness(0.96);
 }
 
 .jh-resume-consult:focus-visible {

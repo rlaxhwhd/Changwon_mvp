@@ -82,7 +82,7 @@ function computeStreak(today: Date): number {
 const BEST_STREAK = 12
 
 export default function Attendance() {
-  usePageHead('출석 기록', '매일 출석 체크하고 더 많은 XP와 혜택을 받아보세요.')
+  usePageHead('출석 기록')
   const [cursor, setCursor] = useState(() => ({ y: TODAY.getFullYear(), m: TODAY.getMonth() }))
 
   const cells = useMemo(() => buildMonthGrid(cursor.y, cursor.m), [cursor])

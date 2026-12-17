@@ -14,6 +14,7 @@ import {
 } from 'react-icons/lu'
 import AdminModal from '../components/AdminModal'
 import EmptyState from '../components/EmptyState'
+import { PageTitle } from '../components/PageCrumb'
 import {
   assignAdvisor,
   getAdvisorFilterOptions,
@@ -133,8 +134,8 @@ export default function AssistantAdvisor() {
     <div className="admin-page">
       <header className="admin-page-head">
         <div>
-          <h1 className="admin-page-title">전담교수 배정 현황</h1>
-          <p className="admin-page-desc">
+          <PageTitle>전담교수 배정 현황</PageTitle>
+          <p className="admin-page-meta">
             {departments.join(' · ')} · 담당 학과 학생 {counts.all}명
           </p>
         </div>

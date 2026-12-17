@@ -7,6 +7,7 @@ import { getMergedRoadmap } from '../data/roadmapOverrides'
 import { useRoadmap } from '../../shared/useRoadmapStore'
 import RoadmapEditorPanel from '../components/RoadmapEditorPanel'
 import EmptyState from '../components/EmptyState'
+import { PageTitle } from '../components/PageCrumb'
 
 // ─────────────────────────────────────────────────────────────────────────
 // 로드맵 편집 페이지 — 껍데기만 갖는다. 편집 기능 전체는 RoadmapEditorPanel 에 있고
@@ -23,7 +24,7 @@ export default function RoadmapEditor() {
     return (
       <div className="admin-page">
         <header className="admin-page-head">
-          <div><h1 className="admin-page-title">로드맵 편집</h1></div>
+          <div><PageTitle>로드맵 편집</PageTitle></div>
         </header>
         <section className="admin-card">
           <EmptyState
@@ -40,10 +41,10 @@ export default function RoadmapEditor() {
     <div className="admin-page">
       <header className="admin-page-head">
         <div>
-          <h1 className="admin-page-title">
+          <PageTitle>
             <LuPencilRuler /> 로드맵 편집 — {studentDisplayName(student.name, student.id)}
-          </h1>
-          <p className="admin-page-desc">
+          </PageTitle>
+          <p className="admin-page-meta">
             {student.major} · {student.grade}학년 · 학번 {student.studentNo}
             {merged.meta && (
               <> · 현재 v{merged.meta.version} {merged.meta.confirmed ? '확정' : ''}</>

@@ -4,6 +4,7 @@ import { api } from '../../shared/api'
 import { codeItems, loadMetadata } from '../../shared/metadataStore'
 import './SystemManagement.css'
 import NoticeManagement from '../components/NoticeManagement'
+import { PageTitle } from '../components/PageCrumb'
 import MenuVisibility from './MenuVisibility'
 import SemesterRangePicker from '../components/SemesterRangePicker'
 import type { Notice } from '../../src_v2/data/notices'
@@ -19,14 +20,14 @@ type Staff = { intg_uid: string; name: string; role_code: string }
 const EMPTY_PAGE = { items: [], totalCount: 0, page: 1, pageSize: 20 }
 
 export type SystemTab = 'codes' | 'assignments' | 'menus' | 'events' | 'issues' | 'notices'
-/** 화면 제목·설명 — 어느 탭이 어느 상단바 항목 밑에 있는지는 navConfig 가 정한다. */
-const HEAD: Record<SystemTab, [string, string]> = {
-  codes: ['코드관리', '운영 코드의 명칭·정렬·사용 여부를 관리합니다. 변경 사유와 이전 값은 이력에 보관됩니다.'],
-  menus: ['메뉴관리', '역할을 고르고 그 역할에 보일 상단바 메뉴·페이지를 켜고 끕니다. 메뉴 노출과 별도로 API에서 데이터 접근 권한을 검사합니다.'],
-  assignments: ['학과 담당 배정', '학과 업무 배정 기간을 관리합니다. 상담사는 배정 여부와 무관하게 전체 학생을 조회·수정합니다.'],
-  events: ['변경 이력', '코드·메뉴·배정 변경의 이전/이후 값과 사유입니다.'],
-  issues: ['이관 확인 사항', '시드 적재 중 자동으로 판정하지 못한 항목입니다.'],
-  notices: ['공지 관리', '학생·교직원 포털에 게시할 공지를 관리합니다.'],
+/** 화면 제목 — 어느 탭이 어느 상단바 항목 밑에 있는지는 navConfig 가 정한다. */
+const HEAD: Record<SystemTab, string> = {
+  codes: '코드관리',
+  menus: '메뉴관리',
+  assignments: '학과 담당 배정',
+  events: '변경 이력',
+  issues: '이관 확인 사항',
+  notices: '공지 관리',
 }
 
 /** 탭은 라우트가 정한다(App.tsx) — 상단바 하위 메뉴가 곧 탭이라 화면 안에 탭 버튼을 두지 않는다. */
@@ -93,7 +94,7 @@ export default function SystemManagement({ tab }: { tab: SystemTab }) {
     setUpCode(item.up_code ?? upFilter)
   }
   return <div className="admin-page system-management">
-    <header className="admin-page-head"><div><h1 className="admin-page-title">{HEAD[tab][0]}</h1><p className="admin-page-desc">{HEAD[tab][1]}</p></div></header>
+    <header className="admin-page-head"><div><PageTitle>{HEAD[tab]}</PageTitle></div></header>
     {error && <p role="alert">{error} <button className="btn btn-secondary" onClick={() => setReload(x => x + 1)}>다시 조회</button></p>}
     {message && <p role="status">{message}</p>}
     {loading ? <p role="status">DB에서 조회 중입니다…</p> : <>

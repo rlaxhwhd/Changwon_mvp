@@ -7,6 +7,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import AdminModal from '../components/AdminModal'
 import EmptyState from '../components/EmptyState'
+import { PageTitle } from '../components/PageCrumb'
 import StudentDetailModal from '../components/StudentDetailModal'
 import { StudentNoteButton, StudentNoteMark } from '../components/StudentNotes'
 import { useStudentNoteCounts } from '../data/studentNotes'
@@ -242,20 +243,13 @@ export default function CounselJournals() {
     <div className="admin-page">
       <header className="admin-page-head">
         <div>
-          <h1 className="admin-page-title">상담일지</h1>
-          <p className="admin-page-desc">
-            완료된 상담의 일지 작성 현황과 내역입니다. 작성률 {summary.rate}% · 미작성 {summary.미작성}건
+          <PageTitle>상담일지</PageTitle>
+          <p className="admin-page-meta">
+            작성률 {summary.rate}% · 미작성 {summary.미작성}건
           </p>
         </div>
       </header>
 
-      <div className="admin-editor-hint">
-        <LuInfo />
-        <span>
-          상담이 <strong>완료</strong>로 바뀌면 이 대장에 한 건이 생깁니다. 상담 주제를 누르면
-          {' '}작성된 소견·코멘트를 펼쳐 볼 수 있고, 학생에게는 <strong>공개 코멘트만</strong> 노출됩니다.
-        </span>
-      </div>
 
       <div className="admin-stat-grid">
         <div className="admin-stat-card">

@@ -29,7 +29,7 @@ export default function JobDetail() {
   // 조회수(173) — 서버가 학생·날짜당 1회만 센다. 집계용 기록이라 실패해도 학생 화면을 막지 않는다.
   useEffect(() => { if (id) recordJobView(id).catch(() => undefined) }, [id])
   // 시안(public_t/job.png)처럼 머리글은 '채용공고 상세', 직무명은 히어로가 갖는다.
-  usePageHead('채용공고 상세', '공고 내용을 확인하고 지원을 준비하세요.')
+  usePageHead('채용공고 상세')
 
   if (!job) return <Navigate to="/jobs" replace />
 

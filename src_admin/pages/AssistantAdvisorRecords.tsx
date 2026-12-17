@@ -9,8 +9,8 @@ import {
   LuSearch,
 } from 'react-icons/lu'
 import EmptyState from '../components/EmptyState'
+import { PageTitle } from '../components/PageCrumb'
 import type { Assistant } from '../data/assistants'
-import { getAdvisorTabCounts } from '../data/advisorAssigns'
 import {
   getAdviseeTabCounts,
   getProfessorFilterOptions,
@@ -50,7 +50,6 @@ export default function AssistantAdvisorRecords() {
   const professorOptions = getProfessorFilterOptions(scope)
   const stats = getProfessorStats(scope, professorId || undefined)
   const tabs = getAdviseeTabCounts(scope, professorId || undefined)
-  const unassigned = getAdvisorTabCounts(scope).unassigned
   const { data: result, isLoading, refetch } = useListData(
     queryAdviseeCounselStatus,
     {
@@ -78,12 +77,9 @@ export default function AssistantAdvisorRecords() {
     <div className="admin-page">
       <header className="admin-page-head">
         <div>
-          <h1 className="admin-page-title">전담교수 상담 실적</h1>
-          <p className="admin-page-desc">
+          <PageTitle>전담교수 상담 실적</PageTitle>
+          <p className="admin-page-meta">
             {scope.join(' · ')} · 배정 학생 {tabs.all}명 기준
-          </p>
-          <p className="admin-field-hint">
-            미배정 {unassigned}명은 배정 현황에서 관리합니다.
           </p>
         </div>
       </header>

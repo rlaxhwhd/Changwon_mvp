@@ -74,7 +74,7 @@ const GUIDE_ITEMS = [
 ]
 
 export default function DiagnosisResult() {
-  usePageHead('진단검사 결과', '상담사 승인 또는 로드맵 50% 달성 후 재진단하고, 상담을 통해 새 로드맵을 준비합니다.')
+  usePageHead('진단검사 결과')
   const navigate = useNavigate()
   const [isGuideOpen, setIsGuideOpen] = useState(false)
   const [evaluating, setEvaluating] = useState(false)

@@ -62,7 +62,7 @@ function DonutChart({ value, total }: { value: number; total: number }) {
 
 /* ── Page ────────────────────────────────────────────────────────── */
 export default function GrowthJournal() {
-  usePageHead('성장경험일지', '아르바이트·팀프로젝트·동아리 활동에서 겪은 일을 기록해 두면 자기소개서 작성에 활용할 수 있어요.')
+  usePageHead('성장경험일지')
   const navigate = useNavigate()
   const studentId = getActiveStudentId()
   // 서버가 정본이다 — 저장 뒤 스토어가 다시 읽어 발행하면 그때 갱신된다.

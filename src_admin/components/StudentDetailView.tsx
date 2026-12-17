@@ -51,6 +51,7 @@ import StarRoadmapCard from '../../src_v2/components/StarRoadmapCard'
 import QuestGrowthChart from '../../src_v2/components/QuestGrowthChart'
 import StudentStatCards from '../../src_v2/components/StudentStatCards'
 import EmptyState from './EmptyState'
+import { PageTitle } from './PageCrumb'
 // 로드맵 생성은 상담사 전용 작업 화면이라 학생 포털과 코드를 공유하지 않는다.
 import RoadmapCreatePanel from './RoadmapCreatePanel'
 import { useRoadmap, useStore } from '../../shared/useRoadmapStore'
@@ -923,6 +924,13 @@ interface StudentDetailViewProps {
   /** 열 때 펼칠 탭. 로드맵 생성 목록처럼 목적이 정해진 진입점이 쓴다. */
   counselRequestId?: string
   initialTab?: TabKey
+  /** 학생 상세 페이지 본문일 때만 true — 이름이 페이지 제목(+경로 표시)이 된다. 모달·상담 진행 좌측은 생략. */
+  asPage?: boolean
+}
+
+/** 이름 제목 — 페이지면 PageTitle(경로 표시 포함), 모달·임베드면 경로 없이 h1 만 그린다. */
+function DetailTitle({ asPage, children }: { asPage?: boolean; children: ReactNode }) {
+  return asPage ? <PageTitle>{children}</PageTitle> : <h1 className="admin-page-title">{children}</h1>
 }
 
 /**
@@ -1011,7 +1019,7 @@ function AcademicServiceDetail(props: StudentDetailViewProps & { academicData: A
   if (profile) return <StudentDetailContent {...props} studentId={profile.id} profile={profile} />
   // No accessible service profile: keep the same navigation without reading scoped activities.
   return <div className="sdv">
-    <AcademicStudentHeader data={props.academicData} action={props.headerAction} />
+    <AcademicStudentHeader data={props.academicData} action={props.headerAction} asPage={props.asPage} />
     <StudentStatCards stats={academicStudentStats(props.academicData)} />
     <StudentDetailTabs activeTab={tab} onChange={setTab} />
     {tab === 'basic' ? <BasicInfoTab info={basicInfoOf(props.academicData)} />
@@ -1044,14 +1052,14 @@ function academicAddress(data: AcademicStudentDetail): string {
   return [data.postCode ? `(${data.postCode})` : '', data.address ?? ''].filter(Boolean).join(' ')
 }
 
-function AcademicStudentHeader({ data, action, note }: {
-  data: AcademicStudentDetail; action?: ReactNode; note?: ReactNode
+function AcademicStudentHeader({ data, action, note, asPage }: {
+  data: AcademicStudentDetail; action?: ReactNode; note?: ReactNode; asPage?: boolean
 }) {
   const address = academicAddress(data)
   return <>
     <header className="admin-page-head">
       <div className="admin-detail-id">
-        <h1 className="admin-page-title">{studentDisplayName(data.name, data.id, data.star)}</h1>
+        <DetailTitle asPage={asPage}>{studentDisplayName(data.name, data.id, data.star)}</DetailTitle>
         <span className={studentTypeClass(data.studentType)}>
           {data.studentType && <b>{data.studentType}</b>}{typeLabel(data.studentType)}
         </span>
@@ -1083,7 +1091,7 @@ function AcademicStudentHeader({ data, action, note }: {
   </>
 }
 
-function StudentDetailContent({ studentId, role, headerAction, initialTab, counselRequestId, academicData, profile }: StudentDetailViewProps & { academicData?: AcademicStudentDetail; profile?: StudentData }) {
+function StudentDetailContent({ studentId, role, headerAction, initialTab, counselRequestId, academicData, profile, asPage }: StudentDetailViewProps & { academicData?: AcademicStudentDetail; profile?: StudentData }) {
   useStore('dc_roadmap_changed')
   useStore('dc:counsel-updated')
   useStore('dc:diagnosis-updated')
@@ -1127,8 +1135,8 @@ function StudentDetailContent({ studentId, role, headerAction, initialTab, couns
           <header className="admin-page-head">
             <div className="admin-detail-id">
               <div>
-                <h1 className="admin-page-title">{studentDisplayName(roster.name, roster.id, roster.star)}</h1>
-                <p className="admin-page-desc">
+                <DetailTitle asPage={asPage}>{studentDisplayName(roster.name, roster.id, roster.star)}</DetailTitle>
+                <p className="admin-page-meta">
                   {roster.major} · {roster.grade}학년 · 학번 {roster.studentNo}
                   {roster.gpa && ` · GPA ${roster.gpa} · ${roster.language}`}
                 </p>
@@ -1190,10 +1198,10 @@ function StudentDetailContent({ studentId, role, headerAction, initialTab, couns
 
   return (
     <div className="sdv">
-      {academicData ? <AcademicStudentHeader data={academicData} action={headerAction} note={note} /> : <>
+      {academicData ? <AcademicStudentHeader data={academicData} action={headerAction} note={note} asPage={asPage} /> : <>
       <header className="admin-page-head">
         <div className="admin-detail-id">
-          <h1 className="admin-page-title">{studentDisplayName(student.name, student.id)}</h1>
+          <DetailTitle asPage={asPage}>{studentDisplayName(student.name, student.id)}</DetailTitle>
           {note}
         </div>
         {headerAction}

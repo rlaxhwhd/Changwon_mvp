@@ -19,10 +19,7 @@ export default function ResumeConsultRequest() {
   // 자소서 카드 「컨설턴트 컨설팅 보기」(view=last) — 결과 보기 전용 화면이다. 신청 폼·결과 보기 버튼 없이
   // 자소서 전체·지난 신청·가장 최근 결과만 보인다(2026-12-03 사용자 지시).
   const wantLast = params.get('view') === 'last'
-  usePageHead(
-    wantLast ? '컨설턴트 컨설팅 결과' : '컨설턴트 컨설팅 신청',
-    wantLast ? '진로취업상담사의 자소서 컨설팅 결과를 확인합니다.' : '진로취업상담사 한 분을 골라 자소서 컨설팅을 신청합니다.',
-  )
+  usePageHead(wantLast ? '컨설턴트 컨설팅 결과' : '컨설턴트 컨설팅 신청')
   const navigate = useNavigate()
   useJobStore()
   const resume = getAllResumes().find(row => row.id === params.get('resumeId'))

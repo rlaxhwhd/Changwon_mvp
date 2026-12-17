@@ -2,6 +2,7 @@ import { useRef, useState } from 'react'
 import { LuChartNoAxesColumn, LuDownload, LuFrown } from 'react-icons/lu'
 import { Link } from 'react-router-dom'
 import EmptyState from '../components/EmptyState'
+import { PageTitle } from '../components/PageCrumb'
 import { getJournalRows, getJournalSummary } from '../data/counselJournals'
 import { getActiveCounselor } from '../data/counselors'
 import { defaultStatsRange, DIAG_TYPE_OPTIONS, getCounselStats, toStatsRows } from '../data/counselStats'
@@ -82,13 +83,7 @@ export default function CounselStats() {
     <div className="admin-page">
       <header className="admin-page-head">
         <div>
-          <h1 className="admin-page-title">상담 통계</h1>
-          <p className="admin-page-desc">
-            {scope === 'mine' ? `${counselor.name} 상담사의 ${myType} 상담` : '전 상담사 상담'} 실적을 집계합니다.
-          </p>
-          <p className="admin-field-hint">
-            완료율·취소율의 모수는 <strong>기간 내 신청 건</strong>입니다. 상담일이 아닌 신청일 기준으로 묶입니다.
-          </p>
+          <PageTitle>상담 통계</PageTitle>
         </div>
         <button type="button" className="admin-btn admin-btn-ghost" onClick={download} disabled={totals.requested === 0}>
           <LuDownload /> 엑셀 내려받기

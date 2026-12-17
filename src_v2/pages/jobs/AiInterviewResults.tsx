@@ -9,7 +9,7 @@ import './JobsWorkspace.css'
 
 // DeepResume 응시내역 화면(IFRAME). 면접 영상은 Deep 에만 있어 여기서 본다 — 결과표는 우리 화면(AiInterviewResult)이다.
 export default function AiInterviewResults() {
-  usePageHead('AI 인터뷰 영상', 'DeepResume 응시내역에서 면접 영상과 결과를 확인합니다.')
+  usePageHead('AI 인터뷰 영상')
   const navigate = useNavigate()
   // 티켓은 한 번만 쓸 수 있다 — 다시 열 때마다(attempt) 새 주소를 받는다.
   const [attempt, setAttempt] = useState(0)

@@ -7,8 +7,9 @@
 // ─────────────────────────────────────────────────────────────────────────────
 import { useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { LuBriefcase, LuDownload, LuInfo } from 'react-icons/lu'
+import { LuBriefcase, LuDownload } from 'react-icons/lu'
 import EmptyState from '../components/EmptyState'
+import { PageTitle } from '../components/PageCrumb'
 import { getRecommendedJobs, summarizeJob } from '../data/jobApplications'
 import { fetchJobApplicantCsv } from '../data/jobApplicationExport'
 import { jobDdayLabel } from '../data/jobsSource'
@@ -68,8 +69,8 @@ export default function JobApplicantsList() {
     <div className="admin-page">
       <header className="admin-page-head">
         <div>
-          <h1 className="admin-page-title">추천채용 지원자관리</h1>
-          <p className="admin-page-desc">
+          <PageTitle>추천채용 지원자관리</PageTitle>
+          <p className="admin-page-meta">
             추천채용 공고 {jobs.length}건 · 누적 지원 {totalApplicants}명
           </p>
         </div>
@@ -87,11 +88,6 @@ export default function JobApplicantsList() {
 
       {error && <p className="admin-form-error" role="alert">{error}</p>}
 
-      <div className="admin-editor-hint">
-        <LuInfo />
-        교내 공고 중 <strong>채용유형이 «추천채용»</strong>인 공고만 지원 접수를 받습니다.
-        일반공고·외부공고는 학생이 지원 링크로 직접 지원하므로 여기에 나타나지 않습니다.
-      </div>
 
       <section className="admin-card">
         {rows.length === 0 ? (
