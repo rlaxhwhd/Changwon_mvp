@@ -153,7 +153,23 @@
 
 .de-access-notice i { color: var(--color-primary); }
 
-/* 학생상담센터 연계 유형(T5) 안내 — 진단 권한 패널과 같은 틀에 문안과 예/아니오를 둔다. */
+/* 학생상담센터 연계 유형(T5) 안내 — 들어오면 레이어 팝업(Modal)으로 뜨고, 페이지에는 다시 열기 한 줄만 남는다.
+   .pcg-body 는 비교과 카드(ProgramCardGrid.css)와 이름이 겹쳐 그 화면을 거쳐 오면 카드 여백이 붙는다 — .pcg 안에서 되돌린다. */
+.pcg-bar { align-items: center; }
+.pcg-bar span { flex: 1; }
+.pcg-bar .pcg-btn { min-height: 34px; flex-shrink: 0; }
+
+.pcg-heading {
+  margin-bottom: 12px;
+  color: var(--color-navy);
+  font-size: var(--fs-card);
+  font-weight: 800;
+}
+
+.pcg > .pcg-body { display: block; padding: 0; }
+
+.pcg > .de-access-notice { margin-top: 14px; }
+
 .pcg-body {
   color: var(--color-text-sub);
   font-size: var(--fs-body);
