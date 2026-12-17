@@ -60,5 +60,15 @@
 {"id":"f04","type":"fixed","kind":"roadmap","category":"AI 코멘트","route":"RAG","q":"로드맵 검토 코멘트 근거 강점 보완 실행 과제 자료 부족","gold":[]},
 {"id":"f05","type":"fixed","kind":"counsel","category":"상담일지","route":"RAG","q":"진로취업 상담일지 상담 요약 정성진단 해석 주요 상담내용 후속 상담 계획","gold":[]},
 {"id":"f06","type":"fixed","kind":"roadmap","category":"로드맵 생성","route":"RAG","q":"로드맵 생성 IAP CORE GROWTH 3축 15칸 목표 직무 백엔드 개발자","gold":[]},
-{"id":"f07","type":"fixed","kind":"roadmap","category":"AI 추천직무","route":"RAG","q":"AI 추천직무 근거 자료 적합도 산정 기준 직무 5개","gold":[]}
+{"id":"f07","type":"fixed","kind":"roadmap","category":"AI 추천직무","route":"RAG","q":"AI 추천직무 근거 자료 적합도 산정 기준 직무 5개","gold":[]},
+{"id":"x01","type":"fixed","kind":"diagnosis","category":"AI 코멘트(유형)","route":"RAG","q":"진단 결과 해석 근거 강점 보완 실행 과제 자료 부족 C-CORE C1 T1 진로탐색형","gold":["type-t1"]},
+{"id":"x02","type":"fixed","kind":"diagnosis","category":"AI 코멘트(유형)","route":"RAG","q":"진단 결과 해석 근거 강점 보완 실행 과제 자료 부족 C-CORE C2 T2 진로설정형","gold":["type-t2"]},
+{"id":"x03","type":"fixed","kind":"diagnosis","category":"AI 코멘트(유형)","route":"RAG","q":"진단 결과 해석 근거 강점 보완 실행 과제 자료 부족 C-CORE C3 T3 역량성장형","gold":["type-t3"]},
+{"id":"x04","type":"fixed","kind":"diagnosis","category":"AI 코멘트(유형)","route":"RAG","q":"진단 결과 해석 근거 강점 보완 실행 과제 자료 부족 C-CORE C4 T4 취업준비형","gold":["type-t4"]},
+{"id":"x05","type":"fixed","kind":"diagnosis","category":"AI 코멘트(유형)","route":"RAG","q":"진단 결과 해석 근거 강점 보완 실행 과제 자료 부족 C-CORE C6 T6 우수인재형","gold":["type-t6"]},
+{"id":"x06","type":"fixed","kind":"comprehensive","category":"AI 코멘트(유형)","route":"RAG","q":"종합 진로취업 코멘트 근거 강점 보완 실행 과제 자료 부족 C-CORE C4 T4 취업준비형 목표 직무 품질관리 엔지니어","gold":["type-t4"]},
+{"id":"x07","type":"fixed","kind":"roadmap","category":"AI 코멘트(유형)","route":"RAG","q":"로드맵 검토 코멘트 근거 강점 보완 실행 과제 자료 부족 C-CORE C2 T2 진로설정형 목표 직무 백엔드 개발자","gold":["type-t2"]},
+{"id":"x08","type":"fixed","kind":"roadmap","category":"AI 코멘트(유형)","route":"RAG","q":"로드맵 검토 코멘트 근거 강점 보완 실행 과제 자료 부족 C-CORE C3 T3 역량성장형 목표 직무 데이터 분석가","gold":["type-t3"]},
+{"id":"x09","type":"fixed","kind":"comprehensive","category":"AI 코멘트(유형)","route":"RAG","q":"종합 진로취업 코멘트 근거 강점 보완 실행 과제 자료 부족 C-CORE C6 T6 우수인재형 목표 직무 반도체 공정 엔지니어","gold":["type-t6"]},
+{"id":"x10","type":"fixed","kind":"comprehensive","category":"AI 코멘트(유형)","route":"RAG","q":"종합 진로취업 코멘트 근거 강점 보완 실행 과제 자료 부족 C-CORE C1 T1 진로탐색형","gold":["type-t1"]}
 ]

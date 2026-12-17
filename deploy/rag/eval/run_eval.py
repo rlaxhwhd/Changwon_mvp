@@ -174,6 +174,9 @@ def main():
         'unanswerableReturningDocs': sum(1 for r in unanswerable if r['top']), 'unanswerable': len(unanswerable),
         'staffDocsInStudentChat': sum(len(r['staffLeak']) for r in rows),
         'fixedQueriesEmpty': [r['id'] for r in fixed if not r['top']],
+        # AI 코멘트 질의에 유형·검사 코드를 붙였을 때 그 유형 문서가 3위 안에 드는가
+        'fixedGoldHit@3': f"{sum(1 for r in fixed if r.get('gold') and r['rank'])}/{sum(1 for r in fixed if r.get('gold'))}",
+        'fixedTop': {r['id']: [d for d, _ in r['top']] for r in fixed},
         'goldBestScoreMin': min((r['best'] for r in answerable), default=None),
         'unanswerableBestScoreMax': max((r['best'] for r in unanswerable), default=None),
         'queryMsP50': round(sorted(latencies)[len(latencies) // 2], 1),

@@ -13,10 +13,19 @@ def headers():
     return {'X-Rag-Key': Path(settings.rag_key_file).read_text().strip()}
 
 
+KNOWLEDGE_ORIGIN = '드림캐치 업무 기준'
+
+
 def sources(payload):
-    return [{'id': f'R{i + 1}', 'kind': 'knowledge', 'title': doc['title'],
-             'url': '', 'snippet': doc['text'], 'origin': doc['source'], 'version': doc['version']}
+    # 작성 근거 파일·절(doc['source'])은 corpus 관리용이다. 화면에는 내부 파일 경로를 내보내지 않는다.
+    return [{'id': f'R{i + 1}', 'kind': 'knowledge', 'title': doc['title'], 'documentId': doc['id'],
+             'url': '', 'snippet': doc['text'], 'origin': KNOWLEDGE_ORIGIN, 'version': doc['version']}
             for i, doc in enumerate(payload['documents'])]
+
+
+def public_sources(items):
+    """Saved comments from before the label change still hold file paths in origin."""
+    return [{**item, 'origin': KNOWLEDGE_ORIGIN} if item.get('kind') == 'knowledge' else item for item in items or []]
 
 
 async def search(query: str, kind: str = 'chat'):

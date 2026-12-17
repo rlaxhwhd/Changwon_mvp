@@ -126,13 +126,29 @@ def context_for(conn, user, body: CommentRequest):
     return jsonable_encoder(context)
 
 
+FOLLOW_UP_TERMS = {'c1': 'C1 T1 진로탐색형', 'c2': 'C2 T2 진로설정형', 'c3': 'C3 T3 역량성장형',
+                   'c4': 'C4 T4 취업준비형', 'c6': 'C6 T6 우수인재형'}
+
+
+def retrieval_terms(context):
+    """Non-personal codes (test·type·target role) so each comment gets the matching guidance documents."""
+    tests = [item.get('testId') for item in context.get('diagnoses', [])]
+    terms = ['C-CORE'] if 'ccore' in tests else []
+    terms += [FOLLOW_UP_TERMS[test] for test in tests if test in FOLLOW_UP_TERMS]
+    role = ((context.get('roadmap') or {}).get('targetRole') or '').strip()
+    if role:
+        terms.append('목표 직무 ' + role[:40])
+    return ' '.join(terms)
+
+
 async def generate_comment(body: CommentRequest, context, progress):
     started = time.monotonic()
     labels = {'diagnosis': '진단 결과 해석', 'counsel': '진로취업 상담 코멘트',
               'comprehensive': '종합 진로취업 코멘트', 'roadmap': '로드맵 검토 코멘트'}
     await progress('권한이 확인된 자료와 관련 근거를 검토하고 있어요.')
-    # Retrieval queries contain the task and generic headings, never personal records.
-    sources = await rag.retrieve(labels[body.kind] + ' 근거 강점 보완 실행 과제 자료 부족', body.kind)
+    # Retrieval queries contain the task, generic headings and codes, never personal records.
+    query = labels[body.kind] + ' 근거 강점 보완 실행 과제 자료 부족 ' + retrieval_terms(context)
+    sources = await rag.retrieve(query.strip(), body.kind)
     if not sources:
         raise WebToolError('관련 근거 자료를 찾지 못했습니다. 자료를 확인한 후 다시 시도해 주세요.')
     notices = ['자동 저장된 AI 검토용 초안입니다. 상담사의 확정 의견과 구분해 참고해 주세요.']
@@ -320,7 +336,8 @@ def counselor_view_only(body, user):
 
 
 def saved_dto(row, context):
-    return {**row['metadata'], 'text': row['body'], 'commentId': row['id'],
+    return {**row['metadata'], 'sources': rag.public_sources(row['metadata'].get('sources')),
+            'text': row['body'], 'commentId': row['id'],
             'savedAt': row['created_at'].isoformat(), 'stale': row['metadata'].get('publicContextHash', row['input_hash']) != context_hash(context)}
 
 
