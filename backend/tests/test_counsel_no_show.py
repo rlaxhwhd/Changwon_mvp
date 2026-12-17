@@ -57,6 +57,17 @@ def test_students_cannot_mark_no_show(client):
     assert refused.status_code == 403
 
 
+def test_a_counselor_cancels_a_confirmed_counsel_with_a_reason(client):
+    """확정 건도 상담사가 취소한다(2026-12-17 화면에 「상담 취소」 추가) — 사유는 필수다."""
+    path, confirmed = apply_and_confirm(client, 15)
+    assert client.post(path + '/cancel', headers=headers('career_kim'),
+                       json={'expectedVersion': confirmed['version'], 'reason': '  '}).status_code == 422
+    cancelled = client.post(path + '/cancel', headers=headers('career_kim'),
+                            json={'expectedVersion': confirmed['version'], 'reason': '상담사 일정 변경으로 취소합니다.'})
+    assert cancelled.status_code == 200, cancelled.text
+    assert cancelled.json()['status'] == '취소'
+
+
 def test_a_student_cancels_any_time_before_the_slot_but_not_after_it_starts(client, db):
     path, confirmed = apply_and_confirm(client, 13)
     # 예약일이 내일이어도 취소된다 — 옛 '상담 3일 전' 제한은 없어졌다.
