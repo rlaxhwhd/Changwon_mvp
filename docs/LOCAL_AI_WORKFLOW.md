@@ -1,5 +1,13 @@
 # 로컬 개발과 CentOS 배포
 
+## 2026-12-17 T5 안내 팝업·확정 상담 취소 웹 배포 완료
+
+- 원격 dev `281f551`까지 새 3커밋(`52740ef`, `b1fdc2e`, `281f551`)을 깨끗한 Git 아카이브로 고정해 웹 `counsel-guide-20261217`을 서버에 배포했다. 학생상담센터 T5 안내를 레이어 팝업으로 표시하고 C-CORE 재진단 요청이 있으면 자동 표시하지 않으며, 상담 신청함에서 기존 API를 이용해 확정 상담도 사유와 함께 취소할 수 있게 한다. 제품 API/SQL/의존성 변경은 없고 추가 백엔드 파일은 기존 취소 동작의 회귀 시험이다.
+- 타입/Vite 빌드를 통과한 동일 웹을 로컬 Docker에 반영하고 `npm run docker:up -- --no-build`로 DB 백업 `local-before-migrate-20261217011142512.dump`·210 no-op·정상 기동을 확인했다. 화면·기능 시험은 기존 사용자 요청대로 생략했다.
+- 서버는 웹만 교체하고 API `referral-20261216`·DB210 및 다른 모든 컨테이너 이미지를 유지했다. 서버 API91파일·210 원장/SQL 체크섬은 릴리스 원본과 같으며, 로컬/서버 8구역 원본 구조 SHA256 `945288c3640ae305e7571b4b4e45f5e42eee669717289e9c743f7cc3004387b3`가 일치했다. 신규 마이그레이션·DB 쓰기·데이터 이관은 하지 않았다.
+- 서버 API/웹/DB/RAG/LLM healthy, nginx 문법·실제 Plus 두 경로·admin/v2/plus HTML SHA를 확인했다. 호스트 nginx template·RAG compose·복제 env·03:30 cron은 바이트 그대로이며 crond active다. 제한 권한 비교 파일을 읽는 보조 컨테이너의 실행 역할 오류는 root 읽기 전용 비교로 바로잡았고 운영 권한이나 파일 모드는 완화하지 않았다. Atlas 도구 미제공으로 공유 기억 조회·저장은 미수행이다.
+- compose/template 원본·원본/구조 audit·산출물은 `/opt/dreamcatch/ai/counsel-guide-20261217/`. 웹 archive SHA256 `e88efd59c82a5e9001479c35ff998cfce7c48ec3bbd4e79014934ddf54f7fd3f`, 서버 웹 image `1156354955e4`. 복구는 보존 compose의 웹 `referral-20261216`을 사용한다. 서버 이미지 정리·즉시 원천 수집·서버 종료는 하지 않았다.
+
 ## 2026-12-16 학생상담센터 연계 의뢰서·동의 API/웹/DB 배포 완료
 
 - 원격 dev `869cbad`를 깨끗한 Git 아카이브로 고정해 API/웹 `referral-20261216`을 서버에 배포했다. 연계 전 의뢰서 작성·학생 동의·서명 확인, 학생 정보 스냅샷, 보낸/받은 상담사만 의뢰서 열람, 기존 연계 상태 전이를 포함한다. `.ai/handoff-db/0039-psych-referral-consent-form/architecture-review.md`의 `ASTRA_APPROVED` revision 2와 기존 구현 검증 기록을 확인했으며 이번에는 화면/기능 시험을 반복하지 않았다.
