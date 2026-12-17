@@ -11,6 +11,13 @@ import release
 
 
 class ReleaseSafety(unittest.TestCase):
+    def test_runtime_identity_across_docker_image_stores(self):
+        old = {'Id': 'config-digest', 'Config': {'User': '10001'}, 'RootFS': {'Layers': ['a']}}
+        desktop = {**old, 'Id': 'manifest-digest'}
+        self.assertEqual(release.image_runtime_hash(old), release.image_runtime_hash(desktop))
+        desktop['RootFS'] = {'Layers': ['different']}
+        self.assertNotEqual(release.image_runtime_hash(old), release.image_runtime_hash(desktop))
+
     def test_path_and_tag_injection(self):
         for name in ('../outside-20261217', 'x;shutdown-20261217', 'x-20261217/../../x', 'latest'):
             with self.assertRaises(RuntimeError):
@@ -81,6 +88,37 @@ class ReleaseSafety(unittest.TestCase):
                 with self.assertRaisesRegex(RuntimeError, 'Concurrent compose'):
                     server.deploy()
                 run.assert_not_called()
+
+    def test_rag_verification_rejects_wrong_index_or_source(self):
+        with tempfile.TemporaryDirectory() as directory:
+            server = object.__new__(release.Server)
+            server.path = Path(directory)
+            server.m = {'ragFiles': {'service.py': 's'}, 'corpusVersion': 'v', 'documentCount': 60}
+            result = {'files': {'service.py': 's'}, 'health': {'ready': True, 'version': 'v', 'documents': 60}, 'points': 61}
+            server.run = lambda _: json.dumps(result)
+            server.verify_rag()
+            result['health']['version'] = 'old'
+            with self.assertRaisesRegex(RuntimeError, 'version'):
+                server.verify_rag()
+            result['health']['version'] = 'v'
+            result['health']['ready'] = False
+            with self.assertRaisesRegex(RuntimeError, 'not ready'):
+                server.verify_rag()
+            result['files']['service.py'] = 'tampered'
+            with self.assertRaisesRegex(RuntimeError, 'source mismatch'):
+                server.verify_rag()
+
+    def test_changed_rag_dependencies_block_build(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory)
+            (path / 'source').mkdir()
+            manifest = {'stages': [], 'name': 'fixture-20261217', 'components': ['rag'],
+                        'sourceHash': release.tree_hash(path / 'source'),
+                        'base': {'rag': 'dreamcatch-rag:base'}, 'ragFiles': {'requirements.txt': 'expected'}}
+            with patch.object(release, 'command', return_value='different') as docker:
+                with self.assertRaisesRegex(RuntimeError, 'dependencies changed'):
+                    release.build(path, manifest)
+                self.assertEqual(docker.call_count, 1)  # Read-only runtime inspection; no build/save.
 
 
 if __name__ == '__main__':

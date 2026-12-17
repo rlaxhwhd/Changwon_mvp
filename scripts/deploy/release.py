@@ -26,7 +26,8 @@ ROOT = TOOLS.parents[1]
 WORKSPACE = ROOT / '_workspace'
 HELPERS = ('audit.py', 'canonical_schema.py', 'compare_release.py')
 SAFE_TAG = re.compile(r'[a-z0-9][a-z0-9._-]*-20\d{6}\Z')
-SAFE_IMAGE = re.compile(r'dreamcatch-(?:api|web):[a-zA-Z0-9][a-zA-Z0-9._-]*\Z')
+SAFE_IMAGE = re.compile(r'dreamcatch-(?:api|web|rag):[a-zA-Z0-9][a-zA-Z0-9._-]*\Z')
+COMPONENTS = ('web', 'api', 'web,api', 'rag', 'api,rag', 'web,api,rag')
 CONFIGS = {
     'compose.before': '/opt/dreamcatch/compose.yaml',
     'nginx.before': '/opt/dreamcatch/nginx.conf.template',
@@ -46,6 +47,13 @@ def require(condition, message):
 def sha(path):
     with Path(path).open('rb') as f:
         return hashlib.file_digest(f, 'sha256').hexdigest()
+
+
+def image_runtime_hash(info):
+    # Docker Desktop's containerd store may report a manifest ID while classic
+    # CentOS Docker reports the config ID for the SAME docker-save archive.
+    return hashlib.sha256(json.dumps({'config': info['Config'], 'rootfs': info['RootFS']},
+                                    sort_keys=True, separators=(',', ':')).encode()).hexdigest()
 
 
 def read(path):
@@ -117,6 +125,10 @@ def prepare(args, path):
     for kind, image in [('api', args.api_base), ('web', args.web_base)]:
         require(bool(SAFE_IMAGE.fullmatch(image)) and image.startswith('dreamcatch-' + kind + ':'),
                 'Explicit, valid API/web base images are required.')
+    rag_base = getattr(args, 'rag_base', '')
+    if 'rag' in args.components.split(','):
+        require(bool(SAFE_IMAGE.fullmatch(rag_base)) and rag_base.startswith('dreamcatch-rag:'),
+                'Explicit RAG base image required.')
     ref = command(['git', 'rev-parse', '--verify', args.ref + '^{commit}'], capture=True)
     path.mkdir(parents=True)
     archive = path / 'source.tar'
@@ -132,9 +144,15 @@ def prepare(args, path):
         'apiFiles': file_hashes(source / 'backend/app', '*.py'),
         'migrations': file_hashes(source / 'backend/migrations', '*.sql'),
         'tools': {p.name: sha(p) for p in TOOLS.iterdir()
-                  if p.suffix == '.py' or p.name == 'Dockerfile.api'},
+                  if p.suffix == '.py' or p.name.startswith('Dockerfile.')},
         'archives': {}, 'stages': [],
     }
+    if rag_base:
+        manifest['base']['rag'] = rag_base
+        manifest['ragFiles'] = {n: hashlib.sha256((source / 'deploy/rag' / n).read_text(encoding='utf-8').encode()).hexdigest()
+                                for n in ('service.py', 'requirements.txt', 'corpus.json')}
+        manifest['corpusVersion'] = sha(source / 'deploy/rag/corpus.json')
+        manifest['documentCount'] = len(read(source / 'deploy/rag/corpus.json'))
     write(path / 'release.json', manifest)
     print('Prepared frozen commit', ref)
 
@@ -175,6 +193,21 @@ def build(path, manifest):
         with raw.open('rb') as i, gzip.open(path / 'api.tar.gz', 'wb', compresslevel=1) as o:
             shutil.copyfileobj(i, o, 1024 * 1024)
         manifest['archives']['api.tar.gz'] = sha(path / 'api.tar.gz')
+        raw.unlink()
+    if 'rag' in manifest['components']:
+        # Layer only when the runtime dependency contract matches the reviewed base.
+        expected = manifest['ragFiles']['requirements.txt']
+        actual = command(['docker', 'run', '--rm', '--entrypoint', 'python', manifest['base']['rag'], '-c',
+            "import hashlib,pathlib;print(hashlib.sha256(pathlib.Path('/service/requirements.txt').read_text().encode()).hexdigest())"], capture=True)
+        require(actual == expected, 'RAG dependencies changed; review a full runtime build first.')
+        command(['docker', 'build', '--build-arg', 'COMPANY_RAG_BASE=' + manifest['base']['rag'],
+                 '-f', str(TOOLS / 'Dockerfile.rag'), '-t', 'dreamcatch-rag:' + tag, 'deploy/rag'],
+                cwd=source, log=path / 'rag-build.log')
+        raw = path / 'rag.tar'
+        command(['docker', 'save', '-o', str(raw), 'dreamcatch-rag:' + tag])
+        with raw.open('rb') as i, gzip.open(path / 'rag.tar.gz', 'wb', compresslevel=1) as o:
+            shutil.copyfileobj(i, o, 1024 * 1024)
+        manifest['archives']['rag.tar.gz'] = sha(path / 'rag.tar.gz')
         raw.unlink()
     manifest['stages'].append('built')
     write(path / 'release.json', manifest)
@@ -256,7 +289,7 @@ class Server:
                      ' && chmod 600 ' + self.remote + '/' + name)
         for name in HELPERS:
             self.upload(TOOLS / name, 'tools/' + name)
-        for kind in ('api', 'web'):
+        for kind in self.m['base']:
             require(self.image(kind) == self.m['base'][kind], 'Current server base differs; re-prepare.')
         before = self.audit('preflight.json')
         # If API changes are selected, allow only API source drift, never ledger drift.
@@ -265,12 +298,37 @@ class Server:
             self.run('sha256sum ' + source).split()[0] for name, source in CONFIGS.items()}))
         print('Preflight PASS; exact migration ledger checked')
 
+    def fetch_bases(self):
+        """Recover pruned local company runtime tags, verified by image ID and archive SHA."""
+        for kind in self.m['components']:
+            if kind == 'web':
+                continue
+            image = self.m['base'][kind]
+            require(self.image(kind) == image, 'Server base changed during recovery.')
+            remote_info = json.loads(self.run('docker image inspect ' + image))[0]
+            archive = 'base-' + kind + '.tar.gz'
+            target = self.remote + '/' + archive
+            self.run('set -o pipefail; docker save ' + image + ' | gzip -1 > ' + target + ' && chmod 600 ' + target)
+            expected = self.run('sha256sum ' + target).split()[0]
+            self.sftp.get(target, str(self.path / archive))
+            require(sha(self.path / archive) == expected, 'Base archive SHA mismatch.')
+            command(['docker', 'load', '-i', str(self.path / archive)], log=self.path / ('base-' + kind + '-load.log'))
+            local_info = json.loads(command(['docker', 'image', 'inspect', image], capture=True))[0]
+            require(image_runtime_hash(local_info) == image_runtime_hash(remote_info),
+                    'Recovered base runtime configuration/layers mismatch.')
+            write(self.path / ('base-' + kind + '-verification.json'), {
+                'archiveSha256': expected, 'runtimeSha256': image_runtime_hash(remote_info),
+                'serverImageId': remote_info['Id'], 'localImageId': local_info['Id']})
+        print('Company runtime bases recovered with matching archive/configuration/layer hashes')
+
     def transfer(self):
         for name, expected in self.m['archives'].items():
             require(sha(self.path / name) == expected, 'Local archive changed.')
             self.upload(self.path / name, name)
         if 'api' in self.m['components']:
             self.run('docker load -i ' + self.remote + '/api.tar.gz')
+        if 'rag' in self.m['components']:
+            self.run('docker load -i ' + self.remote + '/rag.tar.gz')
         if 'web' in self.m['components']:
             self.run('mkdir -p ' + self.remote + '/web && tar -xzf ' + self.remote +
                 '/web-artifact.tar.gz -C ' + self.remote + '/web && cd ' + self.remote +
@@ -284,38 +342,59 @@ class Server:
         before = self.audit('activate-before.json')
         check_source(before, self.m, api='api' not in self.m['components'])
         require(before['schema_hash'] == local['schema_hash'], 'Local/server raw schema mismatch.')
-        p = '/opt/dreamcatch/compose.yaml'
-        body = self.text(p)
-        require(body == self.text(self.remote + '/compose.before'), 'Concurrent compose update.')
+        paths = {'compose.before': '/opt/dreamcatch/compose.yaml',
+                 'chatbot.before': '/opt/dreamcatch/compose.chatbot.yaml'}
+        bodies = {name: self.text(p) for name, p in paths.items()}
+        for name, body in bodies.items():
+            require(body == self.text(self.remote + '/' + name), 'Concurrent compose update.')
         for kind in self.m['components']:
             require(self.image(kind) == self.m['base'][kind], 'Concurrent image change.')
-            require(body.count(self.m['base'][kind]) == 1, 'Ambiguous compose image.')
-            body = body.replace(self.m['base'][kind], 'dreamcatch-' + kind + ':' + self.m['name'])
+            require(sum(body.count(self.m['base'][kind]) for body in bodies.values()) == 1, 'Ambiguous compose image.')
+            bodies = {n: b.replace(self.m['base'][kind], 'dreamcatch-' + kind + ':' + self.m['name']) for n, b in bodies.items()}
         if 'api' in self.m['components']:
             # No DB writes here. Migrations require their own approved operation.
             candidate = self.audit('candidate.json', candidate=True)
             check_source(candidate, self.m)
             require(candidate['schema_hash'] == before['schema_hash'], 'Candidate schema mismatch.')
-        temp = p + '.release-tmp'
-        with self.sftp.open(temp, 'w') as f:
-            f.write(body)
-        # Validate candidate compose before replacing the active file.
-        self.run('chmod --reference=' + p + ' ' + temp + ' && cd /opt/dreamcatch && docker compose -f ' +
-            temp + ' -f compose.chatbot.yaml config --quiet && mv ' + temp + ' ' + p +
-            ' && docker compose -f compose.yaml -f compose.chatbot.yaml up -d --no-deps --wait --wait-timeout 300 ' +
-            ' '.join(self.m['components']))
+        for name, p in paths.items():
+            with self.sftp.open(p + '.release-tmp', 'w') as f:
+                f.write(bodies[name])
+            self.run('chmod --reference=' + p + ' ' + p + '.release-tmp')
+        # Validate BOTH candidates before either active file changes.
+        self.run('cd /opt/dreamcatch && docker compose -f compose.yaml.release-tmp -f compose.chatbot.yaml.release-tmp config --quiet && '
+            'mv compose.yaml.release-tmp compose.yaml && mv compose.chatbot.yaml.release-tmp compose.chatbot.yaml')
+        if 'rag' in self.m['components']:
+            self.run('cd /opt/dreamcatch && docker compose -f compose.yaml -f compose.chatbot.yaml up -d --no-deps --wait --wait-timeout 900 rag')
+            self.verify_rag()
+        self.run('cd /opt/dreamcatch && docker compose -f compose.yaml -f compose.chatbot.yaml up -d --no-deps --wait --wait-timeout 300 ' +
+                 ' '.join(self.m['components']))
         print('Services switched and healthy')
+
+    def verify_rag(self):
+        code = "import hashlib,json,pathlib,httpx,service; p=pathlib.Path('/service'); print(json.dumps({'files':{n:hashlib.sha256((p/n).read_text().encode()).hexdigest() for n in ('service.py','requirements.txt','corpus.json')},'health':httpx.get('http://127.0.0.1:8090/healthz').json(),'collection':service.COLLECTION,'points':service.qdrant('POST','/collections/'+service.COLLECTION+'/points/count',json={'exact':True})['result']['count']}))"
+        result = json.loads(self.run('docker exec dreamcatch-company-rag-1 python -c ' + shlex.quote(code)))
+        require(result['files'] == self.m['ragFiles'], 'RAG source mismatch.')
+        require(result['health'].get('ready') is True, 'RAG index not ready.')
+        require(result['health'].get('version') == self.m['corpusVersion'], 'RAG index version mismatch.')
+        require(result['health'].get('documents') == self.m['documentCount'], 'RAG document count mismatch.')
+        require(result['points'] >= self.m['documentCount'], 'RAG index points missing.')
+        write(self.path / 'rag-health.json', result)
 
     def verify(self):
         for service in ('api', 'web', 'db', 'rag', 'llm-tunnel'):
             require(self.run('docker inspect dreamcatch-company-' + service +
                 '-1 --format "{{.State.Health.Status}}"').strip() == 'healthy', service + ' unhealthy')
-        for kind in ('api', 'web'):
+        for kind in self.m['base']:
             expected = 'dreamcatch-' + kind + ':' + self.m['name'] if kind in self.m['components'] else self.m['base'][kind]
             require(self.image(kind) == expected, 'Image drift: ' + kind)
         for name, source in CONFIGS.items():
-            if name != 'compose.before':
+            if name == 'chatbot.before' and 'rag' in self.m['components']:
+                expected = self.text(self.remote + '/' + name).replace(self.m['base']['rag'], 'dreamcatch-rag:' + self.m['name'])
+                require(self.text(source) == expected, 'Unexpected chatbot configuration change.')
+            elif name != 'compose.before':
                 self.run('cmp ' + source + ' ' + self.remote + '/' + name)
+        if 'rag' in self.m['components']:
+            self.verify_rag()
         self.run('docker exec dreamcatch-company-web-1 nginx -t')
         routes = self.run("docker exec dreamcatch-company-web-1 sh -c 'grep \"location.*plus\" /etc/nginx/conf.d/default.conf'")
         require('location = /plus' in routes and 'location /plus/' in routes, 'Missing Plus routes.')
@@ -330,12 +409,13 @@ class Server:
 
 def main():
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument('stage', choices=('prepare', 'build', 'local-audit', 'probe', 'transfer', 'deploy', 'verify'))
+    p.add_argument('stage', choices=('prepare', 'build', 'local-audit', 'probe', 'fetch-bases', 'transfer', 'deploy', 'verify'))
     p.add_argument('--name', required=True)
     p.add_argument('--ref', default='origin/dev')
-    p.add_argument('--components', choices=('web', 'api', 'web,api'), default='web')
+    p.add_argument('--components', choices=COMPONENTS, default='web')
     p.add_argument('--api-base', default='')
     p.add_argument('--web-base', default='')
+    p.add_argument('--rag-base', default='')
     p.add_argument('--audit-image', default='dreamcatch-api:local')
     p.add_argument('--host', default='192.168.0.250')
     p.add_argument('--port', type=int, default=3499)
@@ -351,12 +431,12 @@ def main():
         return
     manifest = read(path / 'release.json')
     require(manifest['name'] == args.name and manifest['format'] == 1, 'Invalid manifest.')
-    require(manifest['components'] in (['web'], ['api'], ['web', 'api']), 'Invalid components.')
-    for kind in ('api', 'web'):
+    require(','.join(manifest['components']) in COMPONENTS, 'Invalid components.')
+    for kind in manifest['base']:
         require(bool(SAFE_IMAGE.fullmatch(manifest['base'][kind])) and
                 manifest['base'][kind].startswith('dreamcatch-' + kind + ':'), 'Invalid base image.')
     require(all(sha(TOOLS / n) == h for n, h in manifest['tools'].items()), 'Shared tool changed since prepare; use a new bundle.')
-    prerequisites = {'transfer': 'probe', 'deploy': 'transfer', 'verify': 'deploy'}
+    prerequisites = {'fetch-bases': 'probe', 'transfer': 'probe', 'deploy': 'transfer', 'verify': 'deploy'}
     if args.stage in prerequisites:
         require(prerequisites[args.stage] in manifest['stages'], 'Previous stage incomplete.')
     if args.stage in ('transfer', 'deploy'):
@@ -371,7 +451,7 @@ def main():
         else:
             server = Server(args, path, manifest)
             try:
-                getattr(server, args.stage)()
+                getattr(server, args.stage.replace('-', '_'))()
                 manifest['stages'].append(args.stage)
                 write(path / 'release.json', manifest)
                 server.upload(path / 'release.json', 'release.json')

@@ -1,0 +1,4 @@
+ARG COMPANY_RAG_BASE
+FROM ${COMPANY_RAG_BASE}
+# release.py checks the dependency contract before reusing this runtime.
+COPY service.py corpus.json /service/

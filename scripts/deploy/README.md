@@ -14,9 +14,9 @@
 - 이 도구는 **DB 마이그레이션을 실행하지 않는다.** 새 SQL이 있으면 사전 점검/전환을 거부한다.
   DB가 포함된 릴리스는 Astra 승인·백업·쓰기 중지·정상 migration runner·예상 데이터 지문 대조를
   담당하는 공통 migration 단계를 검토·추가한 뒤 진행한다. 현재 runner는 SQL 집합이 같은
-  웹/API 릴리스만 지원한다. 이미 DB만 먼저 올렸어도 옛 API 이미지의 SQL 집합이 다르면 차단된다.
+  웹/API/RAG 릴리스만 지원한다. 이미 DB만 먼저 올렸어도 옛 API 이미지의 SQL 집합이 다르면 차단된다.
   이를 편법으로 우회하거나 별도 임시 Python을 양산하지 않는다.
-  RAG/새벽 복제·비밀 설정 변경 역시 일반 웹/API 교체와 별도 범위이며 필요 시 이 공통 도구에 검토된 기능을 추가한다.
+  RAG는 아래 공통 절차로 지원한다. 새벽 복제·비밀 설정 변경은 별도 범위이며 필요 시 공통 도구에 검토된 기능을 추가한다.
 - `probe` 등 원격 단계는 해당 작업에서 서버 배포를 명시적으로 지시받았을 때만 실행한다.
   자동으로 서버를 종료하거나 이미지를 삭제하지 않는다.
 
@@ -38,6 +38,22 @@ git fetch origin
 API도 바뀌면 prepare에 `--components web,api`를 사용한다. API만이면 `--components api`다.
 `local-audit`는 전체 카탈로그가 보이는 postgres 역할로 읽고, 서버 데이터는 로컬에 덮어쓰지 않는다.
 API 소스가 바뀌었으면 먼저 로컬 API 빌드/검증을 완료해야 전환 조건을 충족한다.
+
+### API와 RAG를 함께 배포
+
+`prepare --components api,rag --rag-base dreamcatch-rag:<서버의 현재 태그>`를 사용한다.
+기존 API/web base도 실제 서버 태그를 지정한다. RAG corpus/service/의존성 파일 해시와 corpus 버전을 manifest에 고정한다.
+로컬 보관 정책으로 회사 API 런타임이 없어졌다면 `prepare → probe → fetch-bases → build → local-audit → transfer → deploy → verify` 순서로 실행한다.
+`fetch-bases`는 서버 실행 이미지 태그·archive SHA256·런타임 설정/RootFS 레이어 해시를 대조해 로컬로 가져오며 서버 서비스/설정을 변경하지 않는다.
+Docker Desktop containerd와 CentOS classic 저장소는 같은 archive도 image ID 표현이 다를 수 있어 ID는 증거로 남기고 실제 설정/레이어로 동일성을 판정한다.
+배포별 Python을 만들지 않는다. 각 원격 단계의 인증 방식은 아래 예시와 같다.
+
+RAG는 회사 런타임을 재사용하되 requirements가 다르면 빌드를 차단한다. 의존성 변경은 별도 전체 런타임 검토가 필요하다.
+두 compose 후보를 함께 검증한 후 교체하고, RAG를 먼저 기동해 최대 900초 동안 색인을 기다린다.
+준비 상태·corpus 버전·소스·문서 수·포인트 수를 확인한 뒤 API를 기동한다.
+기존 Qdrant 컬렉션은 지우지 않는다. 색인 실패 시 성공으로 기록하지 않고, 두 보존 compose와 이전 이미지로 복구한다.
+`rag-health.json`에 최종 컬렉션/색인 정보를 남긴다. 검색 품질 평가는 `deploy/rag/eval/run_eval.py`의 동일 평가 세트를 사용하며
+ready/건강 상태 확인만으로 품질 향상을 주장하지 않는다.
 
 로컬 반영은 기존 `npm run docker:up` 절차를 유지한다. 이미 만든 웹을 반영하려면 기존 태그를
 `before-<이름>`으로 보호하고 `verify-<이름>`을 `dreamcatch-web:local`로 태그한 뒤

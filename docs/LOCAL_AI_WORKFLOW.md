@@ -22,6 +22,16 @@ Atlas 도구 미제공으로 공유 기억 조회·저장은 미수행이며 다
 일반 작업 폴더에도 쓰는 `-ArchivePython` 옵션은 날짜 폴더의 최상위 Python만 허용하고 경로 이탈·중첩 소스·Graphify 자료를 거부한다.
 PowerShell의 명시 선택/dry-run/보호 경로 시험과 `workspace:cleanup`을 통과했다. 서비스·공통 도구·소스 스냅샷·JSON 증거는 보존했다.
 
+## 2026-12-17 PROCESS 업무 지식·유형별 AI 코멘트 API/RAG 배포 완료
+
+- 원격 dev `4fde0ef`를 Git 아카이브로 고정해 API/RAG `rag-process-v2-20261217`을 서버에 배포했다. PROCESS 기준 교직원 문서13개·오래된 설명 수정, AI 코멘트 검색에 검사/유형/목표 직무 코드 추가, 근거의 내부 경로 대신 업무 기준 표기(기존 저장 코멘트 반환 포함)를 반영했다. 웹 `counsel-record-cancel-20261217`·DB210은 유지한다. 새 SQL·데이터 이관·서버 비밀 변경은 없다.
+- 공통 `scripts/deploy/release.py`에 api,rag 동시 배포·회사 런타임 복구·RAG 의존성 일치 검사·두 compose 후보 검증·RAG 준비 후 API 교체·색인/소스 검증을 추가했다. 별도 배포 Python은 만들지 않았다. 기존 SQL/구조 대조 차단과 설정 보존은 유지하며 안전성 시험8개를 통과했다. Graft는 새 공통 배포 Python을 색인하지 않아 수정 전후 trace가 no symbol을 반환했으며 원본/오프라인 시험으로 보완했다.
+- 첫 묶음 `rag-process-20261217`은 서버 classic Docker와 Desktop containerd의 image ID 표현 차이로 런타임 복구 단계에서 차단됐다. 서버 서비스 전환 전 실패였으며, 공통 도구를 archive SHA256 및 실제 Config/RootFS 레이어 해시 대조로 수정하고 ID는 증거로 보관하도록 했다. 새 묶음에서 prepare/probe/local-audit/fetch-bases/build/transfer/deploy/verify를 모두 통과했다. 실패 묶음과 로그는 성공으로 덮어쓰지 않았다.
+- 로컬 `npm run docker:up` 빌드·DB 백업 `local-before-migrate-20261217025311415.dump`·정상 기동을 확인했다. 같은 평가 코드/질문/임베딩 모델로 이전·신규 corpus를 비교했다. 학생 질문 hit@1 `0.925→0.925`, hit@3 `0.962→0.962`, 유형 문서 hit@3 `0/10→10/10`, 교직원 문서의 학생 검색 혼입0·빈 고정 질의0이다. 결과는 첫 묶음의 `baseline-evaluation.json`·`local-evaluation.json`에 남겼다. 이는 로컬 검색 평가이며 서버 생성 답변 품질/성능을 새로 측정한 수치가 아니다. 화면/기능 시험은 기존 사용자 지시대로 반복하지 않았다.
+- 서버 RAG ready: 문서60·포인트61·컬렉션 `dreamcatch_knowledge_40421092acaf`, corpus version `50bb69879e15851ab8437c6b2604196c876bc4539d272bfb3924808b6078e28f`. 로컬 corpus와 정규화한 파일 해시는 같고 줄바꿈 바이트 차이로 로컬 버전은 다르다. 기존 컬렉션 삭제는 수행하지 않는다. 서버 API91파일·SQL/원장210개·로컬/서버 원본 구조 일치, API/웹/DB/RAG/LLM healthy, nginx/실제 Plus 경로/crond 정상이다. RAG compose는 이미지 태그만 변경했으며 nginx·복제 env/runner/계정 registry·03:30 cron은 바이트 그대로다.
+- 서버 증거와 두 compose 복구본은 `/opt/dreamcatch/ai/rag-process-v2-20261217/`, 단계/해시는 로컬·서버 `release.json`에 남겼다. API archive `cb49fca2817c2d40610f6ba50793be7a49743d6e609ff938ffe803d6f15c3417`, RAG archive `31352a71372b92cb07593b8977320a4107d62cd3b391f4b2e143affe2359d21f`. 복구 시 두 보존 compose의 API `referral-20261216`·RAG `release-20261216`으로 되돌리며 DB210과 업무 기록은 유지한다. 서버 종료·이미지 정리·즉시 원천 복제는 하지 않았다. Atlas 도구 미제공으로 공유 기억 조회·저장은 미수행이다.
+- 최종 `workspace:cleanup`은 만료 묶음1,879파일·209,193,423바이트를 `D:\ProjectCleanup\Changwon_mvp-main\history-20261217-025904-4366897.zip`에 전체 SHA256 검증 보관 후 C에서 정리했다. 최신3개 묶음/DB 백업과 컨테이너 참조 이미지는 유지한다. 로컬의 구 API `referral-20261216` 태그는 보관 정책으로 다시 정리됐으며 향후 필요하면 공통 fetch-bases로 복구한다.
+
 ## 2026-12-17 상담기록 상세 확정 상담 취소 웹 배포 완료
 
 - 원격 dev `b27fe12`를 Git 아카이브로 고정해 공통 `scripts/deploy/release.py`의 prepare/build/local-audit/probe/transfer/deploy/verify 전 단계를 완료했다. 상담기록 상세에서도 신청함과 같은 기존 API로 확정 상담을 사유와 함께 취소한다. 배포별 Python 파일은 생성하지 않았다.
