@@ -22,6 +22,16 @@ Atlas 도구 미제공으로 공유 기억 조회·저장은 미수행이며 다
 일반 작업 폴더에도 쓰는 `-ArchivePython` 옵션은 날짜 폴더의 최상위 Python만 허용하고 경로 이탈·중첩 소스·Graphify 자료를 거부한다.
 PowerShell의 명시 선택/dry-run/보호 경로 시험과 `workspace:cleanup`을 통과했다. 서비스·공통 도구·소스 스냅샷·JSON 증거는 보존했다.
 
+## 2026-12-17 외부 채용공고·재응시 안내 API/웹 배포 및 서버 이미지 정리 완료
+
+- 원격 dev `7134fd6`까지 `285adaf` 진단관리 최신 재응시 요청일 표시/도구 모음 정리, `d26d7a9` T5 재진단 요청 전 추가 확인, `7134fd6` 학생·교직원 외부 공고의 공용 고용24 목록을 API/웹 `jobs-retake-v2-20261217`로 배포했다. RAG `rag-process-v2-20261217`·DB210·환경별 비밀은 유지한다. 신규 마이그레이션·업무 데이터 이관·원천 복제는 없다.
+- Astra `astra_roster_release` 정적 리뷰에서 요청일 조회를 ASTRA_APPROVED로 판정했다. 페이지 최대300행 확정 후에만 LATERAL/LIMIT1을 적용하며 기존 `diagnosis_retake_student_history(student_uid,id DESC)` 인덱스, 권한 범위와 단일 스냅샷을 유지한다. 새로운 nullable 키는 진단관리 응답에만 추가한다. 이 리뷰에서 실행계획이나 회귀 테스트를 실행하지는 않았다.
+- 첫 묶음 `jobs-retake-20261217`은 서버 docker load의 `max depth exceeded`로 중단됐고 서비스 전환 전이었다. 기존 API 베이스의125개 레이어에 새 레이어가 누적된 원인이므로 공통 도구에100개 이상 베이스의 런타임 통합을 추가했다. 호스트 비밀/데이터 마운트가 없는 새 컨테이너에서 export하고 원본 Config·OS·아키텍처 및 파일시스템 SHA256을 대조해 단일 레이어 베이스를 만들었다. VOLUME이 있으면 거부한다. 최종 API는5개 레이어로 서버 로드를 통과했다. 기존 실패 증거는 덮어쓰지 않고 새 v2 묶음으로 전 단계를 완료했다.
+- 로컬 `npm run docker:up` 빌드·DB 백업 `local-before-migrate-20261217045829447.dump`·정상 기동을 확인했다. 공통 도구 안전성 시험10개도 통과했다. 화면/기능/회귀 시험은 기존 사용자 생략 지시대로 반복하지 않았으며, Graft가 배포 도구를 색인하지 않아 수정 전후 trace no symbol을 원본과 오프라인 시험으로 보완했다.
+- 서버 API91파일·SQL/원장210개·로컬/서버 원본 구조가 일치하고 API/웹/DB/RAG/LLM healthy, nginx/실제 Plus 경로/HTML SHA/crond 정상이다. 호스트 nginx·RAG compose·복제 env/runner/계정 registry·03:30 cron은 바이트 그대로다. 증거/복구 compose는 `/opt/dreamcatch/ai/jobs-retake-v2-20261217/`, 웹 archive `1446b4d0e28e1b296f3f26430dbe42c9f1ae536203a64c6a3851788930fa54d3`, API archive `9e6174d9a2ef180cb35dc3823773d6dc50fa4f131ee7774dba003ae3067fbc90`. 복구는 이전 API `rag-process-v2-20261217`·웹 `counsel-record-cancel-20261217`로 되돌리며 DB210은 유지한다.
+- 사용자의 추가 요청에 따라 공통 image-plan/image-cleanup으로 사용하지 않는 API/web 태그63개를 정리했다. 생성 시각 기준 최신 미사용 백업 이미지 ID5개와 실행/중지 컨테이너 참조 이미지를 별도로 보호한다. DB/RAG/터널 등 인프라·volume·DB 백업·서버 복구 파일은 삭제하지 않았다. 삭제 전후 계획/ID/참조를 재확인하고 강제 삭제나 전체 prune은 쓰지 않았다. 정리 후 검증을 다시 통과했으며 전체 Docker 이미지 수는99개에서 새 배포를 거쳐38개가 됐다. 공유 레이어/인프라 때문에 이를 동일한 디스크 절약량으로 해석하지 않는다. 계획/삭제 결과는 로컬 묶음 JSON에 있다. Atlas 도구 미제공으로 공유 기억 조회·저장은 미수행이다.
+- 로컬 최종 정리도1,776파일·258,726,218바이트를 `D:\ProjectCleanup\Changwon_mvp-main\history-20261217-050909-5075623.zip`에 전 항목 SHA256 검증 보관 후 C에서 제거해 성공했다. 최신3개 묶음/DB 백업과 컨테이너 참조 이미지는 유지했다.
+
 ## 2026-12-17 PROCESS 업무 지식·유형별 AI 코멘트 API/RAG 배포 완료
 
 - 원격 dev `4fde0ef`를 Git 아카이브로 고정해 API/RAG `rag-process-v2-20261217`을 서버에 배포했다. PROCESS 기준 교직원 문서13개·오래된 설명 수정, AI 코멘트 검색에 검사/유형/목표 직무 코드 추가, 근거의 내부 경로 대신 업무 기준 표기(기존 저장 코멘트 반환 포함)를 반영했다. 웹 `counsel-record-cancel-20261217`·DB210은 유지한다. 새 SQL·데이터 이관·서버 비밀 변경은 없다.

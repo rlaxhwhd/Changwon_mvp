@@ -80,6 +80,17 @@ npm run workspace:cleanup
 
 ## 생성 파일과 정리
 
+서버 이미지 정리는 해당 작업에서 사용자가 명시적으로 요청한 경우에만 `image-plan → image-cleanup`을 실행한다.
+두 단계 모두 기존 서버 사전 점검(`probe`)을 통과한 묶음을 사용한다. API/web의 사용하지 않는 이미지 중 생성 시각이 최신인
+5개 이미지 ID를 백업으로 남기고, 실행·중지 컨테이너가 참조하는 이미지는 개수와 별개로 보호한다.
+DB/RAG/터널 등 인프라는 정리 대상이 아니다. 계획 이후 이미지/컨테이너가 바뀌면 중단하며, 삭제 직전에도 참조와 태그 ID를 다시 확인한다.
+강제 삭제·volume prune·전체 system prune은 사용하지 않는다. 계획/삭제 결과는 JSON으로 보관한다.
+태그 정리로 현재 이미지의 레이어 수는 줄어들지 않는다. API 베이스가 100개 이상의 레이어이면 빌드 단계에서
+host 데이터/비밀을 마운트하지 않은 새 컨테이너의 파일시스템을 내보내 단일 레이어 런타임을 만든다.
+원래 Config(환경·사용자·명령·healthcheck 등)와 아키텍처/OS를 그대로 유지하고 export SHA256·최종 Config를 대조한다.
+VOLUME이 선언된 베이스는 데이터 누락 위험 때문에 자동 통합을 거부한다. 근거는 manifest의 `flattenedApiBase`에 남긴다.
+이는 CentOS classic Docker의 `max depth exceeded`를 해결하기 위한 처리이며 현재 실행 컨테이너를 export하지 않는다.
+
 - `source.tar`, `source/`: 고정된 Git 원본과 빌드 입력. 작업 트리의 미커밋/미추적 파일을 포함하지 않는다.
 - `artifact/`, `web-artifact.tar.gz`, 선택적 `api.tar.gz`: 이미지 및 전송 산출물.
 - `release.json`, `*-structure.json`, `preflight.json`, 로그: 배포 입력·검증 증거. DB JSON은 행 내용 대신 hash/건수/구조만 기록한다.

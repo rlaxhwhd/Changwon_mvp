@@ -3,6 +3,7 @@ import argparse
 import json
 from pathlib import Path
 import subprocess
+import tarfile
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -11,6 +12,32 @@ import release
 
 
 class ReleaseSafety(unittest.TestCase):
+    def test_server_retention_protects_container_and_infrastructure_images(self):
+        images = [{'Id': str(n), 'Created': f'2026-12-{n:02}', 'RepoTags': [f'dreamcatch-api:release-{n}']}
+                  for n in range(1, 10)]
+        images += [{'Id': 'db', 'Created': '2020', 'RepoTags': ['postgres:old']}]
+        result = release.server_image_plan(images, {'1'})
+        self.assertEqual(result['keptBackupImages'], ['5', '6', '7', '8', '9'])
+        self.assertEqual({x['id'] for x in result['remove']}, {'2', '3', '4'})
+
+    def test_flat_archive_preserves_runtime_and_filesystem_digest(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory)
+            rootfs = path / 'root.tar'
+            with tarfile.open(rootfs, 'w'):
+                pass
+            config = {'Env': ['A=a$b'], 'User': '10001', 'Cmd': ['serve'],
+                      'Healthcheck': {'Test': ['CMD', 'check']}, 'Entrypoint': None, 'Volumes': None}
+            info = {'Architecture': 'amd64', 'Os': 'linux', 'Created': '2026-12-17T00:00:00Z', 'Config': config}
+            output = path / 'flat.tar'
+            digest = release.flattened_archive(rootfs, info, 'dreamcatch-api:fixture', output)
+            with tarfile.open(output) as archive:
+                manifest = json.load(archive.extractfile('manifest.json'))[0]
+                payload = json.load(archive.extractfile(manifest['Config']))
+                self.assertEqual(payload['config'], config)
+                self.assertEqual(payload['rootfs']['diff_ids'], ['sha256:' + digest])
+                self.assertEqual(archive.extractfile(manifest['Layers'][0]).read(), rootfs.read_bytes())
+
     def test_runtime_identity_across_docker_image_stores(self):
         old = {'Id': 'config-digest', 'Config': {'User': '10001'}, 'RootFS': {'Layers': ['a']}}
         desktop = {**old, 'Id': 'manifest-digest'}

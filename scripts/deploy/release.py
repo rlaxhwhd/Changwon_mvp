@@ -11,6 +11,7 @@ import contextlib
 import getpass
 import gzip
 import hashlib
+import io
 import json
 import os
 from pathlib import Path
@@ -54,6 +55,68 @@ def image_runtime_hash(info):
     # CentOS Docker reports the config ID for the SAME docker-save archive.
     return hashlib.sha256(json.dumps({'config': info['Config'], 'rootfs': info['RootFS']},
                                     sort_keys=True, separators=(',', ':')).encode()).hexdigest()
+
+
+def flattened_archive(rootfs, info, image, target):
+    """A classic Docker archive: exact exported filesystem and original runtime config."""
+    layer_hash = sha(rootfs)
+    config = {'architecture': info['Architecture'], 'os': info['Os'],
+              'created': info['Created'], 'config': info['Config'],
+              'rootfs': {'type': 'layers', 'diff_ids': ['sha256:' + layer_hash]},
+              'history': [{'created': info['Created'], 'created_by': 'verified company runtime flatten'}]}
+    payload = json.dumps(config, sort_keys=True, separators=(',', ':')).encode()
+    config_name = hashlib.sha256(payload).hexdigest() + '.json'
+    layer_name = layer_hash + '/layer.tar'
+    manifest = [{'Config': config_name, 'RepoTags': [image], 'Layers': [layer_name]}]
+    with tarfile.open(target, 'w') as archive:
+        for name, data in ((config_name, payload), ('manifest.json', json.dumps(manifest).encode())):
+            entry = tarfile.TarInfo(name)
+            entry.size = len(data)
+            archive.addfile(entry, io.BytesIO(data))
+        archive.add(rootfs, arcname=layer_name, recursive=False)
+    return layer_hash
+
+
+def api_build_base(path, manifest):
+    base = manifest['base']['api']
+    info = json.loads(command(['docker', 'image', 'inspect', base], capture=True))[0]
+    if len(info['RootFS']['Layers']) < 100:
+        return base
+    require(not info['Config'].get('Volumes'), 'Flattening an image with declared volumes requires explicit review.')
+    flat = 'dreamcatch-api:runtime-' + manifest['name']
+    rootfs = path / 'runtime-rootfs.tar'
+    cid = command(['docker', 'create', base], capture=True)
+    try:
+        # Never export a running service or a container with host secrets/data mounted.
+        command(['docker', 'export', '-o', str(rootfs), cid])
+    finally:
+        command(['docker', 'rm', cid], capture=True)
+    archive = path / 'flat-api-base.tar'
+    layer_hash = flattened_archive(rootfs, info, flat, archive)
+    command(['docker', 'load', '-i', str(archive)], log=path / 'flat-api-load.log')
+    actual = json.loads(command(['docker', 'image', 'inspect', flat], capture=True))[0]
+    require(actual['Config'] == info['Config'] and actual['Architecture'] == info['Architecture']
+            and actual['Os'] == info['Os'], 'Flattened runtime configuration mismatch.')
+    require(actual['RootFS']['Layers'] == ['sha256:' + layer_hash], 'Flattened filesystem mismatch.')
+    manifest['flattenedApiBase'] = {'image': flat, 'originalLayers': len(info['RootFS']['Layers']),
+        'rootfsSha256': layer_hash, 'archiveSha256': sha(archive), 'originalRuntimeSha256': image_runtime_hash(info)}
+    rootfs.unlink()
+    return flat
+
+
+def server_image_plan(images, used, keep=5):
+    """Keep five newest unused API/web image IDs in addition to all container references."""
+    candidates = []
+    for image in images:
+        refs = [ref for ref in image.get('RepoTags') or []
+                if re.fullmatch(r'dreamcatch-(?:api|web):[a-zA-Z0-9][a-zA-Z0-9._-]*', ref)]
+        if refs and image['Id'] not in used:
+            candidates.append((image['Created'], image['Id'], refs))
+    candidates.sort(reverse=True)
+    kept = {item[1] for item in candidates[:keep]}
+    return {'keep': keep, 'protectedContainerImages': sorted(used), 'keptBackupImages': sorted(kept),
+            'remove': [{'id': identifier, 'ref': ref} for _, identifier, refs in candidates
+                       if identifier not in kept for ref in refs]}
 
 
 def read(path):
@@ -185,7 +248,8 @@ def build(path, manifest):
         manifest['archives']['web-artifact.tar.gz'] = sha(path / 'web-artifact.tar.gz')
     if 'api' in manifest['components']:
         image = 'dreamcatch-api:' + tag
-        command(['docker', 'build', '--build-arg', 'COMPANY_API_BASE=' + manifest['base']['api'],
+        base = api_build_base(path, manifest)
+        command(['docker', 'build', '--build-arg', 'COMPANY_API_BASE=' + base,
                  '-f', str(TOOLS / 'Dockerfile.api'), '-t', image, 'backend'],
                 cwd=source, log=path / 'api-build.log')
         raw = path / 'api.tar'
@@ -270,6 +334,36 @@ class Server:
     def image(self, service):
         return self.run('docker inspect dreamcatch-company-' + service +
                         '-1 --format "{{.Config.Image}}"').strip()
+
+    def image_inventory(self):
+        ids = self.run('docker image ls -aq --no-trunc').split()
+        images = json.loads(self.run('docker image inspect ' + ' '.join(sorted(set(ids))))) if ids else []
+        containers = self.run('docker ps -aq --no-trunc').split()
+        used = {item['Image'] for item in json.loads(self.run('docker container inspect ' + ' '.join(containers)))} if containers else set()
+        return images, used
+
+    def image_plan(self):
+        images, used = self.image_inventory()
+        plan = server_image_plan(images, used)
+        write(self.path / 'server-image-plan.json', plan)
+        print('Unused API/web tags selected:', len(plan['remove']), '; keep newest 5 backup images plus container references')
+
+    def image_cleanup(self):
+        original = read(self.path / 'server-image-plan.json')
+        images, used = self.image_inventory()
+        current = server_image_plan(images, used)
+        require(current == original, 'Images/containers changed after cleanup plan; do not delete.')
+        removed = []
+        for item in current['remove']:
+            # Recheck all container references and immutable tag identity before each removal.
+            _, fresh_used = self.image_inventory()
+            require(item['id'] not in fresh_used, 'A container now references a selected image.')
+            require(self.run('docker image inspect ' + item['ref'] + ' --format "{{.Id}}"').strip() == item['id'],
+                    'Tag changed after cleanup plan.')
+            self.run('docker image rm --no-prune ' + item['ref'])
+            removed.append(item)
+            write(self.path / 'server-image-cleanup.json', {'removed': removed})
+        print('Removed unused API/web tags:', len(removed), '; running/stopped container images protected')
 
     def audit(self, filename, *, candidate=False, data=False):
         image = ('dreamcatch-api:' + self.m['name']) if candidate else self.m['base']['api']
@@ -409,7 +503,7 @@ class Server:
 
 def main():
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument('stage', choices=('prepare', 'build', 'local-audit', 'probe', 'fetch-bases', 'transfer', 'deploy', 'verify'))
+    p.add_argument('stage', choices=('prepare', 'build', 'local-audit', 'probe', 'fetch-bases', 'image-plan', 'image-cleanup', 'transfer', 'deploy', 'verify'))
     p.add_argument('--name', required=True)
     p.add_argument('--ref', default='origin/dev')
     p.add_argument('--components', choices=COMPONENTS, default='web')
@@ -436,7 +530,7 @@ def main():
         require(bool(SAFE_IMAGE.fullmatch(manifest['base'][kind])) and
                 manifest['base'][kind].startswith('dreamcatch-' + kind + ':'), 'Invalid base image.')
     require(all(sha(TOOLS / n) == h for n, h in manifest['tools'].items()), 'Shared tool changed since prepare; use a new bundle.')
-    prerequisites = {'fetch-bases': 'probe', 'transfer': 'probe', 'deploy': 'transfer', 'verify': 'deploy'}
+    prerequisites = {'fetch-bases': 'probe', 'image-plan': 'probe', 'image-cleanup': 'image-plan', 'transfer': 'probe', 'deploy': 'transfer', 'verify': 'deploy'}
     if args.stage in prerequisites:
         require(prerequisites[args.stage] in manifest['stages'], 'Previous stage incomplete.')
     if args.stage in ('transfer', 'deploy'):
