@@ -140,6 +140,8 @@ def test_student_program_status_menu_moved_under_programs(client):
     assert menus['stu-program-apply']['route']==menus['stu-program-apply.0']['route']=='/program'  # 143
     assert not menus['stu-mypage.1']['is_active']
     assert menus['stu-counsel']['label']=='학생상담센터'  # 144
+    assert [menus[f'stu-counsel.{i}']['label'] for i in (0,2,3)]==['진로취업 상담','교수 상담','상담현황']  # 211
+    assert not menus['stu-mypage.3']['is_active']  # 211 출석 기록 삭제
 
 
 def test_student_metadata_follows_student_role_menus(client):

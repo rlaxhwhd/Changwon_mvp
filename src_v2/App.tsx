@@ -60,6 +60,7 @@ import Portfolio from './pages/mypage/Portfolio'
 import MyApplications from './pages/mypage/MyApplications'
 import SubmittedPortfolio from './pages/mypage/SubmittedPortfolio'
 import CounselStatus from './pages/mypage/CounselStatus'
+import CareerRecords from './pages/CareerRecords'
 
 /** 옛 비교과 주소(/growth/program/*, /mypage/programs/*)의 나머지 경로를 /program 아래로 그대로 옮긴다. */
 function LegacyProgramRedirect() {
@@ -84,7 +85,7 @@ const router = createBrowserRouter(
 
         // AI 커리어 라운지
         { path: '/lounge', loader: studentPageLoader('programs', 'growth'), element: <AiLounge /> },
-        { path: '/records', element: <ComingSoon title="나의 활동 기록" /> },
+        { path: '/records', element: <CareerRecords /> },
 
         // STAR 트랙 (선발형) — 주 메뉴가 아니라 상단바 STAR 표식으로 들어온다
         { path: '/star', loader: studentPageLoader('growth'), element: <StarTrack /> },
@@ -181,7 +182,6 @@ const router = createBrowserRouter(
         // 신청 결과를 못 보면 신청 완료 안내가 잠긴 화면을 가리키게 된다.
         { path: '/counsel/record',    loader: studentPageLoader('counselRecords', 'counselors', 'professors'), element: <CounselStatus /> },
         { path: '/mypage/counsel',    element: <Navigate to="/counsel/record" replace /> },
-        { path: '/mypage/attendance', element: <ComingSoon title="출석 기록" /> },
         { path: '/mypage/mission',    element: <Navigate to="/growth/mission-log" replace /> },
       ],
     },

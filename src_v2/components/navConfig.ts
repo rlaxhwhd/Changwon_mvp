@@ -68,9 +68,13 @@ export const NAV_SECTIONS: NavSection[] = [
     basePaths: ['/counsel'],
     icon: 'message',
     children: [
-      { label: '진로취업상담', path: '/counsel/career', icon: 'fa-briefcase' },
-      { label: '지도교수상담', path: '/counsel/professor', icon: 'fa-user-tie' },
-      { label: '상담 현황', path: '/counsel/record', icon: 'fa-clipboard-list' },
+      // ★ 배열 순서 = DB 메뉴 코드(stu-counsel.N). 심리 두 칸(.1·.4)은 학생 권한이 없어(207) 안 보이지만 자리는 남긴다 —
+      //   빼면 교수 상담이 「상담 현황」 경로로 가는 식으로 한 칸씩 밀린다(2026-12-17).
+      { label: '진로취업 상담', path: '/counsel/career', icon: 'fa-briefcase' },
+      { label: '심리상담', path: '/counsel/psych', icon: 'fa-heart' },
+      { label: '교수 상담', path: '/counsel/professor', icon: 'fa-user-tie' },
+      { label: '상담현황', path: '/counsel/record', icon: 'fa-clipboard-list' },
+      { label: '심리검사 신청', path: '/counsel/psych-test', icon: 'fa-clipboard-check' },
     ],
   },
   {
@@ -152,8 +156,9 @@ export const NAV_SECTIONS: NavSection[] = [
       // stu-mypage.1 — 비교과 프로그램 하위로 옮겼다. 142 마이그레이션이 메뉴를 끈다(인덱스 자리만 유지).
       { label: '비교과프로그램 현황', path: '/mypage/programs', icon: 'fa-clipboard-list' },
       { label: '추천채용 지원 내역', path: '/mypage/applications', icon: 'fa-file-signature' },
-      { label: '출석 기록', path: '/mypage/attendance', icon: 'fa-calendar-check', comingSoon: true },
-      { label: '나의 활동 기록', path: '/records', icon: 'fa-clock-rotate-left', comingSoon: true },
+      // stu-mypage.3 — 출석 기록 화면은 삭제했다. 211 마이그레이션이 메뉴를 끈다(인덱스 자리만 유지).
+      { label: '출석 기록', path: '/mypage/attendance', icon: 'fa-calendar-check' },
+      { label: '나의 활동 기록', path: '/records', icon: 'fa-clock-rotate-left' },
     ],
   },
 ]
