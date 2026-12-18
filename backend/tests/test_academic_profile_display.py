@@ -25,7 +25,8 @@ DETAIL_COLUMNS_0025 = ['photo_file']
 MAJOR_COLUMNS = ['student_uid', 'major_seq', 'type_code', 'type_label', 'major_code', 'major_name', 'status_code',
                  'status_label']
 # 0025: 증명사진 프록시 경로 photoUrl 이 더해져 정확히 11키다(이 학생들은 사진 값이 없어 null).
-ACADEMIC_KEYS = {'mobile', 'email', 'postCode', 'address', 'homePhone', 'birthDate', 'admissionDate',
+# 2026-12-18(212): 주소·우편번호는 응답에서 빠졌다.
+ACADEMIC_KEYS = {'mobile', 'email', 'homePhone', 'birthDate', 'admissionDate',
                  'completedSemesters', 'graduationExpectedMonth', 'majors', 'photoUrl'}
 GROWTH_PROFILE_KEYS = {'name', 'studentNo', 'school', 'dept', 'grade', 'gpa', 'intro', 'version', 'email', 'phone',
                        'capabilities', 'targetCompany'}   # 0027: 학생이 직접 적은 목표 기업
@@ -134,7 +135,7 @@ def expected_majors(w):
 
 
 def expected_academic(w):
-    return {'mobile': w['mobile'], 'email': w['email'], 'postCode': w['post'], 'address': w['address'],
+    return {'mobile': w['mobile'], 'email': w['email'],
             'homePhone': w['tel'], 'birthDate': w['birth'].isoformat(), 'admissionDate': w['admission'].isoformat(),
             'completedSemesters': 6, 'graduationExpectedMonth': '2027-02', 'majors': expected_majors(w),
             'photoUrl': None}
@@ -144,11 +145,11 @@ def expected_academic(w):
 DETAIL_KEYS_BEFORE_0024 = {'quest', 'id', 'studentNo', 'name', 'major', 'star', 'collegeName', 'grade', 'academicLevel',
                            'status', 'sex', 'foreigner', 'graduationMonth', 'gpa', 'majorName', 'graduationExpectedMonth',
                            'studentType', 'diagnosisCount', 'counsels', 'programs', 'progress', 'hasRoadmap',
-                           'hasServiceProfile', 'mobile', 'email', 'postCode', 'address'}
+                           'hasServiceProfile', 'mobile', 'email'}
 DETAIL_KEYS_0024 = {'homePhone', 'birthDate', 'admissionDate', 'completedSemesters', 'majors'}
 DETAIL_KEYS_0025 = {'photoUrl'}
 
-EMPTY_ACADEMIC = {'mobile': None, 'email': None, 'postCode': None, 'address': None, 'homePhone': None,
+EMPTY_ACADEMIC = {'mobile': None, 'email': None, 'homePhone': None,
                   'birthDate': None, 'admissionDate': None, 'completedSemesters': None,
                   'graduationExpectedMonth': None, 'majors': [], 'photoUrl': None}
 
@@ -258,9 +259,10 @@ def test_academic_detail_contact_in_scope_only_and_list_export_unchanged(client,
     db.execute('SET LOCAL ROLE dc_app')
     for who in ('career_kim', w['prof']):
         detail = get(client, f"/academic-students/{w['s']}", who)
-        assert (detail['mobile'], detail['email'], detail['postCode'], detail['address']) == contact_strings(w)
+        assert (detail['mobile'], detail['email']) == contact_strings(w)[:2]
+        assert w['post'] not in str(detail) and w['address'] not in str(detail)
         blank = get(client, f"/academic-students/{w['s0']}", who)
-        assert (blank['mobile'], blank['email'], blank['postCode'], blank['address']) == (None, None, None, None)
+        assert (blank['mobile'], blank['email']) == (None, None)
     hidden = client.get(f"/api/v1/academic-students/{w['s']}", headers=headers(w['prof2']), params={'optional': True})
     assert hidden.status_code == 404 and not any(s in hidden.text for s in contact_strings(w))
     listing = get(client, f"/academic-students?q={w['x']}&pageSize=50", 'career_kim')
@@ -409,7 +411,8 @@ def test_0024_academic_detail_carries_new_fields_in_scope_only(client, db, w):
         assert set(detail) == DETAIL_KEYS_BEFORE_0024 | DETAIL_KEYS_0024 | DETAIL_KEYS_0025
         # 학생 본인 GET 과 같은 함수 — 같은 값이다. 0023 연락처·외국인 키는 그대로.
         assert {k: detail[k] for k in new_keys} == {k: expected_academic(w)[k] for k in new_keys}
-        assert (detail['mobile'], detail['email'], detail['postCode'], detail['address']) == contact_strings(w)
+        assert (detail['mobile'], detail['email']) == contact_strings(w)[:2]
+        assert w['post'] not in str(detail) and w['address'] not in str(detail)
         assert detail['foreigner'] is None and isinstance(detail['completedSemesters'], int)
         blank = get(client, f"/academic-students/{w['s0']}", who)
         assert set(blank) == set(detail)

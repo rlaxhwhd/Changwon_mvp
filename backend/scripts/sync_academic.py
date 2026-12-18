@@ -193,8 +193,12 @@ DC_METADATA_SQL = (
     + ','.join("'" + v + "'" for v in sorted({v for _, v in DC_VIEWS}))
     + ') ORDER BY OWNER,TABLE_NAME,COLUMN_ID'
 )
+# 2026-12-18 사용자 확정: 학생 주소·우편번호는 우리 DB에 두지 않는다(화면에서도 뺐다). 원천에서 읽지 않고 NULL 로 채운다 —
+# 사본 표의 열 구성·메타데이터 비교는 그대로 두고 값만 비운다.
+DC_REDACTED = {('INTRANET', 'DC_V_USR_INF'): frozenset(('POST', 'ADDR1'))}
 DC_DATA_SQL = {
-    (o, v): 'SELECT ' + ','.join('"' + r[3] + '"' for r in DC_COLUMNS if (r[0], r[1]) == (o, v))
+    (o, v): 'SELECT ' + ','.join(f'NULL AS "{r[3]}"' if r[3] in DC_REDACTED.get((o, v), ()) else '"' + r[3] + '"'
+                                 for r in DC_COLUMNS if (r[0], r[1]) == (o, v))
     + f' FROM "{o}"."{v}"@V_BRDB' for o, v in DC_VIEWS
 }
 LONG_VIEWS = {('REQUEST', 'DC_V_STU_SUGANG_INF')}

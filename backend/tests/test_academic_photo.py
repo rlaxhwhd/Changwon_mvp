@@ -29,7 +29,7 @@ MIB = 1024 * 1024
 DETAIL_COLUMNS = ['intg_uid', 'sex_code', 'academic_gpa', 'out_dt', 'foreigner_code', 'mobile', 'email',
                   'grad_exp_ym', 'isu_grade', 'curri_year', 'post_code', 'address',
                   'admission_date', 'completed_semesters', 'birth_date', 'home_phone']
-ACADEMIC_KEYS_0024 = {'mobile', 'email', 'postCode', 'address', 'homePhone', 'birthDate', 'admissionDate',
+ACADEMIC_KEYS_0024 = {'mobile', 'email', 'homePhone', 'birthDate', 'admissionDate',
                       'completedSemesters', 'graduationExpectedMonth', 'majors'}
 NOT_FOUND_ACADEMIC = '학사 학생정보가 없습니다.'
 NO_PHOTO = '사진이 없습니다.'
@@ -160,7 +160,7 @@ def test_owner_gets_photo_url_and_photo_others_are_denied_without_upstream(clien
         assert response.status_code == 200, response.text
         body = response.json()
         academic = (body['profile'] if 'profile' in body else body)['academic']
-        assert set(academic) == ACADEMIC_KEYS_0024 | {'photoUrl'} and len(academic) == 11
+        assert set(academic) == ACADEMIC_KEYS_0024 | {'photoUrl'} and len(academic) == 9   # 212: 주소 2키 제외
         assert academic['photoUrl'] == student_photo(w['s'])
         secrets_absent(response.text, w)
     # 다른 학생 404 · 범위 안 교직원 403(본인 전용) · 메뉴 없는 교직원 403 — 상류 0회.

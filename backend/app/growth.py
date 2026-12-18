@@ -69,7 +69,8 @@ def profile_row(conn, uid, lock=False):
                         + (' FOR UPDATE' if lock else ''), (uid,)).fetchone()
 
 
-ACADEMIC_PROFILE_KEYS = ('mobile', 'email', 'postCode', 'address', 'homePhone', 'birthDate', 'admissionDate',
+# 주소·우편번호는 2026-12-18 사용자 확정으로 뺐다 — 우리 DB에 복제하지 않는다(212).
+ACADEMIC_PROFILE_KEYS = ('mobile', 'email', 'homePhone', 'birthDate', 'admissionDate',
                          'completedSemesters', 'graduationExpectedMonth', 'majors')
 GRAD_EXP_YM = re.compile(r'\d{4}(0[1-9]|1[0-2])')
 
@@ -98,7 +99,7 @@ def academic_contact(conn, uid):
     두 뷰를 한 스냅샷으로 읽어 sync 공개와 엇갈린 조합이 나오지 않는다. 학사 행이 없으면 None.
     0025: 증명사진은 내부 키 hasPhoto(불리언)만 싣는다 — 파일명은 dict 에도 넣지 않고, URL 은 각 DTO 가 조립한다.
     """
-    row = conn.execute('''SELECT d.foreigner_code, d.mobile, d.email, d.post_code, d.address, d.grad_exp_ym,
+    row = conn.execute('''SELECT d.foreigner_code, d.mobile, d.email, d.grad_exp_ym,
              d.admission_date, d.completed_semesters, d.birth_date, d.home_phone, d.photo_file,
              (SELECT coalesce(jsonb_agg(jsonb_build_object('typeCode', m.type_code, 'typeLabel', m.type_label,
                        'majorCode', m.major_code, 'majorName', m.major_name, 'statusLabel', m.status_label)
@@ -111,9 +112,8 @@ def academic_contact(conn, uid):
     semesters = row['completed_semesters']
     return {
         'foreigner': {'Y': True, 'N': False}.get(row['foreigner_code']),
-        # 0023 연락처·주소는 그때 규칙 그대로(빈 문자열 → None). 집전화는 공백만 있는 원값이 있어 strip 한다.
+        # 0023 연락처는 그때 규칙 그대로(빈 문자열 → None). 집전화는 공백만 있는 원값이 있어 strip 한다.
         'mobile': row['mobile'] or None, 'email': row['email'] or None,
-        'postCode': row['post_code'] or None, 'address': row['address'] or None,
         'homePhone': academic_text(row['home_phone']),
         'birthDate': academic_date(row['birth_date']),
         'admissionDate': academic_date(row['admission_date']),

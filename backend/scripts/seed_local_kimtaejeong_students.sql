@@ -52,7 +52,7 @@ FROM academic.dc_v_usr_inf u
 WHERE u.user_ty_cd = '0001' AND u.univ_cd = '00' AND u.hofc_sta_cd = '0001'
   AND u.stu_schgr IN ('2','3','4')
   AND u.intg_uid NOT IN (SELECT uid FROM kt_target)
-  AND num_nulls(u.hp, u.post, u.addr1, u.email, u.sex, u.enter_dt, u.isu_smt_cnt, u.curri_year,
+  AND num_nulls(u.hp, u.email, u.sex, u.enter_dt, u.isu_smt_cnt, u.curri_year,
                 u.major_cd, u.age, u.daehak_cd, u.hakbu_cd) = 0
   AND EXISTS (SELECT 1 FROM academic.dc_v_stu_sugang_inf s WHERE s.intg_uid = u.intg_uid AND s.gpa IS NOT NULL)
   AND EXISTS (SELECT 1 FROM academic.dc_v_stu_sugang_inf s WHERE s.intg_uid = u.intg_uid AND s.year = '2026')
@@ -92,7 +92,7 @@ INSERT INTO academic.dc_v_usr_inf (
   tel, hp, post, addr1, email, sex, stu_schgr, univ_cd, daehak_cd, hakbu_cd, major_cd, major_cd1, age,
   for_yn, grade, out_dt, enter_dt, isu_grade, photo, isu_smt_cnt, curri_year, track_cd, track_nm, grad_exp_ym, upd_dt)
 SELECT k.uid, NULL, d.orgid, d.partid, d.rankid, d.hofc_sta_cd, d.hofc_sta_nm, d.user_ty_cd, d.user_ty_nm, k.name,
-       d.tel, d.hp, d.post, d.addr1, d.email, d.sex, d.stu_schgr, d.univ_cd, d.daehak_cd, d.hakbu_cd, d.major_cd, d.major_cd1, d.age,
+       d.tel, d.hp, NULL, NULL, d.email, d.sex, d.stu_schgr, d.univ_cd, d.daehak_cd, d.hakbu_cd, d.major_cd, d.major_cd1, d.age,
        d.for_yn, d.grade, d.out_dt, d.enter_dt, d.isu_grade, d.photo, d.isu_smt_cnt, d.curri_year, d.track_cd, d.track_nm,
        d.grad_exp_ym, d.upd_dt
 FROM kt_map k JOIN academic.dc_v_usr_inf d ON d.intg_uid = k.donor_uid;

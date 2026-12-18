@@ -24,7 +24,7 @@ type TabId = 'profile' | 'skills' | 'experience' | 'documents' | 'versions'
 /** 아직 읽기 전이거나 아무것도 쓰지 않은 상태. 빈 값은 빈 값이다 — 합성하지 않는다. */
 const EMPTY_PROFILE: ProfileData = {
   name: '', studentId: '', school: '국립창원대학교', dept: '', grade: '',
-  email: '', phone: '', academicEmail: '', academicPhone: '', address: '', gpa: '', credits: '', major: '',
+  email: '', phone: '', academicEmail: '', academicPhone: '', gpa: '', credits: '', major: '',
   birthDate: '', admissionDate: '', completedSemesters: '', expectedGraduation: '', homePhone: '', majors: [], intro: '',
 }
 
@@ -169,7 +169,6 @@ export default function Portfolio() {
             <dt>생년월일</dt><Value>{profile.birthDate}</Value>
             <dt>휴대폰</dt><Value>{profile.academicPhone || profile.phone}</Value>
             <dt>이메일</dt><Value wide>{profile.academicEmail || profile.email}</Value>
-            <dt>주소</dt><Value wide>{profile.address}</Value>
           </dl>
         </div>
         <div className="pf-ledger">

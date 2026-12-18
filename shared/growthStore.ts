@@ -65,8 +65,6 @@ export function academicMajorText(major: GrowthAcademicMajor): string {
 export interface GrowthAcademic {
   mobile: string | null
   email: string | null
-  postCode: string | null
-  address: string | null
   homePhone: string | null
   /** YYYY-MM-DD */
   birthDate: string | null

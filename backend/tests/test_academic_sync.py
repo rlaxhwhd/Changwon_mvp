@@ -24,6 +24,16 @@ class AcademicSyncTest(unittest.TestCase):
             with self.assertRaises(ValueError):
                 next(source.rows(statement))
 
+    def test_student_address_is_never_read_from_the_source(self):
+        # 2026-12-18(212): 주소·우편번호는 원천에서 읽지 않고 NULL 로 채운다. 열 순서는 그대로다.
+        query = sync.DC_DATA_SQL[('INTRANET', 'DC_V_USR_INF')]
+        self.assertIn('NULL AS "POST"', query)
+        self.assertIn('NULL AS "ADDR1"', query)
+        self.assertNotIn(',"POST"', query)
+        self.assertNotIn(',"ADDR1"', query)
+        self.assertIn('"HP"', query)
+        self.assertIn('"EMAIL"', query)
+
     def test_exact_values_and_duplicate_counts(self):
         row = ('0001', '한글  ', None, Decimal('123456789012345678901234567890.123400'))
         equal = (*row[:3], Decimal('123456789012345678901234567890.1234'))

@@ -350,7 +350,7 @@ def detail(identity: str, optional: bool = False, user=Depends(principal, scope=
       progress=row['progress'],hasRoadmap=row['has_roadmap'],
       # 서비스 학생 행이 있을 때만 화면이 범위 프로필(/students/{id})을 다시 읽는다 — 미이용 학사 학생의 404 왕복 제거(0022).
       hasServiceProfile=grade_xp is not None,
-      mobile=details.get('mobile'),email=details.get('email'),postCode=details.get('postCode'),address=details.get('address'),
+      mobile=details.get('mobile'),email=details.get('email'),
       homePhone=details.get('homePhone'),birthDate=details.get('birthDate'),admissionDate=details.get('admissionDate'),
       completedSemesters=details.get('completedSemesters'),majors=details.get('majors', []),
       # 증명사진(0025) — 파일명이 아니라 범위 검사를 거치는 프록시 경로만. 경로의 id 는 응답 id 와 같다.

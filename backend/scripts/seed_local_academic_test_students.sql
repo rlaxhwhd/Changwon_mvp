@@ -108,7 +108,7 @@ INSERT INTO academic.local_usr_inf (
   for_yn, grade, out_dt, enter_dt, isu_grade, photo, isu_smt_cnt, curri_year, track_cd, track_nm,
   grad_exp_ym, upd_dt, note)
 SELECT t.intg_uid, NULL, d.orgid, d.partid, d.rankid, d.hofc_sta_cd, d.hofc_sta_nm, '0001', d.user_ty_nm, t.name,
-       d.tel, d.hp, d.post, d.addr1, d.email, d.sex,
+       d.tel, d.hp, NULL, NULL, d.email, d.sex,
        CASE WHEN t.grade BETWEEN 1 AND 9 THEN t.grade::text ELSE d.stu_schgr END,
        '00', t.college_code, t.dept_code, d.major_cd, d.major_cd1, d.age,
        d.for_yn, d.grade, d.out_dt, d.enter_dt, d.isu_grade, d.photo, d.isu_smt_cnt, d.curri_year, d.track_cd, d.track_nm,

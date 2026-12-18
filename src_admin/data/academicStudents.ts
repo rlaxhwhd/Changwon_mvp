@@ -42,11 +42,9 @@ export interface AcademicStudentDetail extends RosterStudent {
   quest: QuestLevel
   /** 서비스 학생 행(dc.student) 유무 — false 면 범위 프로필을 조회하지 않는다. */
   hasServiceProfile?: boolean
-  /** 학사 연락처·주소(0023) — 범위 안 상세에서만 온다. 목록·내보내기에는 없다. */
+  /** 학사 연락처(0023) — 범위 안 상세에서만 온다. 목록·내보내기에는 없다. 주소는 2026-12-18 뺐다(212). */
   mobile: string | null
   email: string | null
-  postCode: string | null
-  address: string | null
   /** 학사 증명사진 프록시 경로(0025) — 범위 안 상세에서만 온다. null 이면 요청하지 않는다. */
   photoUrl: string | null
 }
