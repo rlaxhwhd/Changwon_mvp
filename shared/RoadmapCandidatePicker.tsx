@@ -33,7 +33,8 @@ export function candidateMeta(candidate: RoadmapCandidate): string[] {
   const meta = candidate.meta
   if (candidate.kind === 'PROGRAM') {
     const period = [day(meta.applyStart), day(meta.applyEnd)].filter(Boolean).join('~')
-    return [candidate.upcoming ? '신청 예정' : '신청 가능', period && `신청 ${period}`].filter(Boolean) as string[]
+    return [meta.applied ? '신청함' : candidate.upcoming ? '신청 예정' : '신청 가능', period && `신청 ${period}`]
+      .filter(Boolean) as string[]
   }
   if (candidate.kind === 'COURSE') {
     return [COURSE_STATE_LABEL[candidate.courseState ?? ''] ?? '', candidate.term ?? '',

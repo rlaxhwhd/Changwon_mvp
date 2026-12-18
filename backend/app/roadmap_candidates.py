@@ -127,20 +127,23 @@ def student_context(conn, uid) -> dict:
 
 # ── A. IAP — 드림캐치 비교과 ────────────────────────────────────────────────
 
-def program_candidates(conn, ctx, now, exclude_plan=False):
+def program_candidates(conn, ctx, now, exclude_plan=False, wide=False):
     """모집중·공개됨·(공고 또는 차수) 마감 전·대상 학년·학적이 맞고 그 학생의 신청 행이 없는(취소 포함 —
-    PK 때문에 재신청 불가) 비교과. 진단유형은 순서에만 반영한다."""
+    PK 때문에 재신청 불가) 비교과. 진단유형은 순서에만 반영한다.
+    wide=True(선택 창·요청, 2026-12-18 사용자 확정) = 이미 신청한 비교과도 포함한다(meta.applied)."""
     plan = ('''AND NOT EXISTS(SELECT 1 FROM dc.roadmap_item i
       WHERE i.student_uid=%(uid)s AND i.program_id=p.id)''' if exclude_plan else '')
+    applied_sql = 'EXISTS(SELECT 1 FROM dc.program_apply a WHERE a.program_id=p.id AND a.student_uid=%(uid)s)'
+    not_applied = '' if wide else 'AND NOT ' + applied_sql
     rows = conn.execute(f'''SELECT p.id,p.title,p.category_code,
       (%(stype)s::text IS NOT NULL AND %(stype)s::text=ANY(p.care_types)) AS care_match,
-      w.open_now,w.active_start,w.active_start_date,w.last_end_date
+      w.open_now,w.active_start,w.active_start_date,w.last_end_date,{applied_sql} AS applied
       FROM dc.program p CROSS JOIN {PROGRAM_WINDOWS_SQL.format(p='p', now='%(now)s')}
       WHERE p.status_code='RECRUITING' AND (p.notice_at IS NULL OR p.notice_at <= %(now)s)
         AND {PROGRAM_OPEN_SQL.format(p='p', now='%(now)s')}
         AND (cardinality(p.target_grades)=0 OR %(grade)s::text=ANY(p.target_grades))
         AND (cardinality(p.target_statuses)=0 OR %(pstatus)s::text=ANY(p.target_statuses))
-        AND NOT EXISTS(SELECT 1 FROM dc.program_apply a WHERE a.program_id=p.id AND a.student_uid=%(uid)s)
+        {not_applied}
         {plan}
       ORDER BY care_match DESC, w.open_now DESC, w.active_start NULLS LAST, p.id''',
       {'uid': ctx['uid'], 'now': now, 'stype': ctx['studentType'], 'pstatus': ctx['programStatus'],
@@ -148,7 +151,8 @@ def program_candidates(conn, ctx, now, exclude_plan=False):
     return [{'kind': 'PROGRAM', 'ref': r['id'], 'title': r['title'], 'rank': index,
              'meta': {'category': r['category_code'], 'careMatch': r['care_match'],
                       'upcoming': (not r['open_now']) and r['active_start'] is not None and r['active_start'] > now,
-                      'applyStart': r['active_start_date'], 'applyEnd': r['last_end_date']}}
+                      'applyStart': r['active_start_date'], 'applyEnd': r['last_end_date'],
+                      'applied': r['applied']}}
             for index, r in enumerate(rows, start=1)]
 
 
@@ -171,7 +175,9 @@ COURSE_SQL = '''WITH lect AS (
            OR string_to_array(replace(l.target_dept_cd,' ',''),',') && %(second)s::text[]) THEN 2
       WHEN l.comdiv_cd=ANY(%(major)s)
            AND string_to_array(replace(l.target_dept_cd,' ',''),',') && %(own)s::text[] THEN 4
-      WHEN l.comdiv_cd ~ '^[0-9]+$' OR l.comdiv_cd=ANY(%(liberal)s) THEN 3 END AS grp
+      WHEN l.comdiv_cd ~ '^[0-9]+$' OR l.comdiv_cd=ANY(%(liberal)s) THEN 3
+      -- 5 = 그 밖의 개설 강의(선택 창·요청만, wide). 교직·자유선택은 여기서도 뺀다.
+      WHEN %(wide)s AND COALESCE(l.comdiv_cd,'')<>ALL(%(excluded)s) THEN 5 END AS grp
     FROM lect l
 ), enrolled AS (
   SELECT DISTINCT ON (s.curi_num) s.curi_num,s.comdiv_cd FROM dc.roadmap_student_course s
@@ -194,7 +200,8 @@ COURSE_SQL = '''WITH lect AS (
    WHERE NOT EXISTS(SELECT 1 FROM dc.roadmap_student_course s WHERE s.intg_uid=%(uid)s
            AND s.curi_num=c.curi_num AND s.passed)
      {plan}
-   ORDER BY c.curi_num,c.pri,c.grp NULLS LAST,c.open_dept_cd
+   -- wide 의 5(그 밖의 강의)는 같은 과목의 다른 행(전공·교양 등)이 있으면 지지 않게 뒤로(수강 중은 그대로 먼저).
+   ORDER BY c.curi_num,(c.pri<>1 AND c.grp=5),c.pri,c.grp NULLS LAST,c.open_dept_cd
 ), ranked AS (
   SELECT b.*,j.curi_nm,j.cdt_num,cd.code_nm AS comdiv_label,cur.req,cur.gap,
          CASE WHEN replace(b.target_grade,',','') ~ '^[01]{{4}}$' AND replace(b.target_grade,',','')<>'0000'
@@ -217,14 +224,16 @@ SELECT * FROM ranked
  ORDER BY (state='ENROLLED') DESC, COALESCE(grp,9),
           CASE WHEN grp IN (1,2) THEN NOT (comdiv_cd=ANY(%(required)s) OR COALESCE(req,false)) END,
           CASE WHEN grp IN (1,2) THEN gap END NULLS LAST,
-          CASE WHEN grp=4 THEN open_dept_cd END,
+          CASE WHEN grp IN (4,5) THEN open_dept_cd END,
           (grade_fit IS FALSE),
           CASE WHEN grp=3 THEN comdiv_cd END, curi_nm, curi_num'''
 
 
-def course_candidates(conn, ctx, now, exclude_plan=False):
+def course_candidates(conn, ctx, now, exclude_plan=False, wide=False):
     """이번 학기 + 다음 학기 개설 과목(다음 학기 자료가 없으면 작년 같은 학기 = 「개설 예정」) 중
-    소속 전공·부/복수전공·교양 범위, 이수한 과목 제외, 과목 단위로 묶어 순위대로. 계절학기 제외."""
+    소속 전공·부/복수전공·교양 범위, 이수한 과목 제외, 과목 단위로 묶어 순위대로. 계절학기 제외.
+    wide=True(선택 창·요청, 2026-12-18 사용자 확정) = 다른 단과대학 개설 강의도 맨 뒤에 붙인다(scope OTHER).
+    생성기는 wide 를 쓰지 않는다 — 자동 생성 범위는 그대로다."""
     if not ctx['academic']:
         return []
     current, upcoming = terms(now)
@@ -244,8 +253,8 @@ def course_candidates(conn, ctx, now, exclude_plan=False):
         'major': list(MAJOR_COMDIV), 'second_comdiv': list(SECOND_COMDIV), 'liberal': list(LIBERAL_LETTER_COMDIV),
         'required': list(REQUIRED_COMDIV), 'excluded': list(EXCLUDED_COMDIV),
         'grade': grade, 'next_grade': None if grade is None else grade + (1 if upcoming[1] == 1 else 0),
-        'curri_year': ctx['curriYear']}).fetchall()
-    scopes = {1: 'MAJOR', 2: 'SECOND', 3: 'LIBERAL', 4: 'OPEN_MAJOR'}
+        'curri_year': ctx['curriYear'], 'wide': wide}).fetchall()
+    scopes = {1: 'MAJOR', 2: 'SECOND', 3: 'LIBERAL', 4: 'OPEN_MAJOR', 5: 'OTHER'}
     # 선택 창 필터·표시용 개설 단과대학·학과(dc.department). 교양은 여러 학과가 개설해 학과가 의미 없으므로
     # 「교양」 아래 교양 영역(이수구분)으로 묶는다.
     codes = sorted({r['open_dept_cd'] for r in rows if r['open_dept_cd']})
@@ -292,7 +301,7 @@ def eco_title(program_name, topic_name):
     return name + (' · ' + topic if topic and topic != name else '')
 
 
-def eco_candidates(conn, ctx, now, exclude_plan=False):
+def eco_candidates(conn, ctx, now, exclude_plan=False, wide=False):  # wide 는 호출 형식만 맞춘다
     """접수중·신청/운영중, 공개·미삭제, 신청 마감 전, 학년·학적·대상구분이 맞고 그 학생의 해당 토픽
     신청 행이 없는 이뤄드림 토픽. 마감 빠른 순."""
     role = (f"(t.target_role='{ECO_ROLE_ALL}' OR '{ECO_ROLE_GRADUATE}'=ANY(string_to_array(replace(t.target_role,' ',''),',')))"

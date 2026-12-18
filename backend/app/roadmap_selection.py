@@ -45,7 +45,7 @@ def roadmap_candidates(identity: str, kind: str = Query(pattern='^(PROGRAM|COURS
             fail(403, 'ANNUAL_CARE7_REQUIRED', '올해 CARE 7+ 과정을 완료한 뒤 변경을 요청해 주세요.')
     else:
         require_plan_staff(conn, user)
-    items = CANDIDATE_SOURCES[kind](conn, student_context(conn, uid), as_of(conn), exclude_plan=True)
+    items = CANDIDATE_SOURCES[kind](conn, student_context(conn, uid), as_of(conn), exclude_plan=True, wide=True)
     needle = q.strip().lower()
     if needle:
         items = [c for c in items if needle in (c['title'] or '').lower()]

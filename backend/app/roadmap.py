@@ -925,7 +925,9 @@ def selection_candidate(conn, uid, kind, ref, moment, pool):
     if kind not in pool:
         if '_ctx' not in pool:
             pool['_ctx'] = student_context(conn, uid)
-        pool[kind] = {str(c['ref']): c for c in CANDIDATE_SOURCES[kind](conn, pool['_ctx'], moment, exclude_plan=True)}
+        # wide = 선택 창과 같은 범위(신청한 비교과·다른 단과대학 강의 포함) — 창에서 고른 것이 저장에서 거부되지 않게.
+        pool[kind] = {str(c['ref']): c for c in CANDIDATE_SOURCES[kind](conn, pool['_ctx'], moment, exclude_plan=True,
+                                                                         wide=True)}
     return pool[kind].get(str(ref))
 
 
