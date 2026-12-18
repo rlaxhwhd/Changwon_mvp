@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
-import { Link, useLocation } from 'react-router-dom'
-import { LuBell, LuCheck, LuChevronDown, LuLogOut, LuMenu, LuUser, LuUsers, LuX } from 'react-icons/lu'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
+import { LuBell, LuCheck, LuChevronDown, LuLogOut, LuMenu, LuShieldCheck, LuUser, LuUsers, LuX } from 'react-icons/lu'
+import { canSwitchArea, setAdminArea, useAdminArea } from '../data/adminMode'
 import NotificationBell from '../../src_v2/components/NotificationBell'
 import { getStaffNotifications } from '../data/notifications'
 import { getNavSections, getSectionForPath, getActiveChildPath } from './navConfig'
@@ -23,6 +24,8 @@ import { useMetadata } from '../../shared/useMetadata'
 
 export default function GNB() {
   useMetadata()
+  const adminArea = useAdminArea()
+  const navigate = useNavigate()
   const { pathname } = useLocation()
   const user = getActiveUser()
   const activeId = getActiveUserId()
@@ -61,7 +64,7 @@ export default function GNB() {
   }, [profileOpen, mobileOpen])
 
   return (
-    <header className={`gnb tadmin-gnb${mobileOpen ? ' mobile-nav-open' : ''}`}>
+    <header className={`gnb tadmin-gnb${adminArea ? ' is-admin-area' : ''}${mobileOpen ? ' mobile-nav-open' : ''}`}>
       <div className="gnb-in">
 
         {/* 좌측 상단 로고 — 학생 포털 .brand 와 같은 이미지·같은 크기다. */}
@@ -113,6 +116,17 @@ export default function GNB() {
         </nav>
 
         <div className="gnb-user">
+          {/* 겸직자(신분 역할 + 시스템관리자)만: 관리자 페이지 ↔ 사용자 페이지 (현행 「사용자」 버튼 계승, 2026-12-18) */}
+          {canSwitchArea() && (
+            <button
+              type="button"
+              className="gnb-area-switch"
+              onClick={() => { setAdminArea(!adminArea); navigate(adminArea ? '/' : '/system') }}
+            >
+              {adminArea ? <LuUser /> : <LuShieldCheck />}
+              {adminArea ? '사용자 페이지' : '관리자 페이지'}
+            </button>
+          )}
           {/* 알림 목록은 데이터 층이 만든다(역할별 범위 격리) — 여기서는 그리기만 한다. */}
           <NotificationBell
             items={getStaffNotifications(user)}

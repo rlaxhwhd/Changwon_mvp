@@ -1,4 +1,5 @@
 import { api } from './api'
+import { recordAccess } from './accessLog'
 import { setStaffProfiles } from './staffStore'
 import type { StaffUser } from '../src_admin/data/schema/staff'
 import { loadMetadata } from './metadataStore'
@@ -36,6 +37,7 @@ export async function initializeData(): Promise<void> {
     // GNB and StageGate use these stores on every student page. Feature data is
     // loaded by the matching route before its synchronous selectors render.
     const student = localStorage.getItem('dc_active_student')!
+    recordAccess('student', student)
     await Promise.all([
       loadProfiles(), loadMetadata(), loadStudentDiagnoses(student),
       loadCounselRequests(), loadRoadmap(student), loadNotificationSummary(),
@@ -52,7 +54,9 @@ export async function initializeData(): Promise<void> {
     if (!first) throw new Error('등록된 학생 계정이 없습니다.')
     localStorage.setItem('dc_active_student', first.id)
   }
-  if (localStorage.getItem('dc_active_staff')) {
+  const staffIdentity = localStorage.getItem('dc_active_staff')
+  if (staffIdentity) {
+    recordAccess('admin', staffIdentity)
     // 부팅은 모든 화면이 쓰는 것만 받는다(2026-10-26) — 상단바 메뉴·알림 배지, 그리고
     // 여러 화면의 학생 상세 모달이 함께 읽는 학생 프로필·상담 신청·상담 기록·상담사 프로필.
     // 비교과·채용공고·지원·로드맵 요청·일정·집단상담·학과 등 화면 전용 자료는

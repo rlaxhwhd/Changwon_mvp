@@ -17,8 +17,12 @@ export interface SurveyFormSummary { id: number; kind: 'COMPETENCY' | 'SATISFACT
 export const publishedSurveyForms: SurveyFormSummary[] = []
 export const METADATA_EVENT = 'dc_metadata_changed'
 let revision = -1
+/** 로그인 교직원이 시스템관리자(AUTH0006)도 가졌는가 — 관리자 ↔ 사용자 페이지 전환 버튼(2026-12-18). */
+export let isAdministrator = false
 export async function loadMetadata() {
-  const result = await api<{revision: number; items: CodeItem[]; menus: MenuItem[]; factors: FactorDefinition[]; surveyForms: SurveyFormSummary[]}>('/metadata')
+  const result = await api<{revision: number; items: CodeItem[]; menus: MenuItem[]; factors: FactorDefinition[]; surveyForms: SurveyFormSummary[]; administrator?: boolean}>('/metadata')
+  // 사용자별 값이라 리비전과 무관하게 매번 반영한다.
+  isAdministrator = result.administrator === true
   if (result.revision === revision) return
   revision = result.revision
   codeItems.splice(0, codeItems.length, ...result.items)

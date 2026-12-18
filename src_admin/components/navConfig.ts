@@ -9,6 +9,7 @@ import { LuBrain, LuBuilding2, LuCalendarDays, LuChartNoAxesColumn, LuClipboardC
 //   교수(professor): SPEC §3-5   조교(assistant): SPEC §3-2
 // ─────────────────────────────────────────────────────────────────────────
 import { menuItems } from '../../shared/metadataStore'
+import { inAdminArea } from '../data/adminMode'
 
 export interface NavChild {
   menuCode?: string
@@ -26,32 +27,107 @@ export interface NavSection {
   path?: string
   icon: IconType
   children: NavChild[]
+  /** 'admin' = 관리자 페이지 메뉴. 겸직자는 상단바 전환 버튼으로 관리자/사용자 메뉴를 바꿔 본다(adminMode.ts). */
+  area?: 'admin'
 }
 
 const ALL_SECTIONS: NavSection[] = [
-  // ── 시스템관리자 ─────────────────────────────────────────────────────
-  // 현행 관리자 메뉴 트리(CURRENT.md §1-3)를 상단바로 옮긴 것. 시스템 관리 외에는 자리만 있고 화면은 아직 없다.
-  // ★ child 순서 = DB menu_code 의 인덱스(system.0 …)다 — 순서를 바꾸면 041 마이그레이션과 어긋난다.
-  { id: 'adm-forecast', label: '취업예측분석시스템', basePaths: ['/forecast'], path: '/forecast', icon: LuChartNoAxesColumn, children: [] },
+  // ── 시스템관리자 (관리자 페이지) ───────────────────────────────────────
+  // 현행 관리자 메뉴 트리(adnMain.do, 2026-12-18 수집 — 213)를 그대로 옮겼다. 순서·라벨은 DB 가 정한다.
+  // 상담관리의 집단심리검사현황·심리검사현황·워크넷검사결과는 사용자 지시로 뺐다.
+  // ★ menuCode 가 없는 child 는 인덱스 코드(system.0 …)다 — 그 배열 순서를 바꾸면 041·087 마이그레이션과 어긋난다.
   {
-    id: 'adm-members', label: '회원관리', basePaths: ['/members'], icon: LuUsers,
+    id: 'adm-forecast', area: 'admin', label: '취업예측분석시스템', basePaths: ['/forecast'], path: '/forecast', icon: LuChartNoAxesColumn,
+    children: [{ label: '졸업자 취업현황', path: '/forecast', icon: LuChartNoAxesColumn }],
+  },
+  {
+    id: 'adm-members', area: 'admin', label: '회원관리', basePaths: ['/members'], icon: LuUsers,
     children: [
       { label: '조교학과배정', path: '/members/assistants', icon: LuContact },
       { label: '교수학과배정', path: '/members/professors', icon: LuGraduationCap },
       { label: '기업회원관리', path: '/members/companies', icon: LuBuilding2 },
+      { menuCode: 'adm-members.portfolio', label: '학생 포트폴리오', path: '/members/portfolios', icon: LuIdCard },
     ],
   },
-  { id: 'adm-diagnosis', label: '진단관리', basePaths: ['/diagnosis'], path: '/diagnosis', icon: LuClipboardCheck, children: [] },
-  { id: 'adm-counsel', label: '상담관리', basePaths: ['/counsel'], path: '/counsel', icon: LuHeadset, children: [] },
-  { id: 'adm-programs', label: '비교과프로그램관리', basePaths: ['/extracurricular'], path: '/extracurricular', icon: LuGraduationCap, children: [] },
-  { id: 'adm-companies', label: '기업정보플랫폼', basePaths: ['/companies'], path: '/companies', icon: LuBuilding2, children: [] },
-  { id: 'adm-notices', label: '공지사항', basePaths: ['/notices'], path: '/notices', icon: LuFileText, children: [] },
   {
-    id: 'adm-quests', label: '퀘스트 관리', basePaths: ['/quests'], path: '/quests/missions', icon: LuClipboardCheck,
+    id: 'adm-programs', area: 'admin', label: '진로취업프로그램', basePaths: ['/extracurricular'], icon: LuGraduationCap,
+    children: [
+      { menuCode: 'adm-programs.opened', label: '프로그램 개설현황', path: '/extracurricular/programs', icon: LuList },
+      { menuCode: 'adm-programs.blacklist', label: '블랙리스트 관리', path: '/extracurricular/blacklist', icon: LuUserX },
+      { menuCode: 'adm-programs.satisfaction', label: '만족도조사', path: '/extracurricular/satisfaction', icon: LuClipboardCheck },
+      { menuCode: 'adm-programs.point-criteria', label: '포인트 지급기준', path: '/extracurricular/point-criteria', icon: LuTable },
+      { menuCode: 'adm-programs.point-approvals', label: '포인트 승인관리', path: '/extracurricular/point-approvals', icon: LuClipboardCheck },
+      { menuCode: 'adm-programs.student-points', label: '학생별 포인트 현황', path: '/extracurricular/student-points', icon: LuUsers },
+      { menuCode: 'adm-programs.licenses', label: '자격증 관리', path: '/extracurricular/licenses', icon: LuIdCard },
+      {
+        menuCode: 'adm-programs.mentoring', label: '멘토링', path: '/extracurricular/mentors', icon: LuUsersRound,
+        children: [
+          { menuCode: 'adm-programs.mentoring.mentors', label: '멘토 현황', path: '/extracurricular/mentors', icon: LuUsersRound },
+          { menuCode: 'adm-programs.mentoring.mentees', label: '멘티 현황', path: '/extracurricular/mentees', icon: LuUsers },
+        ],
+      },
+      {
+        menuCode: 'adm-programs.online-mentoring', label: '온라인 멘토링', path: '/extracurricular/online-mentors', icon: LuGlobe,
+        children: [{ menuCode: 'adm-programs.online-mentoring.mentors', label: '멘토 현황', path: '/extracurricular/online-mentors', icon: LuUsersRound }],
+      },
+      { menuCode: 'adm-programs.reviews', label: '프로그램 참여후기 관리', path: '/extracurricular/reviews', icon: LuFileText },
+    ],
+  },
+  {
+    id: 'adm-counsel', area: 'admin', label: '상담관리', basePaths: ['/counsel-mgmt'], icon: LuHeadset,
+    children: [
+      { menuCode: 'adm-counsel.counselors', label: '상담사 관리', path: '/counsel-mgmt/counselors', icon: LuContact },
+      {
+        menuCode: 'adm-counsel.history', label: '상담내역 관리', path: '/counsel-mgmt/records', icon: LuClipboardCheck,
+        children: [
+          { menuCode: 'adm-counsel.history.records', label: '상담현황', path: '/counsel-mgmt/records', icon: LuClipboardCheck },
+          { menuCode: 'adm-counsel.history.groups', label: '집단상담현황', path: '/counsel-mgmt/groups', icon: LuUsersRound },
+          { menuCode: 'adm-counsel.history.schedules', label: '상담스케줄', path: '/counsel-mgmt/schedules', icon: LuCalendarDays },
+        ],
+      },
+      {
+        menuCode: 'adm-counsel.advisor', label: '전담교수상담', path: '/counsel-mgmt/advisor-records', icon: LuGraduationCap,
+        children: [
+          { menuCode: 'adm-counsel.advisor.records', label: '전담교수 상담현황', path: '/counsel-mgmt/advisor-records', icon: LuClipboardCheck },
+          { menuCode: 'adm-counsel.advisor.assign', label: '전담교수 배정관리', path: '/counsel-mgmt/advisor-assign', icon: LuContact },
+          { menuCode: 'adm-counsel.advisor.limits', label: '상담 제한일정 관리', path: '/counsel-mgmt/advisor-limits', icon: LuCalendarDays },
+        ],
+      },
+      { menuCode: 'adm-counsel.stats', label: '상담통계', path: '/counsel-mgmt/stats', icon: LuChartNoAxesColumn },
+    ],
+  },
+  {
+    id: 'adm-companies', area: 'admin', label: '기업정보플랫폼', basePaths: ['/companies'], icon: LuBuilding2,
+    children: [
+      {
+        menuCode: 'adm-companies.jobs', label: '채용정보', path: '/companies/postings', icon: LuList,
+        children: [
+          { menuCode: 'adm-companies.jobs.postings', label: '채용공고 관리', path: '/companies/postings', icon: LuList },
+          { menuCode: 'adm-companies.jobs.company-postings', label: '기업신청공고관리', path: '/companies/company-postings', icon: LuInbox },
+          { menuCode: 'adm-companies.jobs.youth-policy', label: '청년고용정책관리', path: '/companies/youth-policy', icon: LuFileText },
+          { menuCode: 'adm-companies.jobs.worknet', label: '워크넷 채용정보', path: '/companies/worknet', icon: LuGlobe },
+          { menuCode: 'adm-companies.jobs.companies', label: '기업관리', path: '/companies/list', icon: LuBuilding2 },
+        ],
+      },
+      { menuCode: 'adm-companies.recommend', label: '추천채용 지원현황', path: '/companies/recommend', icon: LuUsers },
+      { menuCode: 'adm-companies.stats', label: '채용통계', path: '/companies/stats', icon: LuChartNoAxesColumn },
+      { menuCode: 'adm-companies.overseas', label: '해외취업정보', path: '/companies/overseas', icon: LuGlobe },
+    ],
+  },
+  {
+    id: 'adm-notices', area: 'admin', label: '공지사항', basePaths: ['/notices'], icon: LuFileText,
+    children: [
+      { menuCode: 'adm-notices.notice', label: '공지사항', path: '/notices', icon: LuFileText },
+      { menuCode: 'adm-notices.promotion', label: '홍보게시판', path: '/notices/promotion', icon: LuFileText },
+    ],
+  },
+  { id: 'adm-diagnosis', area: 'admin', label: '진단관리', basePaths: ['/diagnosis'], path: '/diagnosis', icon: LuClipboardCheck, children: [] },
+  {
+    id: 'adm-quests', area: 'admin', label: '퀘스트 관리', basePaths: ['/quests'], path: '/quests/missions', icon: LuClipboardCheck,
     children: [{ label: '일일퀘스트관리', path: '/quests/missions', icon: LuList }, { label: '퀘스트 관리', path: '/quests/manage', icon: LuClipboardCheck }],
   },
   {
-    id: 'system', label: '시스템 관리', basePaths: ['/system'], icon: LuSettings,
+    id: 'system', area: 'admin', label: '시스템 관리', basePaths: ['/system'], icon: LuSettings,
     // 현행 시스템관리 좌측 메뉴 15개 그대로 + 우리가 더한 2개(변경 이력·이관 확인 사항).
     children: [
       { label: '메뉴관리', path: '/system/menus', icon: LuList },
@@ -74,8 +150,9 @@ const ALL_SECTIONS: NavSection[] = [
     ],
   },
   {
-    id: 'adm-blacklists', label: '블랙리스트 관리', basePaths: ['/blacklists'], icon: LuUserX,
+    id: 'adm-blacklists', area: 'admin', label: '블랙리스트 관리', basePaths: ['/blacklists'], icon: LuUserX,
     children: [
+      // adm-blacklists.0 은 213 에서 내렸다(진로취업프로그램 > 블랙리스트 관리로 옮김). 인덱스를 지키려고 자리만 남긴다.
       { label: '비교과 블랙리스트', path: '/blacklists/programs', icon: LuUserX },
       { label: 'SMS 블랙리스트', path: '/blacklists/sms', icon: LuInbox },
     ],
@@ -282,7 +359,10 @@ export function getNavSections(): NavSection[] {
       .sort((a,b) => a.meta!.sort_order - b.meta!.sort_order)
       .map(({item,meta,key}) => ({...item,label:meta!.label,children:item.children ? children(item.children,key) : undefined}))
   }
+  // 관리자 페이지면 관리자 메뉴만, 사용자 페이지면 그 밖의 메뉴만 — 겸직자는 두 메뉴를 다 허용받아도 한쪽씩 본다.
+  const admin = inAdminArea()
   return ALL_SECTIONS
+    .filter(s => (s.area === 'admin') === admin)
     .map(s => ({section:s,meta:menuItems.find(row => row.menu_code === s.id)}))
     .filter(({meta}) => meta?.is_active)
     .sort((a,b) => a.meta!.sort_order - b.meta!.sort_order)
@@ -342,11 +422,11 @@ export function getCrumbTrail(pathname: string, sections: NavSection[]): CrumbIt
   const chain: NavChild[] = []
   const walk = (items: NavChild[], ancestors: NavChild[]): boolean =>
     items.some(child => {
-      if (child.path === activePath) {
-        chain.push(...ancestors, child)
-        return true
-      }
-      return child.children ? walk(child.children, [...ancestors, child]) : false
+      // 하위 그룹은 첫 화면과 경로가 같다 → 하위부터 찾아 「그룹 > 화면」으로 잇는다.
+      if (child.children && walk(child.children, [...ancestors, child])) return true
+      if (child.path !== activePath) return false
+      chain.push(...ancestors, child)
+      return true
     })
   walk(section.children, [])
 

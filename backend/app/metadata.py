@@ -2,6 +2,7 @@ from threading import Lock
 
 from fastapi import APIRouter, Depends
 
+from .administration import is_administrator
 from .auth import principal
 from .db import connection
 
@@ -63,4 +64,7 @@ def metadata(user=Depends(principal,scope='function'),conn=Depends(connection,sc
         factors=conn.execute('''SELECT d.test_code,d.factor_code,c.label,d.secondary_label,c.sort_order
           FROM dc.diagnosis_factor_definition d JOIN dc.code_item c ON (c.group_code,c.code)=(d.label_group,d.label_code)
           ORDER BY d.test_code,c.sort_order''').fetchall()
-        return dict(revision=_revision,items=_items,menus=menus,factors=factors,surveyForms=_survey_forms)
+        # administrator — 상담사 등 신분 역할과 시스템관리자(AUTH0006)를 함께 가진 교직원은 상단바에서
+        # 관리자 페이지 ↔ 사용자 페이지를 오간다(2026-12-18). 메뉴 노출과 달리 데이터 권한은 API 가 다시 판정한다.
+        administrator=user['kind']=='STAFF' and is_administrator(conn,user)
+        return dict(revision=_revision,items=_items,menus=menus,factors=factors,surveyForms=_survey_forms,administrator=administrator)

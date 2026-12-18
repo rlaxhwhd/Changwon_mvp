@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import AdminModal from './AdminModal'
-import { getActiveUser } from '../data/staff'
+import { useAdminArea } from '../data/adminMode'
 import { useAsyncAction } from '../../shared/useAsyncAction'
 import {
   ackSourceSyncAlerts, FAILURE_LABEL, kst, loadSourceSyncAlerts, PLAN_LABEL, SOURCE_LABEL, staleLabel,
@@ -10,7 +10,8 @@ import {
 /** 원천 자동 복제 실패·정체 팝업 — 시스템 관리자(admin)일 때만 진입 시 1회 조회한다(다른 역할은 요청 0).
  *  「확인」= 보이는 알림 전부 확인(전역, 다시 뜨지 않음). 닫기(X)는 확인이 아니다 — 다음 진입에 다시 뜬다. */
 export default function SourceSyncAlert() {
-  const isAdmin = getActiveUser().role === 'admin'
+  // 겸직자(상담사 + 시스템관리자)는 관리자 페이지에 있을 때만 띄운다(2026-12-18).
+  const isAdmin = useAdminArea()
   const [alerts, setAlerts] = useState<SourceSyncAlerts | null>(null)
   const [open, setOpen] = useState(true)
   const { run, saving, error } = useAsyncAction()

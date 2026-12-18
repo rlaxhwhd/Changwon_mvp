@@ -1,10 +1,11 @@
 """Audited operational configuration. Menu visibility never grants data access."""
+import ipaddress
 import json
 import re
 from datetime import date
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.encoders import jsonable_encoder
 from psycopg.errors import UniqueViolation
 from psycopg.types.json import Jsonb
@@ -22,9 +23,31 @@ def is_administrator(conn, user):
       AND u.valid_from<=now() AND (u.valid_to IS NULL OR u.valid_to>now())''', (user['intg_uid'],)).fetchone())
 
 
-def administrator(user=Depends(principal, scope='function'), conn=Depends(connection, scope='function')):
+def client_ip(request: Request | None):
+    """요청자 IP. 앞단 nginx 가 X-Forwarded-For 끝에 붙인 주소를 믿는다(그 앞 값은 클라이언트가 보낼 수 있다)."""
+    if request is None:
+        return None
+    forwarded = [part.strip() for part in request.headers.get('x-forwarded-for', '').split(',') if part.strip()]
+    candidate = forwarded[-1] if forwarded else (request.client.host if request.client else '')
+    try:
+        return str(ipaddress.ip_address(candidate))
+    except ValueError:
+        return None
+
+
+def admin_ip_covered(conn, ip):
+    """관리자 IP 허용 목록(213)이 비어 있거나 ip 가 활성 항목 안에 있으면 True."""
+    return conn.execute('''SELECT NOT EXISTS(SELECT 1 FROM dc.admin_ip_allow WHERE is_active)
+      OR (%s::inet IS NOT NULL AND EXISTS(SELECT 1 FROM dc.admin_ip_allow WHERE is_active AND %s::inet<<=ip_range)) AS ok''',
+      (ip, ip)).fetchone()['ok']
+
+
+def administrator(user=Depends(principal, scope='function'), conn=Depends(connection, scope='function'),
+                  request: Request = None):
     if not is_administrator(conn, user):
         raise HTTPException(403, '시스템관리자 권한이 필요합니다.')
+    if not admin_ip_covered(conn, client_ip(request)):
+        raise HTTPException(403, '관리자 IP관리에 등록되지 않은 IP에서는 관리자 기능을 쓸 수 없습니다.')
     return user
 
 
