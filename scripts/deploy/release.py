@@ -210,6 +210,12 @@ def prepare(args, path):
                   if p.suffix == '.py' or p.name.startswith('Dockerfile.')},
         'archives': {}, 'stages': [],
     }
+    if getattr(args, 'sync_base', ''):
+        require(bool(re.fullmatch(r'dreamcatch-sync:[a-zA-Z0-9._-]+', args.sync_base)), 'Invalid sync base')
+        manifest['syncBase'] = args.sync_base
+        manifest['syncFiles'] = {p.relative_to(source / 'backend').as_posix(): sha(p)
+            for p in (source / 'backend/scripts').glob('*.py') if p.name in
+            ('nightly_sync.py','sync_academic.py','sync_eco_competency.py','sync_test_students.py')}
     if rag_base:
         manifest['base']['rag'] = rag_base
         manifest['ragFiles'] = {n: hashlib.sha256((source / 'deploy/rag' / n).read_text(encoding='utf-8').encode()).hexdigest()
@@ -225,6 +231,23 @@ def build(path, manifest):
     tag = manifest['name']
     source = path / 'source'
     require(tree_hash(source) == manifest['sourceHash'], 'Frozen source changed after prepare.')
+    if manifest.get('syncBase'):
+        require((path / 'base-sync-verification.json').exists(), 'Fetch and verify nightly runtime before build')
+        ctx = path / 'sync-build'
+        ctx.mkdir()
+        for relative in manifest['syncFiles']:
+            target = ctx / relative
+            target.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(source / 'backend' / relative, target)
+        (ctx / 'Dockerfile').write_text('FROM ' + manifest['syncBase'] +
+            '\nCOPY scripts/ /app/backend/scripts/\n', encoding='utf-8')
+        command(['docker','build','-t','dreamcatch-sync:' + tag,str(ctx)], log=path / 'sync-build.log')
+        raw = path / 'sync.tar'
+        command(['docker','save','-o',str(raw),'dreamcatch-sync:' + tag])
+        with raw.open('rb') as i, gzip.open(path / 'sync.tar.gz','wb',compresslevel=1) as o:
+            shutil.copyfileobj(i,o,1024*1024)
+        manifest['archives']['sync.tar.gz'] = sha(path / 'sync.tar.gz')
+        raw.unlink()
     if 'web' in manifest['components']:
         image = 'dreamcatch-web:verify-' + tag
         command(['docker', 'build', '-f', 'deploy/frontend/Dockerfile', '-t', image, '.'],
@@ -385,20 +408,37 @@ class Server:
             self.upload(TOOLS / name, 'tools/' + name)
         for kind in self.m['base']:
             require(self.image(kind) == self.m['base'][kind], 'Current server base differs; re-prepare.')
+        if self.m.get('syncBase'):
+            require('SYNC_IMAGE=' + self.m['syncBase'] in self.text('/opt/dreamcatch/sync/sync.env').splitlines(), 'Actual nightly worker differs')
         before = self.audit('preflight.json')
         # If API changes are selected, allow only API source drift, never ledger drift.
-        check_source(before, self.m, api='api' not in self.m['components'])
+        if (self.path / 'database-approval.json').exists():
+            from database_release import migration_source
+            migration_source(before, self)
+        else:
+            check_source(before, self.m, api='api' not in self.m['components'])
         self.path.joinpath('configs.sha256.json').write_text(json.dumps({name:
             self.run('sha256sum ' + source).split()[0] for name, source in CONFIGS.items()}))
         print('Preflight PASS; exact migration ledger checked')
 
+    def migrate(self):
+        from database_release import migrate
+        migrate(self)
+
+    def sync_deploy(self):
+        from database_release import sync_deploy
+        sync_deploy(self)
+
     def fetch_bases(self):
         """Recover pruned local company runtime tags, verified by image ID and archive SHA."""
-        for kind in self.m['components']:
+        for kind in self.m['components'] + (['sync'] if self.m.get('syncBase') else []):
             if kind == 'web':
                 continue
-            image = self.m['base'][kind]
-            require(self.image(kind) == image, 'Server base changed during recovery.')
+            image = self.m['syncBase'] if kind == 'sync' else self.m['base'][kind]
+            if kind == 'sync':
+                require('SYNC_IMAGE=' + image in self.text('/opt/dreamcatch/sync/sync.env').splitlines(), 'Sync base changed')
+            else:
+                require(self.image(kind) == image, 'Server base changed during recovery.')
             remote_info = json.loads(self.run('docker image inspect ' + image))[0]
             archive = 'base-' + kind + '.tar.gz'
             target = self.remote + '/' + archive
@@ -421,6 +461,8 @@ class Server:
             self.upload(self.path / name, name)
         if 'api' in self.m['components']:
             self.run('docker load -i ' + self.remote + '/api.tar.gz')
+        if self.m.get('syncBase'):
+            self.run('docker load -i ' + self.remote + '/sync.tar.gz')
         if 'rag' in self.m['components']:
             self.run('docker load -i ' + self.remote + '/rag.tar.gz')
         if 'web' in self.m['components']:
@@ -430,10 +472,13 @@ class Server:
         print('Archive transfer/build PASS')
 
     def deploy(self):
+        if (self.path / 'database-approval.json').exists():
+            require('migrate' in self.m['stages'], 'Approved migrations must complete before service activation')
         local = read(self.path / 'local-structure.json')
         check_source(local, self.m)
         # Fresh audit immediately before mutation; reject changed schema/ledger.
-        before = self.audit('activate-before.json')
+        migrated = 'migrate' in self.m.get('stages', [])
+        before = self.audit('activate-before.json', candidate=migrated)
         check_source(before, self.m, api='api' not in self.m['components'])
         require(before['schema_hash'] == local['schema_hash'], 'Local/server raw schema mismatch.')
         paths = {'compose.before': '/opt/dreamcatch/compose.yaml',
@@ -485,6 +530,11 @@ class Server:
             if name == 'chatbot.before' and 'rag' in self.m['components']:
                 expected = self.text(self.remote + '/' + name).replace(self.m['base']['rag'], 'dreamcatch-rag:' + self.m['name'])
                 require(self.text(source) == expected, 'Unexpected chatbot configuration change.')
+            elif name == 'sync.before' and 'sync-deploy' in self.m['stages']:
+                import re
+                expected = re.sub(r'^SYNC_IMAGE=.*$', 'SYNC_IMAGE=dreamcatch-sync:' + self.m['name'],
+                    self.text(self.remote + '/' + name), flags=re.MULTILINE)
+                require(self.text(source) == expected, 'Unexpected nightly configuration change')
             elif name != 'compose.before':
                 self.run('cmp ' + source + ' ' + self.remote + '/' + name)
         if 'rag' in self.m['components']:
@@ -503,13 +553,14 @@ class Server:
 
 def main():
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument('stage', choices=('prepare', 'build', 'local-audit', 'probe', 'fetch-bases', 'image-plan', 'image-cleanup', 'transfer', 'deploy', 'verify'))
+    p.add_argument('stage', choices=('prepare', 'build', 'local-audit', 'probe', 'fetch-bases', 'image-plan', 'image-cleanup', 'transfer', 'sync-deploy', 'migrate', 'deploy', 'verify'))
     p.add_argument('--name', required=True)
     p.add_argument('--ref', default='origin/dev')
     p.add_argument('--components', choices=COMPONENTS, default='web')
     p.add_argument('--api-base', default='')
     p.add_argument('--web-base', default='')
     p.add_argument('--rag-base', default='')
+    p.add_argument('--sync-base', default='')
     p.add_argument('--audit-image', default='dreamcatch-api:local')
     p.add_argument('--host', default='192.168.0.250')
     p.add_argument('--port', type=int, default=3499)
@@ -530,7 +581,7 @@ def main():
         require(bool(SAFE_IMAGE.fullmatch(manifest['base'][kind])) and
                 manifest['base'][kind].startswith('dreamcatch-' + kind + ':'), 'Invalid base image.')
     require(all(sha(TOOLS / n) == h for n, h in manifest['tools'].items()), 'Shared tool changed since prepare; use a new bundle.')
-    prerequisites = {'fetch-bases': 'probe', 'image-plan': 'probe', 'image-cleanup': 'image-plan', 'transfer': 'probe', 'deploy': 'transfer', 'verify': 'deploy'}
+    prerequisites = {'fetch-bases': 'probe', 'image-plan': 'probe', 'image-cleanup': 'image-plan', 'transfer': 'probe', 'sync-deploy':'transfer', 'migrate':'transfer', 'deploy': 'transfer', 'verify': 'deploy'}
     if args.stage in prerequisites:
         require(prerequisites[args.stage] in manifest['stages'], 'Previous stage incomplete.')
     if args.stage in ('transfer', 'deploy'):

@@ -1,5 +1,29 @@
 # 로컬 개발과 CentOS 배포
 
+## 2026-12-18 누적 변경·관리자 접속 기록 배포
+
+- 제품 커밋 `7134fd6` 이후 `d053a57`까지 배포. 관리자 메뉴 트리·권한·접속/업무접근/권한변경 이력 및 Excel,
+  공통 페이지 헤더, 학생 상담 메뉴·개인정보 표시, 퀘스트 집계 시작일, 전체 대학 강의/신청 비교과 후보 선택을 포함한다.
+- 서버 API·웹·새벽 수집기: `dreamcatch-{api,web,sync}:admin-access-v3-20261218`. DB는 210→214.
+  RAG는 `dreamcatch-rag:rag-process-v2-20261217` 유지. 새벽 03:30 일정·일요일 수강 이력·테스트 계정 registry·환경별 비밀은 유지하고
+  `SYNC_IMAGE`만 바꿨다. 수집기는 학생 주소·우편번호를 원천 조회 시 NULL로 대체하며 별도 원천 수집은 실행하지 않았다.
+- Astra `astra_release214`가 SQL211~214와 공통 migration 도구를 승인했다. 오프라인 안전 테스트 14개 통과.
+  새 배포별 Python을 만들지 않고 `scripts/deploy/{release,database_release,migration_audit}.py`를 재사용했다.
+- nightly flock·API 쓰기 중지 상태에서 전체 custom dump를 고유 DB에 복원하고 정식 `app.migrate`를 두 번 실행했다.
+  원본 204개 테이블의 복원 일치·재실행 무변경·적용 직전 무변경을 확인했다. 운영 적용 후 207개 테이블이 리허설 예상값과 일치했다.
+  주소 열의 의도된 NULL 처리와 새 nullable IP/원장 적용 시각만 정규화했으며, 메뉴·권한·revision은 예상값과 정확히 비교했다.
+- 첫 v2 리허설은 pg_restore의 기존 컬럼 번호 압축·ACL 표현·CHECK/뷰 재표현 때문에 원본 구조 비교가 차단되어 운영 SQL은 실행하지 않았다.
+  기존 API를 복구하고 v3에서 복원 전후 8개 카탈로그 그룹 전체 행의 추가·삭제 집합을 운영 기준→로컬 목표 집합과 정확히 대조했다.
+  canonical 허용 예외를 확대하지 않았다. 운영 적용 후 원본 구조 SHA256은 로컬과 정확히 같은
+  `5550b28db180d5047b702d06097cd758ab56fab013336ea827646dbf208c4f97`이다.
+- 최종 API 소스 92개·SQL214개 체크섬·원장·구조·전체 서비스 health·nginx·실제 Plus 경로와 HTML·보존 설정·crond 검증 통과.
+  서버 기록 `/opt/dreamcatch/ai/admin-access-v3-20261218/`, 백업 SHA256
+  `77d2cd1ed8b2bcb28a03e29b3ecc2c3629883038211b83e1439ed68980c2bf2b`.
+  롤백은 보존한 compose/이전 이미지로 하되 DB214와 의도된 주소 삭제를 유지한다. 운영에 백업을 무조건 덮어쓰지 않는다.
+- 로컬 `npm run docker:up`의 빌드·백업·214 no-op·기동도 완료했다. 백업 `local-before-migrate-20261218041839395.dump`.
+  기존 사용자 지시에 따라 브라우저/기능 회귀는 생략했으며 화면 검증 완료로 보고하지 않는다.
+  Atlas 도구 미제공으로 공유 기억 조회·저장은 미수행이다.
+
 ## 공통 배포 도구 (2026-12-17)
 
 배포 도구 정본과 단계별 명령은 [scripts/deploy/README.md](../scripts/deploy/README.md)를 따른다.

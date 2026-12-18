@@ -11,9 +11,10 @@
   삭제된 모듈이나 SQL이 베이스 이미지에 남는 문제를 방지한다.
 - `audit.py`, `canonical_schema.py`, `compare_release.py`: 기존 읽기 전용 비교 도구를 보존한 공통 정본.
   카탈로그 동등성 예외는 과거 승인된 특정 객체에만 적용한다. 배포 runner의 활성화 조건은 더 엄격한 원본 구조 hash 일치다.
-- 이 도구는 **DB 마이그레이션을 실행하지 않는다.** 새 SQL이 있으면 사전 점검/전환을 거부한다.
+- 기본 배포 경로는 **DB 마이그레이션을 자동 실행하지 않는다.** 승인된 DB 계획이 없으면 새 SQL의 사전 점검/전환을 거부한다.
   DB가 포함된 릴리스는 Astra 승인·백업·쓰기 중지·정상 migration runner·예상 데이터 지문 대조를
-  담당하는 공통 migration 단계를 검토·추가한 뒤 진행한다. 현재 runner는 SQL 집합이 같은
+  담당하는 공통 migration 단계를 사용한다. `database_release.py`의 현재 데이터 계약은 211~214 전용이며,
+  다른 SQL은 해당 계약을 다시 검토한다. 기본 runner는 SQL 집합이 같은
   웹/API/RAG 릴리스만 지원한다. 이미 DB만 먼저 올렸어도 옛 API 이미지의 SQL 집합이 다르면 차단된다.
   이를 편법으로 우회하거나 별도 임시 Python을 양산하지 않는다.
   RAG는 아래 공통 절차로 지원한다. 새벽 복제·비밀 설정 변경은 별도 범위이며 필요 시 공통 도구에 검토된 기능을 추가한다.
@@ -79,6 +80,23 @@ npm run workspace:cleanup
 복구는 서버 bundle의 `compose.before`와 기존 이미지로 수행하고, DB를 과거 dump로 무심코 되돌리지 않는다.
 
 ## 생성 파일과 정리
+
+### DB 211~214 및 주소 수집 중단
+
+`prepare --sync-base <실제 SYNC_IMAGE> --components web,api`로 동결하고,
+묶음의 `database-approval.json`에 Astra 판정·동결 commit·baseline 원장·신규 SQL checksum·
+`migration_audit.py` checksum을 기록한다. `probe → fetch-bases → build → local-audit → transfer → sync-deploy → migrate → deploy → verify` 순서다.
+`fetch-bases`는 sync 런타임도 서버에서 가져와 Config/RootFS를 검증한다.
+`sync-deploy`는 예약 환경 파일에서 SYNC_IMAGE 한 줄만 바꾸며 원천 수집은 실행하지 않는다.
+`migrate`는 nightly flock 확보·API 중지·전체 custom dump·고유 DB 복원·정식 migrate 두 번 실행 후,
+클론 구조/소스/원장과 전체 업무 지문을 검증하고 운영에 적용한다.
+스키마는 복원 직후→업그레이드 후의 8개 카탈로그 그룹 전체 행 추가·삭제 집합이
+운영 기준→로컬 목표의 추가·삭제 집합과 정확히 같아야 한다. pg_restore가 바꾼 기존 컬럼 번호·뷰 표현 등은
+같은 클론의 전후 비교에서 상쇄되며, 임의 허용 목록을 추가하지 않는다.
+적용 직전 운영 원장·원본 구조를 다시 확인하고, 적용 후에는 운영 원본 구조가 로컬과 정확히 같아야 한다.
+주소/신규 nullable IP/원장 적용 시각만 정규화하며 메뉴·권한·메타데이터 revision도 클론 예상값과 정확히 대조한다.
+실패하면 API를 중지 상태로 두고 원인을 조사한다. 백업을 무조건 운영에 덮어쓰거나 지워진 주소를 복구하지 않는다.
+덤프와 리허설 DB는 서버에 보존하고 외부로 개인정보를 출력하지 않는다.
 
 서버 이미지 정리는 해당 작업에서 사용자가 명시적으로 요청한 경우에만 `image-plan → image-cleanup`을 실행한다.
 두 단계 모두 기존 서버 사전 점검(`probe`)을 통과한 묶음을 사용한다. API/web의 사용하지 않는 이미지 중 생성 시각이 최신인

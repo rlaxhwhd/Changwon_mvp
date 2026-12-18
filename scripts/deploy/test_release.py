@@ -9,9 +9,53 @@ import unittest
 from unittest.mock import patch
 
 import release
+import database_release
 
 
 class ReleaseSafety(unittest.TestCase):
+    def test_migration_delta_cancels_restore_artifacts_but_rejects_unrelated_changes(self):
+        live={'schema_definitions':[[['existing','explicit-owner']], [['old-column',23]]] + [[] for _ in range(6)]}
+        target={'schema_definitions':[[['existing','explicit-owner'],['new','role']], [['old-column',23]]] + [[] for _ in range(6)]}
+        restored={'schema_definitions':[[['existing',None]], [['old-column',22]]] + [[] for _ in range(6)]}
+        migrated={'schema_definitions':[[['existing',None],['new','role']], [['old-column',22]]] + [[] for _ in range(6)]}
+        self.assertEqual(database_release.schema_delta(live,target),database_release.schema_delta(restored,migrated))
+        migrated['schema_definitions'][0][0]=['existing','unexpected-grant']
+        self.assertNotEqual(database_release.schema_delta(live,target),database_release.schema_delta(restored,migrated))
+        with self.assertRaisesRegex(RuntimeError,'Invalid catalog'):
+            database_release.schema_delta({'schema_definitions':[]}, target)
+
+    def test_db_approval_rejects_changed_baseline_and_unreviewed_sql(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory)
+            server = type('Server', (), {})()
+            server.path = path
+            server.m = {'commit':'frozen', 'migrations':{'210.sql':'old','211.sql':'new'}}
+            plan = {'verdict':'ASTRA_APPROVED','commit':'frozen','baseline':{'210.sql':'old'},
+                    'migrations':{'211.sql':'new'},'auditSha256':release.sha(release.TOOLS / 'migration_audit.py')}
+            release.write(path / 'database-approval.json',plan)
+            database_release.approved_plan(server)
+            plan['baseline']['210.sql']='changed'
+            release.write(path / 'database-approval.json',plan)
+            with self.assertRaisesRegex(RuntimeError,'Applied SQL changed'):
+                database_release.approved_plan(server)
+
+    def test_migration_requires_installed_sync_before_connect_or_stop(self):
+        server = type('Server', (), {'m':{'stages':[]}})()
+        with patch.object(database_release,'approved_plan',return_value={}):
+            with self.assertRaisesRegex(RuntimeError,'nightly worker'):
+                database_release.migrate(server)
+
+    def test_sync_source_mismatch_never_writes_configuration(self):
+        from unittest.mock import Mock
+        server=Mock()
+        server.remote='/release';server.path=Path('.')
+        server.m={'name':'fixture-20261218','syncFiles':{'scripts/sync_academic.py':'expected'}}
+        server.text.return_value='SYNC_IMAGE=dreamcatch-sync:old\nOTHER=preserved\n'
+        server.run.return_value='wrong file'
+        with self.assertRaisesRegex(RuntimeError,'Sync source mismatch'):
+            database_release.sync_deploy(server)
+        server.sftp.open.assert_not_called()
+
     def test_server_retention_protects_container_and_infrastructure_images(self):
         images = [{'Id': str(n), 'Created': f'2026-12-{n:02}', 'RepoTags': [f'dreamcatch-api:release-{n}']}
                   for n in range(1, 10)]
