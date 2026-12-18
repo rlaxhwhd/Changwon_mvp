@@ -1,6 +1,7 @@
 """시스템 관리 — 권한 부여·회수, 접속·업무접근 기록, 관리자 IP (2026-12-18, 213)."""
 import pytest
 from app.db import pool
+from app.xlsx_export import read_workbook
 from test_api import headers
 
 ADMIN = headers('system-admin')
@@ -132,3 +133,37 @@ def test_admin_ip_allow_list_blocks_other_ips_and_guards_lockout(client):
     with pool.connection() as conn:
         assert conn.execute("SELECT count(*) AS n FROM dc.admin_event WHERE entity='admin_ip_allow' AND entity_id=%s",
                             (str(item['id']),)).fetchone()['n'] == 2
+
+
+def test_excel_exports_follow_filters_and_are_logged(client):
+    """엑셀다운로드(2026-12-18) — 화면 조건 그대로 xlsx 를 내려주고, 내려받은 사실은 업무접근 현황에 남는다."""
+    client.post('/api/v1/access-log', headers={**headers('career_kim'), 'X-Forwarded-For': '203.0.113.10'}, json={'portal': 'admin'})
+    for path, first in (('/api/v1/system/access-logs/export', '구분'), ('/api/v1/system/work-access/export', '구분'),
+                        ('/api/v1/system/auth-events/export', '변경자')):
+        response = client.get(path, headers=ADMIN)
+        assert response.status_code == 200, response.text
+        assert response.headers['content-type'].startswith('application/vnd.openxmlformats')
+        assert read_workbook(response.content)[0][0][0] == first
+    rows = read_workbook(client.get('/api/v1/system/access-logs/export', headers=ADMIN, params={'group': 'career'}).content)[0][1:]
+    assert rows and all(row[0] == '진로·취업 상담사' for row in rows)
+    assert client.get('/api/v1/system/access-logs/export', headers=headers('career_kim')).status_code == 403
+    logged = client.get('/api/v1/system/work-access', headers=ADMIN, params={'q': '엑셀 다운로드'}).json()['items']
+    assert {'사용자 접속이력 · 엑셀 다운로드', '업무접근 현황 · 엑셀 다운로드', '권한변경이력 · 엑셀 다운로드'} <= {
+        row['menu_label'].split(' > ')[-1] for row in logged}
+
+
+def test_logs_expire_after_one_year():
+    """보존기간 1년(214) — 지난 행만 지울 수 있고 정리 함수가 지운다. 1년 안의 행은 여전히 못 지운다."""
+    person = uid('career_kim')
+    insert = '''INSERT INTO dc.access_log(person_uid,portal,user_group,device,accessed_at)
+      VALUES(%s,'admin','career','PC',now()-%s::interval) RETURNING id'''
+    with pool.connection() as conn:
+        old = conn.execute(insert, (person, '400 days')).fetchone()['id']
+        recent = conn.execute(insert, (person, '300 days')).fetchone()['id']
+    with pool.connection() as conn:
+        assert conn.execute('SELECT dc.purge_expired_access_logs(1000) AS n').fetchone()['n'] >= 1
+        assert not conn.execute('SELECT 1 FROM dc.access_log WHERE id=%s', (old,)).fetchone()
+        assert conn.execute('SELECT 1 FROM dc.access_log WHERE id=%s', (recent,)).fetchone()
+        with pytest.raises(Exception, match='append-only'):
+            with conn.transaction():
+                conn.execute('DELETE FROM dc.access_log WHERE id=%s', (recent,))

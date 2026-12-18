@@ -58,3 +58,5 @@
 .system-access .sa-list small { color: var(--color-text-secondary); }
 .system-access .sa-form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; margin-top: 12px; }
 .system-access .sa-tabs { display: flex; gap: 6px; margin-bottom: 12px; }
+.system-access .sa-count { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.system-access .sa-excel { margin-left: auto; }

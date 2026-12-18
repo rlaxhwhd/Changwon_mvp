@@ -9,17 +9,20 @@
 """
 import ipaddress
 import re
-from datetime import date, timedelta
-from urllib.parse import urlsplit
+from datetime import date, datetime, timedelta
+from urllib.parse import quote, urlsplit
+from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.encoders import jsonable_encoder
+from fastapi.responses import StreamingResponse
 from psycopg.types.json import Jsonb
 from pydantic import BaseModel, ConfigDict, Field
 
 from .administration import Change, admin_ip_covered, administrator, audit, client_ip, page_result
 from .auth import principal
 from .db import connection
+from .xlsx_export import workbook_sheets
 
 router = APIRouter()
 
@@ -82,6 +85,13 @@ def record_access(data: AccessIn, request: Request, user=Depends(principal, scop
        student and student['dept_code'], student and student['grade'], client_ip(request),
        'MOBILE' if MOBILE.search(request.headers.get('user-agent', '')) else 'PC',
        host if host and host != own else None))
+    # 보존기간 1년(214) — 새 접속을 쌓을 때 지난 기록을 조금씩 정리한다(대부분 0건, 인덱스 범위 검색).
+    # 정리가 실패해도 방금 쌓은 접속 기록은 남긴다(세이브포인트) — 다음 접속 때 다시 정리한다.
+    try:
+        with conn.transaction():
+            conn.execute('SELECT dc.purge_expired_access_logs(1000)')
+    except Exception:  # noqa: BLE001 — 배경 정리, 접속 기록과 분리
+        pass
     return None
 
 
@@ -117,10 +127,8 @@ def record_work_access(data: WorkAccessIn, request: Request, user=Depends(princi
 
 # ── 조회 (시스템관리자) ────────────────────────────────────────────────────
 
-@router.get('/system/access-logs')
-def access_logs(start: date | None = None, end: date | None = None, group: str = Query('', max_length=20),
-                q: str = Query('', max_length=100), page: int = Query(1, ge=1), pageSize: int = Query(20, ge=1, le=100),
-                user=Depends(administrator, scope='function'), conn=Depends(connection, scope='function')):
+def access_query(start, end, group, q):
+    """사용자 접속이력 목록·엑셀이 같은 조건을 쓴다 → (표, 조건, 값)."""
     s, e = kst_range(start, end)
     values: list = [s, e]
     where = RANGE_SQL.format(col='accessed_at')
@@ -132,13 +140,11 @@ def access_logs(start: date | None = None, end: date | None = None, group: str =
         host(l.ip) AS ip,l.device,l.referrer_host,l.accessed_at
       FROM dc.access_log l JOIN dc.person p ON p.intg_uid=l.person_uid
       LEFT JOIN dc.department d ON (d.college_code,d.dept_code)=(l.college_code,l.dept_code)) v'''
-    return page_result(conn, table, where, values, page, pageSize, 'accessed_at DESC,id DESC')
+    return table, where, values
 
 
-@router.get('/system/work-access')
-def work_access(start: date | None = None, end: date | None = None, group: str = Query('', max_length=20),
-                q: str = Query('', max_length=100), page: int = Query(1, ge=1), pageSize: int = Query(20, ge=1, le=100),
-                user=Depends(administrator, scope='function'), conn=Depends(connection, scope='function')):
+def work_query(start, end, group, q):
+    """업무접근 현황 목록·엑셀 공용."""
     s, e = kst_range(start, end)
     values: list = [s, e]
     where = 'true'
@@ -147,8 +153,9 @@ def work_access(start: date | None = None, end: date | None = None, group: str =
         values.append(group)
     where += search_clause("concat_ws(' ',name,alias,menu_label)", q, values)
     # 대상 열람횟수 = 같은 기간에 같은 교직원이 같은 학생을 연 횟수(현행 「대상 열람횟수」).
+    # 엑셀 다운로드도 업무접근으로 남는다(경로 …/excel — 현행 「엑셀 다운건수」).
     table = f'''(SELECT w.id,coalesce(s.role_code,'staff') AS user_group,p.name,p.alias,
-        coalesce(pm.label||' > ','')||m.label AS menu_label,w.path,
+        coalesce(pm.label||' > ','')||m.label||CASE WHEN w.path LIKE '%%/excel' THEN ' · 엑셀 다운로드' ELSE '' END AS menu_label,w.path,
         t.name AS target_name,t.alias AS target_alias,td.dept_name AS target_dept,
         CASE WHEN w.target_uid IS NULL THEN NULL ELSE count(*) OVER (PARTITION BY w.staff_uid,w.target_uid) END AS target_views,
         host(w.ip) AS ip,w.accessed_at
@@ -159,7 +166,75 @@ def work_access(start: date | None = None, end: date | None = None, group: str =
       LEFT JOIN dc.student ts ON ts.intg_uid=w.target_uid
       LEFT JOIN dc.department td ON (td.college_code,td.dept_code)=(ts.college_code,ts.dept_code)
       WHERE {RANGE_SQL.format(col='w.accessed_at')}) v'''
-    return page_result(conn, table, where, values, page, pageSize, 'accessed_at DESC,id DESC')
+    return table, where, values
+
+
+@router.get('/system/access-logs')
+def access_logs(start: date | None = None, end: date | None = None, group: str = Query('', max_length=20),
+                q: str = Query('', max_length=100), page: int = Query(1, ge=1), pageSize: int = Query(20, ge=1, le=100),
+                user=Depends(administrator, scope='function'), conn=Depends(connection, scope='function')):
+    return page_result(conn, *access_query(start, end, group, q), page, pageSize, 'accessed_at DESC,id DESC')
+
+
+@router.get('/system/work-access')
+def work_access(start: date | None = None, end: date | None = None, group: str = Query('', max_length=20),
+                q: str = Query('', max_length=100), page: int = Query(1, ge=1), pageSize: int = Query(20, ge=1, le=100),
+                user=Depends(administrator, scope='function'), conn=Depends(connection, scope='function')):
+    return page_result(conn, *work_query(start, end, group, q), page, pageSize, 'accessed_at DESC,id DESC')
+
+
+# ── 엑셀 다운로드 (현행 「엑셀다운로드」 — 화면의 검색 조건 그대로, 전 건) ───────────────────
+
+GROUP_LABELS = {'student': '학생', 'career': '진로·취업 상담사', 'psych': '심리 상담사', 'professor': '교수',
+                'assistant': '조교', 'admin': '시스템관리자', 'staff': '직원'}
+ACTION_LABELS = {'GRANT': '부여', 'REVOKE': '회수', 'EXTEND': '기간 변경'}
+
+
+def kst_text(value):
+    return value.astimezone(ZoneInfo('Asia/Seoul')).strftime('%Y-%m-%d %H:%M:%S') if value else ''
+
+
+def xlsx_download(conn, user, request, screen, title, headers, table, where, values, to_row, order='accessed_at DESC,id DESC'):
+    """서버 커서로 읽어 통합문서를 만들고 흘려보낸다. 내려받은 사실은 업무접근 현황에 남긴다(개인정보가 든 명단)."""
+    with conn.cursor(name=f'export_{screen.replace("-", "_")}') as cursor:
+        cursor.execute(f'SELECT * FROM {table} WHERE {where} ORDER BY {order}', values)
+        output = workbook_sheets([(title, headers, (to_row(row) for row in cursor))])
+    menu = conn.execute("SELECT menu_code FROM dc.menu WHERE portal='admin' AND route=%s ORDER BY menu_code LIMIT 1",
+                        (f'/system/{screen}',)).fetchone()
+    conn.execute('INSERT INTO dc.work_access_log(staff_uid,menu_code,path,ip) VALUES(%s,%s,%s,%s)',
+                 (user['intg_uid'], menu and menu['menu_code'], f'/system/{screen}/excel', client_ip(request)))
+
+    def chunks():
+        try:
+            while chunk := output.read(64 * 1024):
+                yield chunk
+        finally:
+            output.close()
+    return StreamingResponse(chunks(), media_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+        headers={'Content-Disposition': "attachment; filename*=UTF-8''" + quote(f'{title}.xlsx'), 'Cache-Control': 'no-store'})
+
+
+@router.get('/system/access-logs/export')
+def export_access_logs(request: Request, start: date | None = None, end: date | None = None, group: str = Query('', max_length=20),
+                       q: str = Query('', max_length=100),
+                       user=Depends(administrator, scope='function'), conn=Depends(connection, scope='function')):
+    return xlsx_download(conn, user, request, 'access-log', '사용자 접속이력',
+        ['구분', '성명', '아이디', '소속', '학년', '접근IP', '기기', '접속경로', '접속일시'], *access_query(start, end, group, q),
+        lambda r: [GROUP_LABELS.get(r['user_group'], r['user_group']), r['name'], r['alias'], r['dept_name'] or r['college_name'] or '',
+                   r['grade'] or '', r['ip'] or '', '모바일' if r['device'] == 'MOBILE' else 'PC', r['referrer_host'] or '직접 접속',
+                   kst_text(r['accessed_at'])])
+
+
+@router.get('/system/work-access/export')
+def export_work_access(request: Request, start: date | None = None, end: date | None = None, group: str = Query('', max_length=20),
+                       q: str = Query('', max_length=100),
+                       user=Depends(administrator, scope='function'), conn=Depends(connection, scope='function')):
+    return xlsx_download(conn, user, request, 'work-access', '업무접근 현황',
+        ['구분', '성명', '아이디', '메뉴명', '조회대상', '대상 아이디', '대상소속', '대상 열람횟수', '접근IP', '접근일시'],
+        *work_query(start, end, group, q),
+        lambda r: [GROUP_LABELS.get(r['user_group'], r['user_group']), r['name'], r['alias'], r['menu_label'] or r['path'],
+                   r['target_name'] or '', r['target_alias'] or '', r['target_dept'] or '', r['target_views'] or '',
+                   r['ip'] or '', kst_text(r['accessed_at'])])
 
 
 @router.get('/system/access-stats')
@@ -375,6 +450,10 @@ def auth_events(start: date | None = None, end: date | None = None, q: str = Que
                 page: int = Query(1, ge=1), pageSize: int = Query(20, ge=1, le=100),
                 user=Depends(administrator, scope='function'), conn=Depends(connection, scope='function')):
     """현행 「권한변경이력」: 변경자·대상자·권한·내용·IP·일시. 날짜를 안 고르면 전체."""
+    return page_result(conn, *events_query(start, end, q), page, pageSize, 'changed_at DESC,id DESC')
+
+
+def events_query(start, end, q):
     values: list = []
     where = 'true'
     if start or end:
@@ -386,4 +465,21 @@ def auth_events(start: date | None = None, end: date | None = None, q: str = Que
         c.name AS changer_name,c.alias AS changer_alias,t.name AS target_name,t.alias AS target_alias
       FROM dc.auth_user_event e JOIN dc.auth_role r USING(role_code)
       JOIN dc.person c ON c.intg_uid=e.changed_by JOIN dc.person t ON t.intg_uid=e.person_uid) v'''
-    return page_result(conn, table, where, values, page, pageSize, 'changed_at DESC,id DESC')
+    return table, where, values
+
+
+def event_content(row):
+    if row['action'] == 'REVOKE':
+        return f"{row['role_label']} 회수"
+    valid_to = (row['after'] or {}).get('valid_to')
+    return f"{row['role_label']} {ACTION_LABELS[row['action']]} · " + (
+        f'{kst_text(datetime.fromisoformat(valid_to))} 전까지' if valid_to else '종료일 없음')
+
+
+@router.get('/system/auth-events/export')
+def export_auth_events(request: Request, start: date | None = None, end: date | None = None, q: str = Query('', max_length=100),
+                       user=Depends(administrator, scope='function'), conn=Depends(connection, scope='function')):
+    return xlsx_download(conn, user, request, 'auth-events', '권한변경이력',
+        ['변경자', '변경자 아이디', '대상자', '대상자 아이디', '권한', '내용', '사유', 'IP', '일시'], *events_query(start, end, q),
+        lambda r: [r['changer_name'], r['changer_alias'], r['target_name'], r['target_alias'], r['role_label'], event_content(r),
+                   r['reason'], r['ip'] or '', kst_text(r['changed_at'])], order='changed_at DESC,id DESC')

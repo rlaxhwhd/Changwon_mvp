@@ -1,7 +1,7 @@
 // 시스템 관리 — 사용자 접속이력 · 업무접근 현황 · 접속통계 · 접근경로 · 권한변경이력 (2026-12-18, 213).
 // 현행 관리자 「시스템 관리」 화면의 검색 조건·열 구성을 따른다. 모든 값은 서버 집계(access_control.py)다.
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
-import { api, queryString } from '../../shared/api'
+import { api, downloadApiFile, queryString } from '../../shared/api'
 import PageNumbers from '../../shared/components/PageNumbers'
 import { PageTitle } from '../components/PageCrumb'
 import './SystemAccess.css'
@@ -78,6 +78,23 @@ export function Pager({ page, total, onChange }: { page: number; total: number; 
   </div>
 }
 
+/** 엑셀다운로드 — 화면의 검색 조건 그대로 전 건. 내려받은 사실은 업무접근 현황에 남는다. */
+function ExcelButton({ path, filename }: { path: string; filename: string }) {
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  async function download() {
+    if (busy) return
+    setBusy(true); setError('')
+    try { await downloadApiFile(path, filename) }
+    catch (e) { setError(e instanceof Error ? e.message : '내보내기에 실패했습니다.') }
+    finally { setBusy(false) }
+  }
+  return <>
+    <button type="button" className="admin-btn admin-btn-ghost sm sa-excel" onClick={download} disabled={busy}>{busy ? '내려받는 중…' : '엑셀다운로드'}</button>
+    {error && <span role="alert">{error}</span>}
+  </>
+}
+
 export function Shell({ title, children }: { title: string; children: ReactNode }) {
   return <div className="admin-page system-access">
     <header className="admin-page-head"><div><PageTitle>{title}</PageTitle></div></header>
@@ -107,7 +124,8 @@ export function AccessLogs() {
   const query = useQuery<Page<AccessRow>>(`/system/access-logs?${queryString({ ...filter, page })}`, EMPTY)
   return <Shell title="사용자 접속이력">
     <FilterBar value={filter} onSubmit={apply} groups={['student', ...STAFF_GROUPS]} searchLabel="이름·아이디" />
-    <p className="sa-count">총 <strong>{query.data.totalCount.toLocaleString()}</strong>건 · 같은 사람이 30분 안에 다시 들어온 것은 한 번으로 셉니다.</p>
+    <p className="sa-count">총 <strong>{query.data.totalCount.toLocaleString()}</strong>건 · 같은 사람이 30분 안에 다시 들어온 것은 한 번으로 셉니다. 기록은 1년간 보관합니다.
+      <ExcelButton path={`/system/access-logs/export?${queryString(filter)}`} filename="사용자 접속이력.xlsx" /></p>
     <Status {...query} />
     <table className="dc-list-table data-table"><thead><tr>
       <th>구분</th><th>성명</th><th>아이디</th><th>소속</th><th>접근IP</th><th>기기</th><th>접속일시</th>
@@ -133,7 +151,8 @@ export function WorkAccess() {
   const query = useQuery<Page<WorkRow>>(`/system/work-access?${queryString({ ...filter, page })}`, EMPTY)
   return <Shell title="업무접근 현황">
     <FilterBar value={filter} onSubmit={apply} groups={STAFF_GROUPS} searchLabel="이름·아이디·메뉴명" />
-    <p className="sa-count">총 <strong>{query.data.totalCount.toLocaleString()}</strong>건 · 교직원이 연 화면과 조회한 학생을 남깁니다(같은 화면 60초 안 재방문 제외).</p>
+    <p className="sa-count">총 <strong>{query.data.totalCount.toLocaleString()}</strong>건 · 교직원이 연 화면과 조회한 학생, 엑셀 다운로드를 남깁니다(같은 화면 60초 안 재방문 제외). 기록은 1년간 보관합니다.
+      <ExcelButton path={`/system/work-access/export?${queryString(filter)}`} filename="업무접근 현황.xlsx" /></p>
     <Status {...query} />
     <table className="dc-list-table data-table"><thead><tr>
       <th>구분</th><th>성명</th><th>아이디</th><th>메뉴명</th><th>조회대상</th><th>대상소속</th><th>대상 열람횟수</th><th>접근IP</th><th>접근일시</th>
@@ -231,7 +250,8 @@ export function AuthEvents() {
   const query = useQuery<Page<AuthEventRow>>(`/system/auth-events?${queryString({ start: filter.start || undefined, end: filter.end || undefined, q: filter.q, page })}`, EMPTY)
   return <Shell title="권한변경이력">
     <FilterBar value={filter} onSubmit={apply} searchLabel="변경자·대상자 이름, 아이디" />
-    <p className="sa-count">총 <strong>{query.data.totalCount.toLocaleString()}</strong>건 · 기간을 비우면 전체 이력을 봅니다.</p>
+    <p className="sa-count">총 <strong>{query.data.totalCount.toLocaleString()}</strong>건 · 기간을 비우면 전체 이력을 봅니다.
+      <ExcelButton path={`/system/auth-events/export?${queryString({ start: filter.start || undefined, end: filter.end || undefined, q: filter.q })}`} filename="권한변경이력.xlsx" /></p>
     <Status {...query} />
     <table className="dc-list-table data-table"><thead><tr>
       <th>변경자</th><th>대상자</th><th>권한</th><th>내용</th><th>사유</th><th>IP</th><th>일시</th>
