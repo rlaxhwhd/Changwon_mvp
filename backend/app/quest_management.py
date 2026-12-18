@@ -54,6 +54,8 @@ class Assignment(BaseModel):
     title: str = Field(min_length=1, max_length=200)
     period: Period
     periodKey: str = Field(min_length=1, max_length=64)
+    # 적용일(2026-12-18) — 이날부터의 활동만 집계한다. 등록 전에 한 활동으로 바로 완료되지 않게 한다.
+    startsOn: date
     audience: Literal['ALL', 'FILTERED']
     grades: list[Literal[1, 2, 3, 4, 5]] = Field(default_factory=list, max_length=5)  # 5년제(건축학과) 5학년 포함 — 150
     studentTypes: list[Literal['T1', 'T2', 'T3', 'T4', 'T5', 'T6', 'UNDIAGNOSED']] = Field(default_factory=list, max_length=7)
@@ -191,6 +193,11 @@ def save_schedule(assignment_id: int, data: ScheduleChange, user=Depends(adminis
     if assignment_locked(conn, before):
         raise HTTPException(409, '시작되었거나 완료 이력이 있는 퀘스트는 운영 일정을 변경할 수 없습니다.')
     start, end = period_dates(conn, before['period'], data.periodKey)
+    # 기간을 옮겨도 오늘 이전 활동은 세지 않는다 — 적용일은 오늘 이후로 맞춘다.
+    from .quests import today_kst
+    start = max(start, today_kst())
+    if start > end:
+        raise HTTPException(422, '이미 끝난 기간으로는 옮길 수 없습니다.')
     ensure_schedule_available(conn, before['period'], start, end, assignment_id, before)
     after = conn.execute('''UPDATE dc.quest_assignment SET period_key=%s,starts_on=%s,ends_on=%s,
       updated_by=%s,updated_at=now(),version=version+1 WHERE id=%s RETURNING *''',
@@ -212,6 +219,11 @@ def save_assignment(assignment_id: int, data: Assignment, user=Depends(administr
     frozen = bool(before and assignment_locked(conn, before))
     if frozen:
         start, end = before['starts_on'], before['ends_on']
+    else:
+        from .quests import today_kst
+        if not (max(start, today_kst()) <= data.startsOn <= end):
+            raise HTTPException(422, '적용일은 오늘 이후이면서 운영 기간 안의 날짜로 선택하세요.')
+        start = data.startsOn
     prior_items = assignment_dto(conn, before)['items'] if before else []
     if frozen and (any(before[k] != v for k, v in dict(title=data.title, period=data.period, period_key=data.periodKey,
                        audience=data.audience, grades=data.grades, student_types=data.studentTypes).items())

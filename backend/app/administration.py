@@ -182,10 +182,12 @@ def save_item(group: str, code: str, data: CodeChange,
     if group=='QUEST_SEMESTER' and before and before['payload']!=data.payload:
         # 학기 퀘스트는 학기 기간을 따로 정하지 않는다 — 시작 전·완료 이력 없는 편성은 학기 기간을 따라간다.
         from .quests import today_kst
-        conn.execute("""UPDATE dc.quest_assignment a SET starts_on=%s,ends_on=%s,updated_at=now(),version=version+1
+        # 편성마다 정한 적용일(2026-12-18)은 새 학기 기간 안으로만 맞춘다 — 학기 시작일로 되돌리지 않는다.
+        conn.execute("""UPDATE dc.quest_assignment a SET
+          starts_on=least(greatest(starts_on,%s::date,%s::date),%s::date),ends_on=%s,updated_at=now(),version=version+1
           WHERE period='SEMESTER' AND period_key=%s AND NOT (published AND starts_on<=%s)
           AND NOT EXISTS(SELECT 1 FROM dc.quest_completion c WHERE c.assignment_id=a.id)""",
-          (data.payload['startDate'],data.payload['endDate'],code,today_kst()))
+          (data.payload['startDate'],today_kst(),data.payload['endDate'],data.payload['endDate'],code,today_kst()))
     return after
 
 

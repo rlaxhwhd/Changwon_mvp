@@ -8,7 +8,7 @@ from app import quests, missions
 from app.db import pool
 from app.quest_management import ACTIVITIES, activity_counts
 from test_api import headers
-from test_quests import learner  # noqa: F401; isolated student/semester fixture
+from test_quests import DAY, learner  # noqa: F401; isolated student/semester fixture
 
 
 def definition(client, **changes):
@@ -21,10 +21,41 @@ def definition(client, **changes):
 
 
 def schedule(q, key='2030-09', **changes):
+    # 적용일 기본값 — 운영 기간 첫날, 다만 테스트 학생의 오늘(DAY) 이전은 고를 수 없다.
+    first = f'{key}-01' if changes.get('period', 'MONTHLY') == 'MONTHLY' else DAY.isoformat()
     body = dict(expectedVersion=0, title='Test assignment', period='MONTHLY', periodKey=key,
+                startsOn=max(first, DAY.isoformat()),
                 audience='ALL', grades=[], studentTypes=[], questIds=[q['id']], published=True)
     body.update(changes)
     return body
+
+
+def test_apply_date_counts_only_activity_from_that_day(client, learner):
+    """2026-12-18 사용자 지시 — 편성 전에 써 둔 자소서로 「자소서 1회」가 바로 완료되면 안 된다."""
+    h = headers('system-admin')
+    q = definition(client, activity='RESUME_WRITE', targetCount=1)
+    url = '/api/v1/system/quests/assignments/0'
+    # 적용일은 오늘 이후이면서 운영 기간 안이어야 한다.
+    assert client.put(url, headers=h, json=schedule(q, startsOn='2030-09-01')).status_code == 422
+    assert client.put(url, headers=h, json=schedule(q, startsOn='2030-10-01')).status_code == 422
+    with pool.connection() as conn:
+        conn.execute("""INSERT INTO dc.job_resume(id,student_uid,title,content,origin,created_at)
+          VALUES(%s,%s,'Before','C','USER','2030-09-01T10:00:00+09')""", ('quest-rs-'+uuid4().hex, learner))
+    try:
+        saved = client.put(url, headers=h, json=schedule(q, startsOn='2030-09-02'))
+        assert saved.status_code == 200, saved.text
+        assert saved.json()['starts_on'] == '2030-09-02'
+        state = client.post('/api/v1/quests/sync', headers=headers(learner)).json()
+        assert state['assigned'][0]['current'] == 0 and not state['assigned'][0]['done']
+        with pool.connection() as conn:
+            conn.execute("""INSERT INTO dc.job_resume(id,student_uid,title,content,origin,created_at)
+              VALUES(%s,%s,'After','C','USER','2030-09-02T10:00:00+09')""", ('quest-rs-'+uuid4().hex, learner))
+        state = client.post('/api/v1/quests/sync', headers=headers(learner)).json()
+        assert state['assigned'][0]['current'] == 1 and state['assigned'][0]['done']
+    finally:
+        with pool.connection() as conn:
+            conn.execute('DELETE FROM dc.growth_xp_event WHERE student_uid=%s', (learner,))
+            conn.execute('DELETE FROM dc.job_resume WHERE student_uid=%s', (learner,))
 
 
 @pytest.fixture(autouse=True)
@@ -265,7 +296,7 @@ def test_semester_assignment_follows_semester_dates(client, learner):
         assert client.put(url, headers=h, json=body).status_code == 200
         q = definition(client)
         draft = client.put('/api/v1/system/quests/assignments/0', headers=h,
-                           json=schedule(q, code, period='SEMESTER', published=False)).json()
+                           json=schedule(q, code, period='SEMESTER', published=False, startsOn='2033-03-01')).json()
         assert (draft['starts_on'], draft['ends_on']) == ('2033-03-01', '2033-08-15')
         changed = {**body, 'expectedVersion': 1, 'payload': {'startDate': '2033-03-01', 'endDate': '2033-08-31'}, 'reason': '종료일 연장'}
         assert client.put(url, headers=h, json=changed).status_code == 200

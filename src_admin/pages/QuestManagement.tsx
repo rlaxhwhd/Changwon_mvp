@@ -12,6 +12,16 @@ type Tab = 'POOL' | 'DAILY' | 'MONTHLY' | 'SEMESTER'
 const today = () => new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Seoul' }).format(new Date())
 const toggle = <T,>(items: T[], value: T) => items.includes(value) ? items.filter(x => x !== value) : [...items, value]
 
+/** 운영 월·학기의 첫날·마지막 날 — 서버 period_dates 와 같은 규칙 */
+function periodRange(period: 'MONTHLY' | 'SEMESTER', key: string, options: QuestOptions): [string, string] {
+  if (period === 'SEMESTER') {
+    const s = options.semesters.find(x => x.code === key)?.payload
+    return [s?.startDate ?? '', s?.endDate ?? '']
+  }
+  const [y, m] = key.split('-').map(Number)
+  return [`${key}-01`, `${key}-${String(new Date(y, m, 0).getDate()).padStart(2, '0')}`]
+}
+
 /** 풀·편성 목록의 완료 조건 문구 — 「상담 · 교수 상담 완료 2회」 */
 function activityText(options: QuestOptions, code: string, target: number) {
   const a = options.activities.find(x => x.code === code)
@@ -97,12 +107,17 @@ function AssignmentEditor({ period, periodKey, item, options, onClose, onSaved }
   const [selected, setSelected] = useState<QuestDefinition[]>(item?.items.map(q => ({ ...q, id: q.quest_id, version: q.definition_version, is_active: true })) ?? [])
   const [busy, setBusy] = useState(false), [error, setError] = useState('')
   const frozen = item?.locked ?? false
+  // 적용일 — 이날부터의 활동만 집계한다. 오늘 이전은 고를 수 없어 등록 전 활동으로 바로 완료되지 않는다.
+  const [periodStart, periodEnd] = periodRange(period, periodKey, options)
+  const minStart = periodStart > today() ? periodStart : today()
+  const [startsOn, setStartsOn] = useState(item && (frozen || item.starts_on >= minStart) ? item.starts_on : minStart)
+  const startValid = frozen || (startsOn >= minStart && startsOn <= periodEnd)
   const typeOptions = [...options.studentTypes, { code: 'UNDIAGNOSED', label: '미진단' }]
   async function save(published: boolean) {
     setBusy(true); setError('')
     try {
       await api(`/system/quests/assignments/${item?.id ?? 0}`, { method: 'PUT', body: JSON.stringify({
-        expectedVersion: item?.version ?? 0, title, period, periodKey, audience, grades, studentTypes: types,
+        expectedVersion: item?.version ?? 0, title, period, periodKey, startsOn, audience, grades, studentTypes: types,
         questIds: selected.map(q => q.id), published,
       }) }); onSaved()
     } catch (reason) { setError(missionError(reason)) } finally { setBusy(false) }
@@ -110,6 +125,8 @@ function AssignmentEditor({ period, periodKey, item, options, onClose, onSaved }
   return <section className="qm-editor"><div className="mm-heading"><div><h2>{item ? '편성 수정' : '새 편성'}</h2><p className="mm-hint">{periodKey} · {period === 'MONTHLY' ? '월간' : '학기'} 퀘스트</p></div><button className="admin-btn admin-btn-ghost" disabled={busy} onClick={onClose}>편집 닫기</button></div>
     <fieldset className="qm-assignment-fields" disabled={busy}>
       <section className="mm-panel"><fieldset disabled={frozen} className="mm-fields"><label>편성 이름<input required maxLength={200} value={title} onChange={e => setTitle(e.target.value)} placeholder="예: 1학년 진로탐색형 · 10월 성장 퀘스트" /></label>
+        <label>적용일<input type="date" required min={minStart} max={periodEnd} value={startsOn} onChange={e => setStartsOn(e.target.value)} />
+          <span className="mm-hint">적용일부터 {periodEnd}까지 한 활동만 집계해 완료 처리합니다. 적용일 이전 활동은 세지 않습니다.</span></label>
         <div className="qm-audience" role="group" aria-label="대상 학생"><label className="mm-check"><input type="radio" name="audience" checked={audience === 'ALL'} onChange={() => { setAudience('ALL'); setGrades([]); setTypes([]) }} />전체 학생</label><label className="mm-check"><input type="radio" name="audience" checked={audience === 'FILTERED'} onChange={() => setAudience('FILTERED')} />학년·C-CORE 유형별</label></div>
         {audience === 'ALL' ? <p className="qm-rule">모든 학생에게 같은 퀘스트를 배정합니다. 학년·유형 필터는 적용하지 않습니다.</p> : <div className="qm-filter-grid"><fieldset><legend>학년 <small>미선택 시 전체 학년</small></legend><div className="qm-checks">{[1, 2, 3, 4, 5].map(g => <label key={g} className="mm-check"><input type="checkbox" checked={grades.includes(g)} onChange={() => setGrades(toggle(grades, g))} />{g}학년</label>)}</div></fieldset><fieldset><legend>C-CORE 진단유형 <small>미선택 시 모든 유형</small></legend><div className="qm-checks">{typeOptions.map(t => <label key={t.code} className="mm-check"><input type="checkbox" checked={types.includes(t.code)} onChange={() => setTypes(toggle(types, t.code))} />{t.label}</label>)}</div></fieldset></div>}
         <p className="mm-hint">같은 기간에 대상이 겹치는 편성은 저장할 수 없습니다. 학년과 유형을 함께 선택하면 두 조건을 모두 만족하는 학생에게 표시됩니다. 학생의 현재 학년·진단유형으로 판정합니다.</p>
@@ -119,9 +136,9 @@ function AssignmentEditor({ period, periodKey, item, options, onClose, onSaved }
         <section className="mm-panel"><div className="mm-heading"><div><span className="mm-kicker">학생에게 표시할 내용</span><h2>선택한 퀘스트 <small>{selected.length} / 30</small></h2></div><strong className="qm-total">{selected.reduce((sum, q) => sum + q.xp, 0).toLocaleString()} XP</strong></div>
           <ol className="mm-selected">{selected.map((q, index) => <li key={q.id}><span className="mm-number">{index + 1}</span><div><strong>{q.title}</strong><p>{activityText(options, q.activity, q.target_count)} · {q.xp.toLocaleString()} XP</p><p>{q.description}</p></div>{!frozen && <button className="admin-btn admin-btn-ghost" aria-label={`${q.title} 제외`} onClick={() => setSelected(selected.filter(x => x.id !== q.id))}>제외</button>}</li>)}</ol>
           {!selected.length && <p className="mm-empty">왼쪽 퀘스트 풀에서 활동을 선택하세요.</p>}
-          <p className="mm-hint">선택한 월·학기의 활동 기록을 집계합니다. 완료 보상은 퀘스트마다 한 번 지급되며 학년별 XP 상한이 적용됩니다.</p>
+          <p className="mm-hint">적용일부터 운영 기간 끝까지의 활동 기록을 집계합니다. 완료 보상은 퀘스트마다 한 번 지급되며 학년별 XP 상한이 적용됩니다.</p>
         </section></div>
-      <div className="qm-save"><button className="admin-btn admin-btn-ghost" disabled={!title.trim() || !selected.length || (audience === 'FILTERED' && !grades.length && !types.length)} onClick={() => void save(false)}>비공개 저장</button><button className="admin-btn admin-btn-primary" disabled={!title.trim() || !selected.length || (audience === 'FILTERED' && !grades.length && !types.length)} onClick={() => void save(true)}>{busy ? '저장 중…' : '게시 예약·저장'}</button></div>
+      <div className="qm-save"><button className="admin-btn admin-btn-ghost" disabled={!startValid || !title.trim() || !selected.length || (audience === 'FILTERED' && !grades.length && !types.length)} onClick={() => void save(false)}>비공개 저장</button><button className="admin-btn admin-btn-primary" disabled={!startValid || !title.trim() || !selected.length || (audience === 'FILTERED' && !grades.length && !types.length)} onClick={() => void save(true)}>{busy ? '저장 중…' : '게시 예약·저장'}</button></div>
     </fieldset>{error && <p className="mm-error" role="alert">{error}</p>}
   </section>
 }
