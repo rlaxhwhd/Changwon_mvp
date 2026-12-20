@@ -28,6 +28,56 @@ def new_program(client, **overrides):
     return response.json()
 
 
+def test_program_image_is_served_separately_and_survives_resave(client):
+    """목록·상세에는 이미지 주소만, 바이트는 /programs/{id}/image 로 따로 준다(2026-12-19 1.5MB 목록).
+    수정 화면은 받은 주소를 그대로 PUT 하므로 저장된 원본이 유지돼야 한다."""
+    import base64
+    from io import BytesIO
+    from PIL import Image
+
+    png = base64.b64decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a9uoAAAAASUVORK5CYII=')
+    head = headers('career_kim')
+
+    def assert_png(url):
+        response = client.get(url, headers=head)
+        assert response.status_code == 200, response.text
+        assert response.headers['content-type'] == 'image/png'
+        assert Image.open(BytesIO(response.content)).size == (1, 1)
+
+    program = new_program(client, image='data:image/png;base64,' + base64.b64encode(png).decode())
+    assert program['image'] == f"/api/v1/programs/{program['id']}/image?v={program['version']}"
+    assert_png(program['image'])
+    listed = client.get('/api/v1/programs?pageSize=100', headers=head).json()['items']
+    assert 'base64' not in str(listed)
+
+    body = {key: value for key, value in program.items() if key not in SERVER_OWNED}
+    body.update(expectedVersion=program['version'], title='이미지 그대로 다시 저장')
+    response = client.put(f"/api/v1/programs/{program['id']}", headers=head, json=body)
+    assert response.status_code == 200, response.text
+    saved = response.json()
+    assert saved['image'] == f"/api/v1/programs/{program['id']}/image?v={saved['version']}"
+    assert_png(saved['image'])
+    with pool.connection() as conn:
+        stored = conn.execute('SELECT image FROM dc.program WHERE id=%s', (program['id'],)).fetchone()['image']
+    assert stored.startswith('data:image/png;base64,')
+
+    # 다른 프로그램의 이미지 주소로 새 공고를 만들면(복사) 원본 바이트를 복제해 둔다.
+    copied = new_program(client, image=saved['image'])
+    assert_png(copied['image'])
+    with pool.connection() as conn:
+        assert conn.execute('SELECT image FROM dc.program WHERE id=%s', (copied['id'],)).fetchone()['image'] == stored
+
+    assert client.get(f"/api/v1/programs/{uuid4().hex}/image", headers=head).status_code == 404
+    plain = new_program(client)
+    assert plain['image'] in (None, '')
+    assert client.get(f"/api/v1/programs/{plain['id']}/image", headers=head).status_code == 404
+    response = client.post('/api/v1/programs', headers=head, json={
+        'title': 'x', 'desc': 'x', 'category': 'CAREER', 'capacity': 1, 'startDate': '2026-01-01',
+        'endDate': '2099-12-31', 'manager': 'x', 'fiscalYear': '2026', 'location': 'x', 'sessions': 1,
+        'image': '/api/v1/programs/prog_missing/image?v=1'})
+    assert response.status_code == 422, response.text
+
+
 def test_classification_and_targets_roundtrip(client):
     program = new_program(client, category='EMPLOY', middleCategory='UNIV_PLUS_GRAD',
                           targetStatuses=['ENROLLED', 'GRADUATED_COMPLETED'], targetGrades=['1', '4'])

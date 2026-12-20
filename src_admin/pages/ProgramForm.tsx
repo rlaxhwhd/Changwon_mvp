@@ -25,6 +25,7 @@ import { STUDENT_TYPES, typeLabel } from '../../src_v2/data/careerProcess'
 import type { StudentType } from '../../src_v2/data/careerProcess'
 import { ROADMAP_ENTRIES, ROADMAP_ENTRY_DESC, ROADMAP_ENTRY_LABEL } from '../../src_v2/data/schema/roadmap'
 import type { RoadmapEntry } from '../../src_v2/data/schema/roadmap'
+import { useProtectedImage } from '../../shared/useProtectedImage'
 import './ProgramForm.css'
 
 const FISCAL_YEARS = ['2026', '2027']
@@ -147,6 +148,8 @@ export default function ProgramForm() {
   // 통째로 실패한다(채용공고 로고와 같은 규약). DB 전환 시 이 자리는 파일 URL 이 된다.
   const [thumb, setThumb] = useState(existing?.image ?? '')
   const [thumbError, setThumbError] = useState('')
+  // 저장된 썸네일은 이미지 주소(/api/v1/programs/{id}/image)로 온다 — 미리보기는 인증 헤더를 붙여 읽는다.
+  const { url: thumbUrl } = useProtectedImage(thumb)
   const [extraOpen, setExtraOpen] = useState(false)
   const [extras, setExtras] = useState<ExtraItem[]>(existing?.applicationQuestions ?? [defaultConsentQuestion()])
   const [extraDraft, setExtraDraft] = useState<ExtraItem[]>([])
@@ -833,7 +836,7 @@ export default function ProgramForm() {
                     />
                   </label>
                   <div className={`pf-thumb-preview${thumb ? ' has-img' : ''}`}>
-                    {thumb ? <><img className="pf-thumb-bg" src={thumb} alt="" aria-hidden="true" /><img className="pf-thumb-img" src={thumb} alt="썸네일 미리보기" /></> : <><LuImage /> 미리보기</>}
+                    {thumbUrl ? <><img className="pf-thumb-bg" src={thumbUrl} alt="" aria-hidden="true" /><img className="pf-thumb-img" src={thumbUrl} alt="썸네일 미리보기" /></> : <><LuImage /> 미리보기</>}
                   </div>
                 </div>
                 {thumb && (
@@ -863,7 +866,7 @@ export default function ProgramForm() {
               <div className="pf-card-head" style={{ marginBottom: 18 }}>
                 <h2 style={{ fontSize: 16 }}>썸네일 미리보기 <LuCircleHelp style={{ width: 15, height: 15, color: 'var(--pf-muted)' }} /></h2>
               </div>
-              <div className="pf-preview-img">{thumb ? <img src={thumb} alt="프로그램 썸네일 미리보기" /> : <LuImage />}</div>
+              <div className="pf-preview-img">{thumbUrl ? <img src={thumbUrl} alt="프로그램 썸네일 미리보기" /> : <LuImage />}</div>
               <div className="pf-preview-title">{title.trim() || '프로그램명이 표시됩니다'}</div>
               <div className="pf-badges">
                 <span className="pf-badge">{codeLabel('PROGRAM_CATEGORY', majorCat)}</span>
