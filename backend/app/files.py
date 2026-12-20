@@ -106,7 +106,7 @@ def store(conn, user, slot: str, name: str, data: bytes):
     ext = extension(original)
     if ext not in ALLOWED[slot]:
         raise HTTPException(422, '허용되지 않는 파일 형식입니다. (' + ', '.join(sorted(ALLOWED[slot])) + ')')
-    data = validate_content(name, data)
+    data = validate_content(original, data)
     if len(data) > settings.file_max_bytes:
         raise too_large()
     file_id = uuid4().hex
