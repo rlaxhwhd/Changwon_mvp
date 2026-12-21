@@ -128,7 +128,7 @@ export const NAV_SECTIONS: NavSection[] = [
     children: [
       { label: '교내 채용공고', path: '/jobs', icon: 'fa-building-user' },
       { label: '외부 채용공고', path: '/jobs/external', icon: 'fa-globe' },
-      { label: 'AI 맞춤채용', path: '/jobs/joblist', icon: 'fa-briefcase', comingSoon: true },
+      { label: 'AI 맞춤채용', path: '/jobs/joblist', icon: 'fa-briefcase' },
       {
         label: 'AI 자소서/면접',
         path: '/jobs/home',

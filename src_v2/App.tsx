@@ -6,8 +6,6 @@ import Chatbot from '../shared/Chatbot'
 import Landing from './pages/Landing'
 // 순차 게이팅은 라우트 한 곳에서 건다 — 화면은 자기가 잠겼는지 알 필요가 없다(CLAUDE.md 13조).
 import StageGate from './components/StageGate'
-// 미완성 화면은 라우트에서 준비중 안내로 대신한다 — 메뉴 표시는 navConfig 의 comingSoon.
-import ComingSoon from './components/ComingSoon'
 import Main from './pages/Main'
 
 // AI 커리어 라운지
@@ -50,6 +48,7 @@ import AiInterviewResultList from './pages/jobs/AiInterviewResultList'
 import AiInterviewResult from './pages/jobs/AiInterviewResult'
 import DeepConsentGate from './pages/jobs/DeepConsent'
 import JobDetail from './pages/jobs/JobDetail'
+import AiJobMatch from './pages/jobs/AiJobMatch'
 import Notices from './pages/jobs/Notices'
 
 // STAR 트랙 — 선발된 학생만 들어오는 별도 트랙. GNB 우측 STAR 표식이 진입점이다.
@@ -148,7 +147,8 @@ const router = createBrowserRouter(
         // 취업지원 — 로드맵이 확정돼야 열린다(PROCESS.md §2).
         { path: '/jobs',                 loader: studentPageLoader('jobs', 'jobWishlist'), element: <StageGate stage="employment" title="취업지원"><JobSupport scope="internal" /></StageGate> },
         { path: '/jobs/external',        loader: studentPageLoader('jobs', 'jobWishlist'), element: <StageGate stage="employment" title="취업지원"><JobSupport scope="external" /></StageGate> },
-        { path: '/jobs/joblist',         element: <ComingSoon title="AI 맞춤채용" /> },
+        // AI 맞춤채용 — 외부 추천 API(서버 중계). 다른 취업지원 화면과 같은 게이트, 서버도 같은 게이트로 거른다.
+        { path: '/jobs/joblist',         element: <StageGate stage="employment" title="AI 맞춤채용"><AiJobMatch /></StageGate> },
         // 앞단은 자소서/인터뷰 선택(2026-11-16). 옛 자소서 홈은 /jobs/home/cover 로 내려갔다.
         // /jobs/home 하위(AI 자소서·AI 인터뷰)는 외부 서비스(DeepResume)에 정보가 저장되므로 들어올 때 한 번 동의를 받는다(2026-11-18).
         { path: '/jobs/home',            element: <DeepConsentGate><JobsHub /></DeepConsentGate> },

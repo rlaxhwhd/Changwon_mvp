@@ -46,6 +46,8 @@ services:
       DC_DEEP_KEY_FILE: /run/secrets/deep_service_key
       # 고용24 채용정보(210L01) 키 — 대학일자리플러스센터 공채속보.
       DC_WORK24_JOB_KEY_FILE: /run/secrets/work24_job_key
+      # AI 맞춤채용 외부 추천 API(wsu.deepi.kr) 키.
+      DC_JOB_RECO_KEY_FILE: /run/secrets/job_reco_key
     ports:
       - "127.0.0.1:18101:8000"
     secrets:
@@ -53,6 +55,7 @@ services:
       - api_token
       - deep_service_key
       - work24_job_key
+      - job_reco_key
     volumes:
       - ./backend/var/files:/var/lib/dreamcatch/files
     depends_on:
@@ -121,6 +124,8 @@ secrets:
     file: ./deploy/secrets/deep_service_key_local
   work24_job_key:
     file: ./deploy/secrets/work24_job_key_local
+  job_reco_key:
+    file: ./deploy/secrets/job_reco_key_local
 
 volumes:
   pgdata:

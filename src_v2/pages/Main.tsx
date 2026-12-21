@@ -6,7 +6,8 @@ import CareerPopup from '../components/CareerPopup'
 import CareerJourneyCard from '../components/CareerJourneyCard'
 import NextStepBanner from '../components/NextStepBanner'
 import CoreCompetencyPanel from '../components/CoreCompetencyPanel'
-import { buildCareerJourney } from '../data/careerProcess'
+import MainJobPicks from '../components/MainJobPicks'
+import { buildCareerJourney, getStageAccess } from '../data/careerProcess'
 import { getTodayTasks } from '../data/todayTasks'
 import { getActiveStudent } from '../data/students'
 import { getPipelineState } from '../data/pipeline'
@@ -163,19 +164,12 @@ export default function Main() {
 
           <section data-slot="card" className="jobs-card span-12 reveal" id="jobs" aria-labelledby="jobsTitle">
             <header data-slot="card-header">
-              <div><h2 data-slot="card-title" id="jobsTitle">AI 추천 채용공고</h2><p data-slot="card-description">진단 결과와 활동 데이터를 바탕으로 나와 잘 맞는 공고를 추천해요.</p></div>
+              <div><h2 data-slot="card-title" id="jobsTitle">AI 추천 채용공고</h2><p data-slot="card-description">학과와 로드맵 목표 직무를 바탕으로 나와 잘 맞는 공고를 추천해요.</p></div>
               <Link data-slot="card-action" className="button" to="/jobs/joblist">전체 보기 <svg className="icon"><use href="#i-arrow" /></svg></Link>
             </header>
             <div data-slot="card-content">
-              <div className="jobs-layout">
-                <article className="featured-job"><div className="featured-top"><span className="company-mark">DN</span><span className="match-badge">AI 매칭 92%</span></div><h3>DN솔루션즈<br />생산기술 신입사원</h3><p>공정개선 및 생산성 향상 업무를 담당하며 스마트 제조 환경 구축에 함께합니다.</p><div className="job-tags"><span>창원시</span><span>정규직</span><span>기계·산업공학</span></div><div className="featured-footer"><strong>2026.08.28 마감 · D-9</strong><a className="featured-link" href="#" aria-label="DN솔루션즈 공고 보기"><svg className="icon"><use href="#i-external" /></svg></a></div></article>
-                <div className="job-list">
-                  <a className="job-row" href="#"><span className="job-logo">LG</span><div className="job-copy"><span className="job-match">AI 매칭 88%</span><h3>LG전자 H&amp;A본부 R&amp;D 신입</h3><p>창원 · 정규직 · 기계/전기전자</p></div><div className="job-deadline"><b>D-7</b><span>08.26 마감</span></div></a>
-                  <a className="job-row" href="#"><span className="job-logo">HD</span><div className="job-copy"><span className="job-match">AI 매칭 84%</span><h3>HD현대중공업 생산관리</h3><p>울산 · 정규직 · 산업공학</p></div><div className="job-deadline"><b>D-12</b><span>08.31 마감</span></div></a>
-                  <a className="job-row" href="#"><span className="job-logo">HAN</span><div className="job-copy"><span className="job-match">AI 매칭 81%</span><h3>한화에어로스페이스 품질기술</h3><p>창원 · 채용연계형 인턴 · 공학계열</p></div><div className="job-deadline"><b>D-14</b><span>09.02 마감</span></div></a>
-                  <a className="job-row" href="#"><span className="job-logo">KAI</span><div className="job-copy"><span className="job-match">AI 매칭 77%</span><h3>한국항공우주산업 체험형 인턴</h3><p>사천 · 인턴 · 전공무관</p></div><div className="job-deadline"><b>D-18</b><span>09.06 마감</span></div></a>
-                </div>
-              </div>
+              {/* 외부 추천 API 실데이터(2026-12-21) — 시안의 고정 공고·매칭 % 를 대체했다. */}
+              <MainJobPicks open={getStageAccess(getPipelineState(student)).employment !== 'locked'} />
             </div>
           </section>
 

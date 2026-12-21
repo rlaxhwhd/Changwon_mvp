@@ -1,0 +1,40 @@
+/* AI 맞춤채용 — 카드·툴바는 JobBoard.css · Work24JobBoard.css 를 그대로 쓰고 여기는 차이만 둔다. 새 색을 만들지 않는다. */
+
+/* 학과 — 학사 값이라 고칠 수 없다. 입력칸과 같은 높이의 읽기 전용 칩. */
+.ajm-dept {
+  height: 38px; flex: 0 0 auto; display: inline-flex; align-items: center; gap: 8px; padding: 0 12px;
+  border: 1px solid var(--jb-line); border-radius: var(--radius-sm); background: var(--jb-surface);
+  font-size: 14px; color: var(--jb-sub);
+}
+.ajm-dept span { font-size: 13px; font-weight: 800; }
+.ajm-dept strong { color: var(--jb-ink); font-weight: 700; white-space: nowrap; }
+.ajm-toolbar .w24-submit:disabled { opacity: 0.6; cursor: default; }
+
+.ajm-target {
+  display: inline-flex; align-items: center; gap: 6px; margin: -6px 0 18px; padding: 0;
+  border: 0; background: none; font: inherit; font-size: 13px; font-weight: 700;
+  color: var(--color-primary, #1a5fcc); cursor: pointer;
+}
+.ajm-target:hover { text-decoration: underline; }
+.ajm-target:focus-visible { outline: 2px solid var(--color-primary, #1a5fcc); outline-offset: 2px; }
+
+/* 적합도 — 외부 서비스의 높음·보통·낮음을 그대로 옮긴다(% 로 바꾸지 않는다). */
+.ajm-quality {
+  margin-left: auto; flex: 0 0 auto; padding: 3px 9px; border-radius: 999px;
+  font-size: 12px; font-weight: 800; white-space: nowrap;
+}
+.ajm-quality.is-high { background: var(--color-primary-bg, #edf2ff); color: var(--color-primary, #1a5fcc); }
+.ajm-quality.is-medium { background: var(--jb-surface); color: var(--jb-ink); border: 1px solid var(--jb-line); }
+.ajm-quality.is-low,
+.ajm-quality.is-none { background: var(--jb-surface); color: var(--jb-sub); border: 1px solid var(--jb-line); }
+
+.ajm-card .jc-title { margin: 0; }
+.ajm-role { white-space: normal; }
+.ajm-location { display: inline-flex; align-items: center; gap: 5px; min-width: 0; font-size: 12px; color: var(--jb-sub); }
+.ajm-location i { color: var(--jb-muted); }
+
+@media (max-width: 1024px) {
+  .ajm-toolbar { grid-template-columns: minmax(0, 1fr) auto; }
+  .ajm-dept { grid-column: 1 / -1; }
+  .ajm-dept strong { overflow: hidden; text-overflow: ellipsis; }
+}

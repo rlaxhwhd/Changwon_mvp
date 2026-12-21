@@ -64,6 +64,7 @@ from .auth import validate_development_token
 from .demo_access import router as demo_access_router
 from .employment_report import router as employment_report_router
 from .work24 import router as work24_router
+from .job_recommendations import router as job_recommendations_router
 from .content_images import router as content_images_router
 from .db import connection
 
@@ -151,6 +152,7 @@ app.include_router(professor_counsel_manage_router, prefix='/api/v1')
 app.include_router(professor_counsel_files_router, prefix='/api/v1')
 app.include_router(employment_report_router, prefix='/api/v1')
 app.include_router(work24_router, prefix='/api/v1')
+app.include_router(job_recommendations_router, prefix='/api/v1')
 app.include_router(content_images_router, prefix='/api/v1')
 
 
