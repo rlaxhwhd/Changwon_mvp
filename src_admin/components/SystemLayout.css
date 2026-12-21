@@ -1,4 +1,14 @@
 body:has(.system-layout) { min-width: 0; }
+
+/* 관리자 페이지(왼쪽 메뉴가 있는 화면) 목록·표는 흰 바탕이다(2026-12-21 사용자 요청).
+   표가 투명이라 회색 페이지 바탕(--bg-page)이 비치고, 머리글·묶음 행은 --muted 회색이었다.
+   머리글은 위 강조선(--primary)과 굵기로 구분한다. 행 hover 는 그대로 둔다. */
+.has-lnb :is(table, .admin-roster-head, .admin-roster-row, .counsel-request-columns, .blk-thead, .blk-row, .jb-head, .jb-row, .rmp-lag-row) {
+  background: var(--bg-card, #fff);
+}
+.has-lnb table :is(th, td) { background: var(--bg-card, #fff); }
+.has-lnb table tbody tr:hover > :is(th, td),
+.has-lnb :is(.admin-roster-row, .blk-row, .jb-row, .rmp-lag-row:not(.is-head)):hover { background: var(--sel, var(--muted)); }
 .system-layout .section-sidebar > * { flex-shrink: 0; }
 .system-layout .admin-page { min-width: 0; }
 .system-layout .admin-page, .system-layout .mv-scroll { overflow-x: auto; }

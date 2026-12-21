@@ -1,4 +1,3 @@
-import { LuChevronRight } from 'react-icons/lu'
 import { Link, useLocation } from 'react-router-dom'
 import { getNavSections, getSectionForPath, getActiveChildPath, type NavChild } from './navConfig'
 import './SectionSidebar.css'
@@ -6,18 +5,16 @@ import './SectionSidebar.css'
 // 관리자 페이지 왼쪽 메뉴(LNB) — 2026-12-18 사용자 확정: 현행처럼 상단에서 고른 대메뉴의 하위 트리를 늘 펼쳐 둔다.
 // 하위 그룹(멘토링·상담내역 관리·채용정보 …)은 머리글로 두고 그 아래 화면을 들여 쓴다. 항목·라벨은 상단바와 같은 navConfig 이다.
 
+// 2026-12-21 사용자 요청: 왼쪽 메뉴의 아이콘을 모두 뺐다(글자만). 상단바(GNB)의 아이콘 정의(navConfig.icon)는 그대로 둔다.
 function SidebarItem({ item, activeChildPath, nested }: { item: NavChild; activeChildPath?: string; nested?: boolean }) {
   const active = item.path === activeChildPath
-  const Icon = item.icon
   return (
     <Link
       to={item.path}
       className={`section-sidebar-item${nested ? ' is-nested' : ''}${active ? ' active' : ''}`}
       aria-current={active ? 'page' : undefined}
     >
-      <span className="section-sidebar-icon"><Icon /></span>
       <span>{item.label}</span>
-      {active && <LuChevronRight className="section-sidebar-arrow" />}
     </Link>
   )
 }
@@ -27,12 +24,10 @@ export default function SectionSidebar() {
   const section = getSectionForPath(pathname, getNavSections())
   if (!section || section.children.length === 0) return null
   const activeChildPath = getActiveChildPath(pathname, section)
-  const SectionIcon = section.icon
 
   return (
     <aside className="section-sidebar" aria-label={`${section.label} 하위 메뉴`}>
       <div className="section-sidebar-head">
-        <span className="section-sidebar-mark"><SectionIcon /></span>
         <h2>{section.label}</h2>
       </div>
       <nav className="section-sidebar-nav">
