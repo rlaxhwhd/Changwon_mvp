@@ -33,6 +33,67 @@
 .ajm-location { display: inline-flex; align-items: center; gap: 5px; min-width: 0; font-size: 12px; color: var(--jb-sub); }
 .ajm-location i { color: var(--jb-muted); }
 
+/* ── 우측 미리보기 — 넓은 화면에서 카드를 누르면 목록이 왼쪽 한 줄로 접히고 원 공고가 오른쪽에 뜬다 ── */
+.ajm-split { display: grid; grid-template-columns: 340px minmax(0, 1fr); gap: 16px; align-items: start; }
+.ajm-split .ajm-list { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+.ajm-list .ajm-card { min-height: 0; padding: 16px; gap: 10px; }
+.ajm-list .ajm-card:hover { transform: none; }
+.ajm-list .ajm-card .jc-title { font-size: 15px; }
+.ajm-card.is-active,
+.ajm-card.is-active:hover { border-color: var(--color-primary, #1a5fcc); box-shadow: inset 0 0 0 1px var(--color-primary, #1a5fcc); }
+
+.ajm-viewer {
+  position: sticky; top: calc(var(--topbar-h) + 16px);
+  height: calc(100vh - var(--topbar-h) - 32px); min-height: 520px;
+  display: flex; flex-direction: column;
+  background: #fff; border: 1px solid var(--jb-line);
+  animation: ajm-beam 0.28s cubic-bezier(0.2, 0.8, 0.2, 1);
+  transform-origin: left center;
+}
+/* 빔프로젝터처럼 — 왼쪽 카드 쪽에서 화면이 펼쳐진다 */
+@keyframes ajm-beam { from { opacity: 0; transform: translateX(-16px) scaleX(0.97); } }
+@media (prefers-reduced-motion: reduce) { .ajm-viewer { animation: none; } }
+
+.ajm-viewer-head {
+  display: flex; align-items: center; gap: 12px; padding: 12px 14px 12px 18px;
+  border-bottom: 1px solid var(--jb-line);
+}
+.ajm-viewer-title { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.ajm-viewer-title span { font-size: 12px; font-weight: 700; color: var(--jb-sub); }
+.ajm-viewer-title strong { font-size: 15px; font-weight: 800; color: var(--jb-ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ajm-viewer-open {
+  flex: 0 0 auto; display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 12px;
+  border: 1px solid var(--jb-line); border-radius: var(--radius-sm, 6px);
+  font-size: 13px; font-weight: 700; color: var(--jb-ink); text-decoration: none;
+}
+.ajm-viewer-open i { font-size: 11px; color: var(--jb-muted); }
+.ajm-viewer-open:hover { border-color: var(--color-primary, #1a5fcc); color: var(--color-primary, #1a5fcc); }
+.ajm-viewer-close {
+  flex: 0 0 auto; width: 34px; height: 34px; border: 0; border-radius: var(--radius-sm, 6px);
+  background: none; color: var(--jb-sub); font-size: 16px; cursor: pointer;
+}
+.ajm-viewer-close:hover { background: var(--jb-surface); color: var(--jb-ink); }
+.ajm-viewer-open:focus-visible,
+.ajm-viewer-close:focus-visible { outline: 2px solid var(--color-primary, #1a5fcc); outline-offset: 2px; }
+
+.ajm-viewer-body { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.ajm-viewer-body iframe { display: block; flex: 1; min-height: 0; width: 100%; border: 0; }
+.ajm-viewer-note {
+  margin: 0; padding: 8px 18px; border-top: 1px solid var(--jb-line); background: var(--jb-surface);
+  font-size: 12px; color: var(--jb-sub);
+}
+.ajm-viewer-wait {
+  position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 8px;
+  background: #fff; font-size: 14px; color: var(--jb-sub);
+}
+.ajm-viewer-blocked {
+  flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;
+  padding: 32px; text-align: center; color: var(--jb-sub); font-size: 13px;
+}
+.ajm-viewer-blocked i { font-size: 28px; color: var(--jb-muted); margin-bottom: 4px; }
+.ajm-viewer-blocked p { margin: 0; font-size: 15px; font-weight: 700; color: var(--jb-ink); }
+.ajm-viewer-blocked .w24-submit { display: inline-flex; align-items: center; margin-top: 10px; text-decoration: none; }
+
 @media (max-width: 1024px) {
   .ajm-toolbar { grid-template-columns: minmax(0, 1fr) auto; }
   .ajm-dept { grid-column: 1 / -1; }
