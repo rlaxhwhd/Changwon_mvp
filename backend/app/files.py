@@ -47,7 +47,7 @@ ALLOWED['COUNSEL_ATTACHMENT'] = ALLOWED['ATTACHMENT']
 ALLOWED['PORTFOLIO_PHOTO'] = {'png', 'jpg', 'jpeg'}
 ALLOWED['PORTFOLIO_DOCUMENT'] = ALLOWED['PORTFOLIO_ATTACHMENT']
 # 공고 이미지(215) — 비교과 썸네일·본문, 채용공고 본문. 공개 주소로 열리므로 이미지 형식만 받는다(content_images).
-ALLOWED['PROGRAM_IMAGE'] = ALLOWED['JOB_IMAGE'] = ALLOWED['LOGO']
+ALLOWED['POPUP_IMAGE'] = ALLOWED['PROGRAM_IMAGE'] = ALLOWED['JOB_IMAGE'] = ALLOWED['LOGO']
 
 
 def root() -> Path:
@@ -64,6 +64,10 @@ def safe_name(name: str) -> str:
 
 def extension(name: str) -> str:
     return name.rsplit('.', 1)[-1].lower() if '.' in name else ''
+
+
+def popup_location(file_id: str) -> Path:
+    return root() / 'popup-images' / file_id[:2] / file_id
 
 
 def location(file_id: str) -> Path:
@@ -118,11 +122,16 @@ def store(conn, user, slot: str, name: str, data: bytes):
                   'PROGRAM_ATTACHMENT': 'PROGRAM', 'PROGRAM_APPLICATION_ATTACHMENT': 'PROGRAM_APPLICATION',
                   'COUNSEL_ATTACHMENT': 'COUNSEL_REQUEST', 'PORTFOLIO_PHOTO': 'STUDENT_PORTFOLIO',
                   'PORTFOLIO_DOCUMENT': 'STUDENT_PORTFOLIO',
-                  'PROGRAM_IMAGE': 'PROGRAM', 'JOB_IMAGE': 'JOB_POSTING'}[slot]
-    path = location(file_id)
+                  'PROGRAM_IMAGE': 'PROGRAM', 'JOB_IMAGE': 'JOB_POSTING', 'POPUP_IMAGE': 'MAIN_POPUP'}[slot]
+    path = popup_location(file_id) if slot == "POPUP_IMAGE" else location(file_id)
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_bytes(data)
     try:
+        output = path.open('xb')
+    except FileExistsError:
+        raise HTTPException(409, '저장 경로 충돌입니다. 다시 시도해 주세요.')
+    try:
+        with output:
+            output.write(data)
         return conn.execute('''INSERT INTO dc.file_object(id,owner_kind,owner_id,slot,original_name,content_type,
           byte_size,checksum,uploaded_by) VALUES(%s,%s,NULL,%s,%s,%s,%s,%s,%s) RETURNING *''',
           (file_id, owner_kind, slot, original, CONTENT_TYPES.get(ext, 'application/octet-stream'),

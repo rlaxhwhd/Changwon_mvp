@@ -4,7 +4,9 @@ from datetime import date
 from typing import Literal
 from uuid import UUID, uuid4
 
-from fastapi import APIRouter, Depends, Header, HTTPException, Query
+from fastapi.responses import FileResponse
+from . import files
+from fastapi import Request, APIRouter, Depends, Header, HTTPException, Query
 from fastapi.encoders import jsonable_encoder
 from psycopg.types.json import Jsonb
 from pydantic import BaseModel, ConfigDict, Field, model_validator
@@ -31,6 +33,9 @@ class Content(BaseModel):
     sortOrder: int = Field(ge=-2147483648, le=2147483647)
     startsAt: date | None = None
     endsAt: date | None = None
+    posX: int = Field(default=5000, ge=0, le=10000, strict=True)
+    posY: int = Field(default=5000, ge=0, le=10000, strict=True)
+    widthPx: int = Field(default=340, ge=180, le=1200, strict=True)
     expectedVersion: int = Field(ge=0)
 
     @model_validator(mode='after')
@@ -41,6 +46,11 @@ class Content(BaseModel):
 
     def fields(self, kind):
         common = dict(active=self.active, sort_order=self.sortOrder, starts_at=self.startsAt, ends_at=self.endsAt)
+        for name, column in [('posX', 'pos_x'), ('posY', 'pos_y'), ('widthPx', 'width_px')]:
+            if name in self.model_fields_set:
+                if kind != 'popup':
+                    raise HTTPException(422, '팝업 위치는 팝업에만 지정할 수 있습니다.')
+                common[column] = getattr(self, name)
         if kind in MEDIA:
             for path in (self.image, self.href):
                 if (not re.fullmatch(r'/[\w./-]+', path) or '//' in path
@@ -48,6 +58,8 @@ class Content(BaseModel):
                     raise HTTPException(422, '내부 경로만 입력해 주세요.')
             if not self.image.lower().endswith(('.png', '.jpg', '.jpeg', '.webp', '.gif')):
                 raise HTTPException(422, '이미지 경로를 확인해 주세요.')
+            if self.image.startswith('/api/') and (kind != 'popup' or not IMAGE.fullmatch(self.image)):
+                raise HTTPException(422, '팝업 이미지 경로를 확인해 주세요.')
             return dict(**common, alt=self.title, image_path=self.image, href=self.href)
         if not self.body:
             raise HTTPException(422, '본문을 입력해 주세요.')
@@ -68,7 +80,8 @@ def listing(conn, kind, page, public=False):
         items = [dict(id=r['id'], title=r.get('alt', r.get('title')), body=r.get('body', ''),
                       image=r.get('image_path', ''), href=r.get('href', ''), active=r['active'],
                       sortOrder=r['sort_order'], startsAt=r['starts_at'], endsAt=r['ends_at'],
-                      expectedVersion=r['version']) for r in rows]
+                      expectedVersion=r['version'],
+                      **(dict(posX=r['pos_x'], posY=r['pos_y'], widthPx=r['width_px']) if kind == 'popup' else {})) for r in rows]
     return dict(items=items, totalCount=total)
 
 
@@ -87,6 +100,10 @@ def managed(kind: Kind, page: int = Query(1, ge=1, le=1000000),
 
 
 def event(conn, user, kind, before, after):
+    if kind == 'popup' and (not before or before['image_path'] != after['image_path']):
+        match = IMAGE.fullmatch(after['image_path'])
+        if match:
+            files.claim(conn, user, match[1], 'MAIN_POPUP', after['id'], 'POPUP_IMAGE')
     column = kind + '_id' if kind in MEDIA else 'post_id'
     conn.execute(f'''INSERT INTO dc.portal_content_event
         (actor_uid,{column},action,before_value,after_value) VALUES (%s,%s,%s,%s,%s)''',
@@ -139,3 +156,50 @@ def update(kind: Kind, identity: str, body: Content, user=Depends(administrator,
         raise HTTPException(409, '다른 관리자가 수정했습니다. 목록을 새로 조회해 주세요.')
     event(conn, user, kind, before, row)
     return {'id': row['id'], 'version': row['version']}
+
+
+PREFIX = '/api/v1/popup-images/'
+IMAGE = re.compile(re.escape(PREFIX) + r'([a-f0-9]{32})\.(png|jpg|gif|webp)')
+
+
+@router.post('/system/popup-images')
+async def upload_popup(request: Request, user=Depends(administrator, scope='function'),
+                       conn=Depends(connection, scope='function')):
+    ext = {'image/png': 'png', 'image/jpeg': 'jpg', 'image/gif': 'gif',
+           'image/webp': 'webp'}.get(request.headers.get('content-type'))
+    if not ext:
+        raise HTTPException(422, 'PNG, JPG, GIF, WebP 이미지만 사용할 수 있습니다.')
+    row = files.store(conn, user, 'POPUP_IMAGE', 'popup.' + ext, await files.read_body(request))
+    return {'image': PREFIX + row['id'] + '.' + ext}
+
+
+def popup_file(conn, name, admin=None):
+    match = IMAGE.fullmatch(PREFIX + name)
+    if not match:
+        raise HTTPException(404)
+    row = files.get_file(conn, match[1])
+    if (row['slot'] != 'POPUP_IMAGE' or row['owner_kind'] != 'MAIN_POPUP'
+            or files.extension(row['original_name']) != match[2]):
+        raise HTTPException(404)
+    if admin is None:
+        if not conn.execute(f'SELECT 1 FROM dc.main_popup WHERE id=%s AND image_path=%s AND {LIVE}',
+                            (row['owner_id'], PREFIX + name)).fetchone():
+            raise HTTPException(404)
+    elif row['owner_id'] is None and row['uploaded_by'] != admin['intg_uid']:
+        raise HTTPException(404)
+    path = files.popup_location(row['id'])
+    if not path.is_file():
+        raise HTTPException(404)
+    return FileResponse(path, media_type=row['content_type'],
+                        headers={'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff'})
+
+
+@router.get('/system/popup-images/{name}')
+def preview_popup(name: str, user=Depends(administrator, scope='function'),
+                  conn=Depends(connection, scope='function')):
+    return popup_file(conn, name, user)
+
+
+@router.get('/popup-images/{name}')
+def live_popup(name: str, conn=Depends(connection, scope='function')):
+    return popup_file(conn, name)

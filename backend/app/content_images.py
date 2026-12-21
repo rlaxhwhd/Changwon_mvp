@@ -91,6 +91,11 @@ def sweep():
             AND NOT EXISTS (SELECT 1 FROM dc.program p WHERE p.image LIKE '%%' || f.id || '%%' OR p.detail LIKE '%%' || f.id || '%%')
             AND NOT EXISTS (SELECT 1 FROM dc.job_posting j WHERE j.content_html LIKE '%%' || f.id || '%%')
           RETURNING f.id''', (list(SLOTS),)).fetchall()
+        # UPDATE rechecks owner_id after a concurrent claim releases the row lock.
+        rows.extend(conn.execute('''UPDATE dc.file_object SET state='DELETED',deleted_at=now()
+          WHERE state='READY' AND slot='POPUP_IMAGE' AND owner_kind='MAIN_POPUP'
+            AND owner_id IS NULL AND uploaded_at < now() - interval '1 day'
+          RETURNING id''').fetchall())
     print(f'swept: {len(rows)} images')
 
 

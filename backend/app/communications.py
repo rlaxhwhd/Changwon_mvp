@@ -177,10 +177,13 @@ def counsel_events(page: int = Query(1,ge=1),pageSize: int = Query(100,ge=1,le=1
 
 
 @router.get('/popups')
-def popups(user=Depends(principal, scope='function'), conn=Depends(connection, scope='function')):
+def popups(placement: bool = False, user=Depends(principal, scope='function'), conn=Depends(connection, scope='function')):
     def media(table):
-        rows = conn.execute(f'''SELECT id,image_path,alt,href FROM {table}
+        layout = ',pos_x,pos_y,width_px' if placement and table == 'dc.main_popup' else ''
+        rows = conn.execute(f'''SELECT id,image_path,alt,href{layout} FROM {table}
                                 WHERE {LIVE} ORDER BY sort_order,id''').fetchall()
-        return [dict(id=r['id'], image=r['image_path'], alt=r['alt'], href=r['href']) for r in rows]
+        return [dict(id=r['id'], image=r['image_path'], alt=r['alt'], href=r['href'],
+                     **(dict(posX=r['pos_x'], posY=r['pos_y'], widthPx=r['width_px']) if layout else {}))
+                for r in rows]
 
     return {'items': media('dc.main_popup'), 'banners': media('dc.main_banner')}

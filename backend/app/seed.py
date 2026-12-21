@@ -142,6 +142,10 @@ def seed(root: Path) -> dict:
                         '043_student_department_backfill.sql','046_advisor_assignment_backfill.sql','048_main_popup_seed.sql','050_prof_counsel_record_backfill.sql','051_professor_organization.sql',
                         '103_survey_form_backfill.sql'):
             body = (Path(__file__).resolve().parents[1] / 'migrations' / derived).read_text(encoding='utf-8')
+            if derived == '048_main_popup_seed.sql':
+                # Fresh databases seed after migration 217. Assign only newly inserted rows.
+                body = body.replace('href,sort_order)', 'href,sort_order,pos_x)').replace(
+                    "j->>'href',ord", "j->>'href',ord,COALESCE(round(10000.0*(ord-1)/NULLIF(count(*) OVER ()-1,0)),5000)")
             if derived == '046_advisor_assignment_backfill.sql':
                 # 적용된 046 은 고칠 수 없다. 조교 fixture 의 자체 C-코드 학과를 176 과 같은 학사 코드로 바꿔 실행한다.
                 for old, new in (("'C07:C07-07'", "'5:414'"), ("'C05:C05-03'", "'8:205'")):

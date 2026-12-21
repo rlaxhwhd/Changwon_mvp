@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-import { api } from '../../shared/api'
+import { PopupCard, center, type Position } from '../../shared/PopupStage'
+import { api, apiResponse } from '../../shared/api'
 import { PageTitle } from '../components/PageCrumb'
 import './PortalContent.css'
 
@@ -13,7 +14,7 @@ const initial = {
   title: '', body: '', image: '', href: '', active: false,
   sortOrder: 0, expectedVersion: 0,
 }
-type Item = typeof initial & { id?: string; startsAt: string | null; endsAt: string | null }
+type Item = Partial<Position> & typeof initial & { id?: string; startsAt: string | null; endsAt: string | null }
 type List = { items: Item[]; totalCount: number }
 
 export default function PortalContent({ kind }: { kind: keyof typeof portals }) {
@@ -46,6 +47,19 @@ export default function PortalContent({ kind }: { kind: keyof typeof portals }) 
     setError('')
     edit(item)
     requestAnimationFrame(() => form.current?.querySelector('input')?.focus())
+  }
+
+  async function upload(file: File) {
+    setBusy(true)
+    setError('')
+    try {
+      const result = await api<{ image: string }>('/system/popup-images', {
+        method: 'POST', body: file, headers: { 'Content-Type': file.type },
+      })
+      edit(current => current && { ...current, image: result.image })
+    } catch (e) {
+      setError(e instanceof Error ? e.message : '이미지를 올리지 못했습니다.')
+    } finally { setBusy(false) }
   }
 
   async function save() {
@@ -82,10 +96,13 @@ export default function PortalContent({ kind }: { kind: keyof typeof portals }) 
         <legend>{draft.id ? '수정' : '새로 등록'}</legend>
         <label>{media ? '이미지 설명' : '제목'}<input required maxLength={150} value={draft.title} onChange={e => edit({ ...draft, title: e.target.value })} /></label>
         {media ? <>
+          {kind === 'popup' && <label>팝업 이미지 업로드<input type="file" accept="image/png,image/jpeg,image/webp,image/gif"
+            onChange={e => { const file = e.target.files?.[0]; if (file) void upload(file); e.target.value = '' }} /></label>}
           <label>등록된 이미지 경로<input required maxLength={500} placeholder="/pop01.png" value={draft.image} onChange={e => edit({ ...draft, image: e.target.value })} /></label>
           <label>학생 포털 연결 경로<input required maxLength={500} placeholder="/jobs/notices" value={draft.href} onChange={e => edit({ ...draft, href: e.target.value })} /></label>
           {/^\/[-\w./]+\.(png|jpe?g|gif|webp)$/i.test(draft.image) && !draft.image.includes('//') && !draft.image.includes('..') &&
-            <img className="pc-preview" src={draft.image} alt={draft.title || '이미지 미리보기'} />}
+            (kind === 'popup' ? <Layout cached={list} key={draft.image} draft={draft} apply={pos => edit({ ...draft, ...pos })} /> :
+            <img className="pc-preview"  src={draft.image} alt={draft.title || '이미지 미리보기'} />)}
         </> : <label>본문<textarea rows={7} maxLength={5000} required value={draft.body} onChange={e => edit({ ...draft, body: e.target.value })} /></label>}
         <div className="pc-options">
           <label>게시 시작일<input type="date" value={draft.startsAt ?? ''} onChange={e => edit({ ...draft, startsAt: e.target.value || null })} /></label>
@@ -121,4 +138,69 @@ export default function PortalContent({ kind }: { kind: keyof typeof portals }) 
       </div>
     </section>
   </div>
+}
+
+function usePreview(path: string) {
+  const [image, set] = useState('')
+  useEffect(() => {
+    let active = true, url = ''
+    if (!path.startsWith('/api/v1/popup-images/')) set(path)
+    else apiResponse('/system/popup-images/' + path.split('/').pop())
+      .then(r => r.blob()).then(blob => {
+        if (active) { url = URL.createObjectURL(blob); set(url) }
+      }).catch(() => set('error'))
+    return () => { active = false; if (url) URL.revokeObjectURL(url) }
+  }, [path])
+  return image
+}
+
+function Existing({ row }: { row: Item }) {
+  const image = usePreview(row.image)
+  return image === 'error' ? <p role="alert">{row.title} 이미지 조회 실패</p> :
+    image ? <PopupCard item={{ ...row, image }} /> : null
+}
+
+function Layout({ draft, apply, cached }: { cached?: List; draft: Item; apply: (pos: Position) => void }) {
+  const ref = useRef<HTMLDialogElement>(null)
+  const [pos, set] = useState(center)
+  const [others, show] = useState<Item[]>([])
+  const image = usePreview(draft.image)
+  const [error, fail] = useState('')
+  const [loading, wait] = useState(false)
+  async function open() {
+    wait(true)
+    fail('')
+    try {
+      const rows: Item[] = []
+      for (let page = 1; ; page++) {
+        const data = cached && cached.totalCount === cached.items.length ? cached : await api<List>('/system/content/popup?page=' + page)
+        rows.push(...data.items)
+        if (!data.items.length || rows.length >= data.totalCount) break
+      }
+      show(rows.filter(row => row.id !== draft.id))
+      set({ posX: draft.posX ?? 5000, posY: draft.posY ?? 5000, widthPx: draft.widthPx ?? 340 })
+      ref.current?.showModal()
+    } catch { fail('등록된 팝업을 불러오지 못했습니다.') }
+    finally { wait(false) }
+  }
+  if (image === 'error') return <p role="alert">이미지를 불러오지 못했습니다.</p>
+  return <>
+    {image && <img className="pc-preview" src={image} alt={draft.title} />}
+    <button type="button" disabled={!image || loading} onClick={open} className="admin-btn admin-btn-primary">팝업 위치 편집</button>
+    {error && <p role="alert">{error}</p>}
+    <dialog ref={ref} className="dc-popup-stage" aria-label="팝업 위치 편집" onClose={() => show([])}>
+      <div className="dc-popup-area">
+        {others.map(row => <Existing key={row.id} row={row} />)}
+        <PopupCard item={{ ...pos, image, title: draft.title }} move={set} />
+      </div>
+      <div className="dc-popup-tools">
+        <span>이미지를 끌어 이동 · 기존 {others.length}개</span>
+        {(['posX','posY','widthPx'] as const).map((key,i) => <label key={key}>{['가로','세로','폭'][i]}
+          <input type="range" min={i === 2 ? 180 : 0} max={i === 2 ? 1200 : 10000}
+            value={pos[key]} onChange={e => set({ ...pos, [key]: +e.target.value })} /></label>)}
+        <button type="button" onClick={() => ref.current?.close()}>취소</button>
+        <button type="button" onClick={() => { apply(pos); ref.current?.close() }}>위치 적용</button>
+      </div>
+    </dialog>
+  </>
 }

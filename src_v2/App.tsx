@@ -83,7 +83,7 @@ const router = createBrowserRouter(
         { path: '/main', loader: studentPageLoader('popups'), element: <Main /> },
 
         // AI 커리어 라운지
-        { path: '/lounge', loader: studentPageLoader('programs', 'growth'), element: <AiLounge /> },
+        { path: '/lounge', loader: studentPageLoader('programs', 'growth', 'popups'), element: <AiLounge /> },
         { path: '/records', element: <CareerRecords /> },
 
         // STAR 트랙 (선발형) — 주 메뉴가 아니라 상단바 STAR 표식으로 들어온다

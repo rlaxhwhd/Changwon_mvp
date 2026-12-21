@@ -1,0 +1,16 @@
+
+dialog.dc-popup-stage { position:fixed; inset:0; width:100%; height:100%; max-width:none; max-height:none; padding:0; margin:0; border:0; background:transparent; overflow:hidden }
+.dc-popup-stage::backdrop { background:#10213a99 }
+.dc-popup-area { position:absolute; inset:12px 12px 82px }
+.dc-popup-card { box-sizing:border-box; position:absolute; max-width:100%; max-height:100%; display:flex; flex-direction:column; background:white; border-radius:10px; overflow:hidden; box-shadow:0 6px 26px #12243a45 }
+.dc-popup-card img { display:block; width:100%; min-height:0; object-fit:contain }
+.dc-popup-card.editing { outline:3px solid #409aff; cursor:grab; touch-action:none; user-select:none; z-index:1 }
+.dc-popup-card.editing:active { cursor:grabbing }
+.dc-popup-tools { position:absolute; bottom:10px; left:50%; transform:translateX(-50%); width:max-content; max-width:98%; display:flex; align-items:center; justify-content:center; flex-wrap:wrap; gap:8px; background:white; padding:8px; border-radius:12px; font:14px sans-serif; color:#203451 }
+.dc-popup-stage button { background:#eef3fa; color:#19314d; padding:9px 14px; border:none; border-radius:6px; cursor:pointer; font-size:14px; flex-shrink:0 }
+.dc-popup-tools button:last-child { color:white; background:#154ea2 }
+.dc-popup-tools input[type=range] { width:100px; padding:0 }
+@media(max-width:650px){ .dc-popup-area { bottom:130px } }
+
+.dc-popup-stage button.dc-popup-link { display:flex; min-height:0; flex-shrink:1; padding:0; background:white }
+.dc-popup-stage:not([open]) { display:none }

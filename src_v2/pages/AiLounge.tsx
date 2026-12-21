@@ -1,3 +1,4 @@
+import CareerPopup from '../components/CareerPopup'
 import { studentDisplayName } from '../../shared/studentDisplayName'
 import { useEffect, useReducer, useState, type CSSProperties, type ReactNode } from 'react'
 import { api } from '../../shared/api'
@@ -96,6 +97,7 @@ export default function AiLounge() {
   const remaining = todos.filter(item => !item.done && !item.closed).length
 
   return <div className="al-page">
+    <CareerPopup automatic />
     <NextStepBanner />
     <section className="welcome reveal"><div><small>{student.major}{student.grade ? ` ${student.grade}학년` : ''}</small><h1>안녕하세요, <span>{studentDisplayName(student.name, student.id)}</span>님.<br />오늘의 커리어 여정을 시작해 볼까요?</h1></div><div className="student-type"><span className="type-copy"><small>나의 진로 유형</small><b>{typeLabel(type)}</b><span>{meta?.goal ?? '진단 결과가 연계되면 유형을 확인할 수 있습니다.'}</span></span></div></section>
     <StudentStatCards stats={stats} />
