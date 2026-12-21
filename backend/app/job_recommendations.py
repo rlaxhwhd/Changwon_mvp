@@ -4,6 +4,7 @@
 학과는 학사 유래 값(dc.student.major_label)을 서버가 넣는다. 희망 직무를 고르지 않으면 로드맵 목표 직무를 쓴다.
 DB 에 저장하지 않는다 — 추천 결과는 외부 서비스가 정본이다. 같은 조건의 반복 조회는 짧게 캐시한다(work24.py 와 같은 방식).
 """
+from concurrent.futures import ThreadPoolExecutor
 import json
 from pathlib import Path
 import re
@@ -26,6 +27,17 @@ CACHE_SECONDS = 600
 CACHE_MAX = 200
 _cache: dict[tuple, tuple[float, list]] = {}
 _lock = threading.Lock()
+
+# 외부 API 가 마감된 공고도 돌려준다(2026-12-21 관측). 원 공고 페이지가 띄우는 마감 표시로 거른다.
+# 사이트 템플릿에 늘 들어 있는 문구(고용24 의 alertMessageText 분기 등)와 겹치지 않는, 마감 공고에서만 나오는 문구만 둔다.
+# 사람인은 본문을 스크립트로 불러와 서버에서 판정할 수 없어 거르지 못한다. 확인에 실패하면 버리지 않는다.
+CLOSED_MARKERS = re.compile(
+    r"msgStr\s*=\s*'[^']*마감"              # 고용24 — 「접수마감시간이 지난 채용공고입니다.」 alert 후 뒤로 가기
+    r"|alert\('지원이 마감되었습니다"         # 월드잡
+    r"|>마감되었습니다\.<"                    # 잡코리아
+    r"|이미 종료된 채용 공고")                # recruiter.co.kr(공공기관 채용 사이트)
+CLOSED_SECONDS = 6 * 3600
+_closed: dict[str, tuple[float, bool]] = {}   # 공고 URL → (확인 시각, 마감 여부)
 
 
 def _key() -> str:
@@ -64,6 +76,32 @@ def _item(row) -> dict | None:
             'url': url, 'quality': QUALITY.get(str(row.get('match_quality') or '').strip(), '')}
 
 
+def _is_closed(url: str) -> bool:
+    try:
+        response = httpx.get(url, timeout=httpx.Timeout(6, connect=3), follow_redirects=True,
+                             headers={'User-Agent': 'Mozilla/5.0'}, trust_env=False)
+    except httpx.HTTPError:
+        return False
+    return bool(CLOSED_MARKERS.search(response.text))
+
+
+def _drop_closed(items: list) -> list:
+    """마감 공고를 뺀다. 공고별로 6시간 캐시하고, 처음 보는 공고만 동시에 확인한다."""
+    now = time.monotonic()
+    with _lock:
+        known = {u: v for u, (at, v) in _closed.items() if now - at < CLOSED_SECONDS}
+    todo = [item['url'] for item in items if item['url'] not in known]
+    if todo:
+        with ThreadPoolExecutor(max_workers=min(5, len(todo))) as executor:
+            found = dict(zip(todo, executor.map(_is_closed, todo)))
+        known.update(found)
+        with _lock:
+            if len(_closed) > 2000:
+                _closed.clear()
+            _closed.update({u: (now, v) for u, v in found.items()})
+    return [item for item in items if not known[item['url']]]
+
+
 def _fetch(department: str, hope: str, region: str) -> list:
     cache_key = (department, hope, region)
     now = time.monotonic()
@@ -85,7 +123,7 @@ def _fetch(department: str, hope: str, region: str) -> list:
         rows = response.json().get('items') or []
     except (httpx.HTTPError, ValueError, AttributeError) as error:
         raise HTTPException(502, 'AI 맞춤채용 결과를 받지 못했습니다. 잠시 후 다시 시도해 주세요.') from error
-    items = [item for item in (_item(row) for row in rows if isinstance(row, dict)) if item]
+    items = _drop_closed([item for item in (_item(row) for row in rows if isinstance(row, dict)) if item])
     with _lock:
         if len(_cache) >= CACHE_MAX:
             _cache.pop(min(_cache, key=lambda k: _cache[k][0]))

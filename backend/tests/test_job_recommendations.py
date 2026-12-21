@@ -34,9 +34,41 @@ def reco_key(tmp_path, monkeypatch):
     key.write_text('test-key\n')
     monkeypatch.setattr(settings, 'job_reco_key_file', str(key))
     monkeypatch.setattr(reco, 'employment_gate', lambda conn, uid: {'eligible': True})
+    monkeypatch.setattr(reco, '_is_closed', lambda url: False)
     reco._cache.clear()
+    reco._closed.clear()
     yield
     reco._cache.clear()
+    reco._closed.clear()
+
+
+class Page:
+    def __init__(self, text):
+        self.text = text
+
+
+def test_closed_markers_only_match_closed_pages(monkeypatch):
+    pages = {
+        'https://w24/closed': "<script>var msgStr = '접수마감시간이 지난 채용공고입니다.'; alert(msgStr);</script>",
+        # 고용24 진행 중 공고에도 템플릿 분기 문구가 들어 있다 — 이것만으로 마감 판정하면 안 된다.
+        'https://w24/open': 'case "RECEIPT_CLOSED": alertMessageText = "접수마감일이 지난 채용공고입니다."; <strong>접수 마감일</strong>',
+        'https://jk/closed': '<span class="text-typography-disabled">마감되었습니다.</span>',
+        'https://rc/closed': '{"title":"이미 종료된 채용 공고에요!"}',
+    }
+    monkeypatch.setattr(reco.httpx, 'get', lambda url, **kw: Page(pages[url]))
+    assert {u: reco._is_closed(u) for u in pages} == {
+        'https://w24/closed': True, 'https://w24/open': False, 'https://jk/closed': True, 'https://rc/closed': True}
+
+
+def test_drop_closed_filters_and_caches_per_url(monkeypatch):
+    reco._closed.clear()
+    seen = []
+    monkeypatch.setattr(reco, '_is_closed', lambda url: seen.append(url) or url.endswith('/x'))
+    items = [{'url': 'https://a/1'}, {'url': 'https://a/x'}]
+    assert reco._drop_closed(items) == [{'url': 'https://a/1'}]
+    assert reco._drop_closed(items) == [{'url': 'https://a/1'}]
+    assert len(seen) == 2          # 같은 공고는 다시 확인하지 않는다
+    reco._closed.clear()
 
 
 def test_roles_rejoin_split_parentheses_and_drop_job_codes():
