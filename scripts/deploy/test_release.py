@@ -41,9 +41,21 @@ class ReleaseSafety(unittest.TestCase):
 
     def test_migration_requires_installed_sync_before_connect_or_stop(self):
         server = type('Server', (), {'m':{'stages':[]}})()
-        with patch.object(database_release,'approved_plan',return_value={}):
+        with patch.object(database_release,'approved_plan',return_value={'migrations':{f'{n}_fixture.sql':'x' for n in range(211,215)}}):
             with self.assertRaisesRegex(RuntimeError,'nightly worker'):
                 database_release.migrate(server)
+
+    def test_migration_data_contract_only_accepts_reviewed_exact_batches(self):
+        def plan(versions):
+            return {'migrations':{f'{n}_fixture.sql':'x' for n in versions}}
+        profile, allowed, tables = database_release.data_contract(plan(range(215,218)))
+        self.assertEqual(profile,'portal215-217')
+        self.assertEqual(allowed,{'dc.schema_migration'})
+        self.assertEqual(tables,{'dc.main_banner','dc.portal_post','dc.portal_content_event'})
+        self.assertEqual(database_release.data_contract(plan(range(211,215)))[0],'legacy211-214')
+        for versions in ([215],[216,217],[211,212,213,214,215],[215,216,217,218]):
+            with self.assertRaisesRegex(RuntimeError,'Unreviewed migration data contract'):
+                database_release.data_contract(plan(versions))
 
     def test_sync_source_mismatch_never_writes_configuration(self):
         from unittest.mock import Mock

@@ -313,6 +313,10 @@ def local_audit(path, args):
 
 
 class Server:
+    def configure_job_reco(self):
+        from configuration_release import configure_job_reco
+        configure_job_reco(self)
+
     def __init__(self, args, path, manifest):
         import paramiko
         self.path, self.m = path, manifest
@@ -553,7 +557,7 @@ class Server:
 
 def main():
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument('stage', choices=('prepare', 'build', 'local-audit', 'probe', 'fetch-bases', 'image-plan', 'image-cleanup', 'transfer', 'sync-deploy', 'migrate', 'deploy', 'verify'))
+    p.add_argument('stage', choices=('prepare', 'build', 'local-audit', 'configure-job-reco', 'probe', 'fetch-bases', 'image-plan', 'image-cleanup', 'transfer', 'sync-deploy', 'migrate', 'deploy', 'verify'))
     p.add_argument('--name', required=True)
     p.add_argument('--ref', default='origin/dev')
     p.add_argument('--components', choices=COMPONENTS, default='web')

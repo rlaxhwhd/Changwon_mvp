@@ -35,10 +35,24 @@ def migration_source(snapshot, server):
     require(snapshot['applied'] == plan['baseline'] and snapshot['migration_files'] == plan['baseline'], 'Baseline ledger mismatch')
 
 
+def data_contract(plan):
+    """Only exact, separately reviewed SQL batches may invoke a data contract."""
+    from release import require
+    versions = {int(name.split('_', 1)[0]) for name in plan['migrations']}
+    if versions == {211, 212, 213, 214}:
+        return ('legacy211-214', {'dc.menu', 'dc.menu_auth', 'dc.metadata_revision', 'dc.schema_migration'},
+                {'dc.access_log', 'dc.work_access_log', 'dc.admin_ip_allow'})
+    require(versions == {215, 216, 217}, 'Unreviewed migration data contract')
+    return ('portal215-217', {'dc.schema_migration'},
+            {'dc.main_banner', 'dc.portal_post', 'dc.portal_content_event'})
+
+
 def migrate(server):
     from release import require, read, write, TOOLS, check_source
     plan = approved_plan(server)
-    require('sync-deploy' in server.m['stages'], 'Redacting nightly worker must be installed before migration')
+    profile, allowed, new_tables = data_contract(plan)
+    if profile == 'legacy211-214':
+        require('sync-deploy' in server.m['stages'], 'Redacting nightly worker must be installed before migration')
     remote = server.remote
     server.upload(TOOLS / 'migration_audit.py', 'tools/migration_audit.py')
     candidate = 'dreamcatch-api:' + server.m['name']
@@ -51,7 +65,7 @@ def migrate(server):
     def sql(db, query):
         return server.run('docker exec dreamcatch-company-db-1 psql -X -U postgres -d ' + db + ' -v ON_ERROR_STOP=1 -Atc ' + shlex.quote(query))
     def fingerprint(image, db, filename):
-        run_image(image, db, 'python /audit/tools/migration_audit.py /audit/' + filename)
+        run_image(image, db, 'python /audit/tools/migration_audit.py /audit/' + filename + ' ' + profile)
         server.sftp.get(remote + '/' + filename, str(server.path / filename))
         return read(server.path / filename)
     migration_source(server.audit('db-precheck.json'), server)
@@ -79,14 +93,15 @@ def migrate(server):
         expected = fingerprint(candidate, db, 'data-expected.json')
         run_image(candidate, db, 'python -m app.migrate')
         require(fingerprint(candidate, db, 'data-replay.json') == expected, 'Migration replay changed data')
-        allowed = {'dc.menu', 'dc.menu_auth', 'dc.metadata_revision', 'dc.schema_migration'}
         require(all(expected[k] == v for k, v in original.items() if k not in allowed), 'Unexpected business data mutation in rehearsal')
-        require(set(expected) - set(original) == {'dc.access_log', 'dc.work_access_log', 'dc.admin_ip_allow'}, 'Unexpected table delta')
+        require(set(expected) - set(original) == new_tables and set(original) <= set(expected), 'Unexpected table delta')
         require(all(expected[k]['count'] == 0 for k in set(expected) - set(original)), 'New tables unexpectedly contain data')
-        null_checks = ['SELECT count(*) FROM dc.auth_user_event WHERE ip IS NOT NULL']
-        for table, fields in [('dc_v_usr_inf',['post','addr1']), ('local_usr_inf',['post','addr1']),
-                              ('v_usr_inf',['post','addr1','addr2']), ('v_usr_inf_dup_inf',['post','addr1','addr2'])]:
-            null_checks.append('SELECT count(*) FROM academic.' + table + ' WHERE ' + ' OR '.join(f + ' IS NOT NULL' for f in fields))
+        null_checks = []
+        if profile == 'legacy211-214':
+            null_checks = ['SELECT count(*) FROM dc.auth_user_event WHERE ip IS NOT NULL']
+            for table, fields in [('dc_v_usr_inf',['post','addr1']), ('local_usr_inf',['post','addr1']),
+                                  ('v_usr_inf',['post','addr1','addr2']), ('v_usr_inf_dup_inf',['post','addr1','addr2'])]:
+                null_checks.append('SELECT count(*) FROM academic.' + table + ' WHERE ' + ' OR '.join(f + ' IS NOT NULL' for f in fields))
         for query in null_checks:
             require(sql(db, query).strip() == '0', 'Address redaction rehearsal failed')
         run_image(candidate, db, 'python /audit/tools/audit.py /audit/rehearsal-structure.json')
@@ -109,7 +124,7 @@ def migrate(server):
         after = server.audit('db-after.json', candidate=True)
         require(after['schema_hash'] == read(server.path / 'local-structure.json')['schema_hash'], 'Migrated local/server schema mismatch')
         write(server.path / 'database-result.json', {'backupSha256': backup_sha, 'rehearsalDatabase': db,
-            'migrations': plan['migrations'], 'restored': True, 'replay': True, 'dataPreserved': True})
+            'migrations': plan['migrations'], 'dataContract':profile, 'restored': True, 'replay': True, 'dataPreserved': True})
         print('DB backup/restore/replay/data-preservation PASS; API remains stopped until deploy')
     finally:
         lock.shutdown_write()

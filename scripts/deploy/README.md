@@ -23,6 +23,19 @@
 
 ## 실행 예시 (PowerShell)
 
+AI 맞춤채용 키를 새로 연결할 때는 사용자의 환경별 키 재사용 승인을 받은 뒤
+`prepare → configure-job-reco --password-prompt → probe` 순서로 실행한다.
+`configure-job-reco`는 `deploy/secrets/job_reco_key_local`을 서버 비밀 파일로 옮기고
+기존 Work24 설정을 기준으로 API의 읽기 전용 secret 연결만 추가한다. 다른 서버 키를 덮어쓰지 않으며,
+기존 compose를 보존하고 후보 전체 compose 검증 후 교체한다. 실행 중 서비스는 `deploy`에서 바뀐다.
+비밀 값은 manifest·로그·커밋에 기록하지 않는다.
+
+DB 215~217 배포는 Astra 승인 계획을 넣은 뒤 `probe → fetch-bases → build → local-audit → transfer → migrate → deploy → verify`를 사용한다.
+이 배치는 수집기 변경이 없어 `sync-deploy`가 필요하지 않다. 기존 모든 업무 행을 대조하고,
+팝업 배치는 217의 정확한 위치·크기·버전 변환 예상값과 비교한다. 갱신 시각만 제외하고 위치 필드는 제외하지 않는다.
+새 배너·게시물·편집이력 테이블은 비어 있어야 한다. 이미지 파일 볼륨을 유지하며,
+`app.content_images backfill`과 `sweep`은 배포 중 자동 실행하지 않는다. 기존 data URL도 호환된다.
+
 Python 3.12 이상, Docker Desktop, backend 가상환경의 Paramiko가 필요하다.
 서버에 실제 적용된 API/web 태그를 확인해서 두 base 인자를 지정한다. 예시 태그는 현재 서버 상태를 보장하지 않는다.
 
