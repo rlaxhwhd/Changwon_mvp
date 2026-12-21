@@ -1,0 +1,38 @@
+body:has(.system-layout) { min-width: 0; }
+.system-layout .section-sidebar > * { flex-shrink: 0; }
+.system-layout .admin-page { min-width: 0; }
+.system-layout .admin-page, .system-layout .mv-scroll { overflow-x: auto; }
+.system-layout .admin-page > .data-table { min-width: 760px; }
+.system-layout .mv-scroll > .mv-table { min-width: 740px; }
+.system-layout .mv-scroll > .mv-table th:nth-child(4) { width: 116px; }
+.system-layout .data-table th { white-space: nowrap; }
+.system-layout .data-table td { overflow-wrap: anywhere; }
+.system-layout .mv-table :is(th,td):is(:nth-child(2),:nth-child(3)) { text-align: left !important; }
+.system-layout .mv-label { display: flex; flex-wrap: wrap; row-gap: 2px; }
+.system-layout .mv-label small { overflow-wrap: anywhere; }
+.system-layout .mv-save label { flex: 1 1 300px; }
+.system-layout .mv-save input { min-width: 0; }
+.system-layout .sa-count { margin: 0; }
+.system-layout .sa-filter { margin-bottom: 0; }
+.system-layout .pagination, .system-layout .sa-field, .system-layout .sf-kinds { flex-wrap: wrap; }
+.system-layout .sf-item-label { min-width: 0; overflow-wrap: anywhere; white-space: normal; }
+@media (max-width: 1199px) {
+  .system-layout .section-sidebar { flex-basis: 204px; padding-inline: 8px; }
+  .system-layout .admin-page { padding-inline: 16px; gap: 16px; }
+  .system-layout .sf-scale-head, .system-layout .sf-item:not(.sf-item--text) {
+    grid-template-columns: minmax(0, 1fr) repeat(5, 52px) 104px;
+  }
+}
+@media (max-width: 900px) {
+  .system-layout .admin-main-shell { flex-direction: column; }
+  .system-layout .section-sidebar {
+    position: static; width: 100%; height: auto; flex-basis: auto;
+    max-height: 180px; padding-block: 8px; border-bottom: 1px solid var(--color-border);
+  }
+  .system-layout .section-sidebar-logo { display: none; }
+  .system-layout .sf-sheet { overflow-x: auto; }
+  .system-layout .sf-sheet > * { min-width: 630px; }
+  .system-layout .admin-content { width: 100%; overflow-x: auto; }
+}
+.system-layout .sf-sheet-head, .system-layout .sf-sheet-head p { flex-wrap: wrap; row-gap: 10px; }
+.system-layout .sf-item--text { grid-template-columns: minmax(0, 1fr) minmax(160px, 38%) 112px; }

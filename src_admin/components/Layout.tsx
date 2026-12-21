@@ -1,5 +1,6 @@
 import { useEffect } from 'react'
 import { Outlet, useLocation } from 'react-router-dom'
+import './SystemLayout.css'
 import GNB from './GNB'
 import SectionSidebar from './SectionSidebar'
 import { useAdminArea } from '../data/adminMode'
@@ -20,7 +21,7 @@ export default function Layout() {
   // 업무접근 현황(213) — 교직원이 연 화면을 남긴다. 같은 화면 60초 안 재방문은 서버가 거른다.
   useEffect(() => { recordWorkAccess(pathname) }, [pathname])
   return (
-    <div className="admin-layout">
+    <div className={adminArea && pathname.startsWith('/system/') ? 'admin-layout system-layout' : 'admin-layout'}>
       <ScrollToTop />
       <GNB />
       {/* 시스템 관리자만: 원천 자동 복제 실패·정체 팝업(0028). 다른 역할은 아무 요청도 하지 않는다. */}
