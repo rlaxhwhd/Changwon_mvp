@@ -1,4 +1,3 @@
-import PortalNews from '../components/PortalNews'
 import { useQuestDashboard } from '../../shared/useQuestDashboard'
 import { attendanceXpNote } from '../../shared/quests'
 import { Link } from 'react-router-dom'
@@ -7,6 +6,7 @@ import CareerJourneyCard from '../components/CareerJourneyCard'
 import NextStepBanner from '../components/NextStepBanner'
 import CoreCompetencyPanel from '../components/CoreCompetencyPanel'
 import MainJobPicks from '../components/MainJobPicks'
+import MainPrograms from '../components/MainPrograms'
 import { buildCareerJourney, getStageAccess } from '../data/careerProcess'
 import { getTodayTasks } from '../data/todayTasks'
 import { getActiveStudent } from '../data/students'
@@ -140,25 +140,14 @@ export default function Main() {
         </section>
 
         <div className="dashboard-grid">
-          <PortalNews />
 
           <section data-slot="card" className="program-card-shell span-12 reveal" id="programs" aria-labelledby="programTitle">
             <header data-slot="card-header">
-              <div><h2 data-slot="card-title" id="programTitle">진행 중인 진로·취업 프로그램</h2><p data-slot="card-description">나의 진로 유형과 관심 직무를 바탕으로 선별했어요.</p></div>
+              <div><h2 data-slot="card-title" id="programTitle">진행 중인 진로·취업 프로그램</h2><p data-slot="card-description">모집 중인 비교과 프로그램을 확인하세요.</p></div>
               <Link data-slot="card-action" className="button" to="/program">전체 보기 <svg className="icon"><use href="#i-arrow" /></svg></Link>
             </header>
             <div data-slot="card-content">
-              <div className="program-viewport">
-                <div className="program-track" tabIndex={0} aria-label="추천 프로그램 목록">
-                <a className="program-card" href="#"><img src="/thumb1.png" alt="인적성 NCS 역량검사 프로그램 포스터" /><div className="program-copy"><div className="program-meta"><span className="program-category">공기업준비</span><span className="program-dday">D-04</span></div><h3>2026 하반기 공채 대비 인적성·NCS 역량검사 특강</h3></div></a>
-                <a className="program-card" href="#"><img src="/thumb2.png" alt="Career-Up 멘토링 스터디 포스터" /><div className="program-copy"><div className="program-meta"><span className="program-category">멘토링</span><span className="program-dday">D-08</span></div><h3>2026 졸업생 특화 Career-Up 멘토링 스터디 참가자 모집</h3></div></a>
-                <a className="program-card" href="#"><img src="/thumb3.jpg" alt="취업 부스트업 트랙 포스터" /><div className="program-copy"><div className="program-meta"><span className="program-category">직무역량</span><span className="program-dday">D-12</span></div><h3>재맞고 점프업 직무역량강화 취업 부스트업 트랙</h3></div></a>
-                <a className="program-card" href="#"><img src="/thumb4.png" alt="Career-Up 멘토링 프로그램 포스터" /><div className="program-copy"><div className="program-meta"><span className="program-category">상담</span><span className="program-dday">D-16</span></div><h3>2026 졸업생 특화 Career-Up 멘토링 스터디</h3></div></a>
-                <a className="program-card" href="#"><img src="/thumb5.png" alt="취업콘텐츠 이러닝 포스터" /><div className="program-copy"><div className="program-meta"><span className="program-category">e-러닝</span><span className="program-dday">D-22</span></div><h3>경남형 AI-CES 취업콘텐츠 e-러닝 참여자 모집</h3></div></a>
-                </div>
-                <div className="program-nav program-nav-prev"><button className="carousel-button" type="button" aria-label="이전 프로그램"><svg className="icon"><use href="#i-chevron-left" /></svg></button></div>
-                <div className="program-nav program-nav-next"><button className="carousel-button" type="button" aria-label="다음 프로그램"><svg className="icon"><use href="#i-chevron-right" /></svg></button></div>
-              </div>
+              <MainPrograms />
             </div>
           </section>
 
