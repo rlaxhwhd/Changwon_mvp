@@ -27,7 +27,8 @@
 .dc-ai-comment-skeleton span { display: block; height: 9px; border-radius: 6px; background: #e9ebf0; border-left: 3px solid var(--ai-magenta); animation: dc-ai-pulse 1.6s ease-in-out infinite; }
 .dc-ai-comment-skeleton span:nth-child(2) { width: 88%; border-color: var(--ai-blue); animation-delay: .15s; }
 .dc-ai-comment-skeleton span:nth-child(3) { width: 64%; border-color: var(--ai-sky); animation-delay: .3s; }
+.dc-ai-comment-caret { display: inline-block; width: 2px; height: 1em; margin-left: 2px; vertical-align: -2px; background: var(--ai-primary); animation: dc-ai-pulse 1s steps(2, start) infinite; }
 @keyframes dc-ai-spin { to { transform: rotate(360deg); } }
 @keyframes dc-ai-pulse { 50% { opacity: .4; } }
-@media (prefers-reduced-motion: reduce) { .dc-ai-spinner, .dc-ai-comment-skeleton span { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .dc-ai-spinner, .dc-ai-comment-skeleton span, .dc-ai-comment-caret { animation: none; } }
 @media (max-width: 600px) { .dc-ai-comment { padding: 16px; } .dc-ai-comment-head { flex-direction: column; } .dc-ai-comment-head button { width: 100%; } }

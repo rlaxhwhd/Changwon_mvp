@@ -162,6 +162,20 @@ def visible_text(raw: str) -> str:
     return text
 
 
+class DeltaStream:
+    """complete() on_text callback that sends only newly visible answer text as 'delta' progress."""
+
+    def __init__(self, progress: Callable[..., Awaitable[None]]):
+        self.progress = progress
+        self.shown = ''
+
+    async def __call__(self, raw: str):
+        text = visible_text(raw)
+        if len(text) > len(self.shown) and text.startswith(self.shown):
+            await self.progress(text[len(self.shown):], 'delta')
+            self.shown = text
+
+
 async def run_chat(body: ChatRequest, progress: Callable[..., Awaitable[None]]):
     started = time.monotonic()
     today = datetime.now(ZoneInfo('Asia/Seoul')).strftime('%Y-%m-%d')
@@ -241,14 +255,7 @@ async def run_chat(body: ChatRequest, progress: Callable[..., Awaitable[None]]):
                 notices.append(notice)
             return {'error': notice, 'instruction': 'Do not invent missing facts.'}
 
-    shown = ''
-
-    async def stream_text(raw: str):
-        nonlocal shown
-        text = visible_text(raw)
-        if len(text) > len(shown) and text.startswith(shown):
-            await progress(text[len(shown):], 'delta')
-            shown = text
+    stream_text = DeltaStream(progress)
 
     def elapsed():
         return round((time.monotonic() - started) * 1000)
@@ -283,8 +290,8 @@ async def run_chat(body: ChatRequest, progress: Callable[..., Awaitable[None]]):
                     notices.append('답변 길이 제한에 도달했습니다. 궁금한 항목을 나누어 질문해 주세요.')
                 return {'text': text, 'sources': [*knowledge, *sources.values()], 'notices': notices,
                         'elapsedMs': elapsed()}
-            if shown:  # Text drafted before a tool call is replaced by the post-tool answer.
-                shown = ''
+            if stream_text.shown:  # Text drafted before a tool call is replaced by the post-tool answer.
+                stream_text.shown = ''
                 await progress('', 'reset')
             if round_number == 3 or len(calls) > 3 or tool_count + len(calls) > 3:
                 raise WebToolError('한 번에 확인할 수 있는 검색 범위를 넘었습니다. 질문을 구체적으로 나누어 주세요.')

@@ -1,9 +1,11 @@
 import json
 import asyncio
 
+import httpx
 import pytest
 
 from app import ai_comments
+from app.chatbot import DeltaStream
 from app.ai_context import diagnosis_factors, company_goal
 from app.db import pool
 from app.settings import settings
@@ -15,7 +17,7 @@ def enabled(monkeypatch):
     monkeypatch.setattr(settings, 'chatbot_enabled', True)
     monkeypatch.setattr(settings, 'rag_enabled', True)
     captured = []
-    async def generate(body, context, progress):
+    async def generate(body, context, progress, on_text=None):
         captured.append(context)
         await progress('working')
         return {'text': 'Evidence draft', 'sources': [], 'notices': [], 'elapsedMs': 1}
@@ -55,6 +57,26 @@ def test_missing_valid_scores_never_trigger_model_interpretation(client, monkeyp
         {'diagnoses': [{'source': 'fixture', 'factors': []}]}, progress))
     assert '해석을 생성하지 않았습니다' in result['text']
     assert '예시' in result['notices'][0]
+
+
+def test_comment_draft_streams_without_think_block(monkeypatch):
+    async def retrieve(*args): return [{'id': 'R1', 'title': 'Evidence'}]
+    chunks = [{'role': 'assistant', 'content': '<think>\n\n</think>\n\n확인된 사실'}, {'content': '과 실행 제안입니다. [R1]'}]
+    lines = [f'data: {json.dumps({"choices": [{"delta": c, "finish_reason": None}]}, ensure_ascii=False)}' for c in chunks]
+    body = '\n\n'.join([*lines, 'data: ' + json.dumps({'choices': [{'delta': {}, 'finish_reason': 'stop'}]}), 'data: [DONE]']) + '\n\n'
+    sent = []
+    def handler(request):
+        sent.append(json.loads(request.content))
+        return httpx.Response(200, headers={'content-type': 'text/event-stream'}, content=body.encode())
+    monkeypatch.setattr(ai_comments.rag, 'retrieve', retrieve)
+    monkeypatch.setattr(ai_comments, 'provider_client', lambda: httpx.AsyncClient(transport=httpx.MockTransport(handler)))
+    events = []
+    async def progress(message, kind='progress'): events.append((kind, message))
+    result = asyncio.run(ai_comments.generate_comment(
+        ai_comments.CommentRequest(studentId='chaewon', kind='comprehensive'), {}, progress, DeltaStream(progress)))
+    deltas = ''.join(message for kind, message in events if kind == 'delta')
+    assert sent[0]['stream'] is True
+    assert deltas == result['text'] == '확인된 사실과 실행 제안입니다. [R1]'
 
 
 def test_comment_minimizes_identity_and_is_read_only(client, enabled):

@@ -159,15 +159,17 @@ function DiagnosisResultDetailView({ studentId, testId }: { studentId: string; t
   const [refreshing, setRefreshing] = useState(false)
   const [notice, setNotice] = useState('')
   const [aiProgress, setAiProgress] = useState('')
+  const [aiDraft, setAiDraft] = useState('')
+  const onAiDelta = (text: string | null) => setAiDraft(current => text === null ? '' : current + text)
   const refreshGuard = useRef(false)
   const refresh = async () => {
     if (refreshGuard.current) return
     refreshGuard.current = true
-    setRefreshing(true); setError(''); setNotice('')
+    setRefreshing(true); setError(''); setNotice(''); setAiDraft('')
     try {
       const response = await importDiagnosis(getActiveStudent(), testId)
       const next = getResultsByStudent(studentId).find(r => r.testId === testId && r.isCurrent !== false)
-      if (next && !next.needsReview) await ensureDiagnosisComment(studentId, testId, next.attemptNo, setAiProgress)
+      if (next && !next.needsReview) await ensureDiagnosisComment(studentId, testId, next.attemptNo, setAiProgress, onAiDelta)
       setAttemptNo(undefined)
       setNotice(response.incomplete ? response.message : response.imported
         ? `${response.imported}개의 새 응시 결과를 저장했습니다.`
@@ -183,7 +185,8 @@ function DiagnosisResultDetailView({ studentId, testId }: { studentId: string; t
       ? importDiagnosis(getActiveStudent(), testId, true)
       : loadStudentDiagnoses(studentId)).then(async () => {
         const next = getResultsByStudent(studentId).find(r => r.testId === testId && r.isCurrent !== false && (!external || r.source === 'hrtest'))
-        if (next && !next.needsReview) await ensureDiagnosisComment(studentId, testId, next.attemptNo, setAiProgress)
+        if (next && !next.needsReview) await ensureDiagnosisComment(studentId, testId, next.attemptNo, setAiProgress,
+          text => setAiDraft(current => text === null ? '' : current + text))
       })
     initialRequest.current.then(() => {
       if (cancelled) return
@@ -202,9 +205,9 @@ function DiagnosisResultDetailView({ studentId, testId }: { studentId: string; t
   async function selectAttempt(number: number) {
     const selected = getDiagnosisResult(studentId, testId, number)
     if (!selected || refreshing) return
-    setRefreshing(true); setError('')
+    setRefreshing(true); setError(''); setAiDraft('')
     try {
-      if (!selected.needsReview) await ensureDiagnosisComment(studentId, testId, number, setAiProgress)
+      if (!selected.needsReview) await ensureDiagnosisComment(studentId, testId, number, setAiProgress, onAiDelta)
       setAttemptNo(number)
     } catch (e) { setError(e instanceof Error ? e.message : '진단 코멘트를 저장하지 못했습니다.') }
     finally { setRefreshing(false) }
@@ -233,7 +236,7 @@ function DiagnosisResultDetailView({ studentId, testId }: { studentId: string; t
 
   return (
     <div className="dr-wrap">
-      <AiProgressModal open={(!loaded && !error) || refreshing} title="AI가 진단 결과를 평가 중입니다" progress={aiProgress} />
+      <AiProgressModal open={(!loaded && !error) || refreshing} title="AI가 진단 결과를 평가 중입니다" progress={aiProgress} draft={aiDraft} />
       <div className="dr-header">
         <button className="dr-back-btn" onClick={() => navigate('/diagnosis/employment')} aria-label="뒤로 가기">
           <i className="fa-solid fa-arrow-left" />

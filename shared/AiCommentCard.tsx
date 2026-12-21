@@ -28,6 +28,8 @@ function Comment(props: Props) {
   const [reply, setReply] = useState<ChatReply | null>(null)
   const [studentReply, setStudentReply] = useState<ChatReply | null>(null)
   const [progress, setProgress] = useState('')
+  // 생성 중 모델이 쓰는 초안 — 챗봇처럼 이어 붙여 보여 주고, 저장된 결과(done)가 오면 그것으로 바꾼다.
+  const [draft, setDraft] = useState('')
   const [error, setError] = useState('')
   const [pending, setPending] = useState(false)
   const [loading, setLoading] = useState(true)
@@ -52,11 +54,16 @@ function Comment(props: Props) {
     if (controller.current) return
     const abort = new AbortController()
     controller.current = abort
-    setPending(true); setError(''); setProgress('근거 자료를 확인하고 있어요.')
-    try { setReply(await streamAi('/ai/comments', request, abort.signal, setProgress)); if (props.kind === 'comprehensive') setCanGenerate(false) }
+    setPending(true); setError(''); setDraft(''); setProgress('근거 자료를 확인하고 있어요.')
+    try {
+      setReply(await streamAi('/ai/comments', request, abort.signal, setProgress,
+        text => setDraft(current => text === null ? '' : current + text)))
+      if (props.kind === 'comprehensive') setCanGenerate(false)
+    }
     catch (e) { setError(abort.signal.aborted ? '생성을 중지했습니다.' : e instanceof Error ? e.message : '코멘트를 생성하지 못했습니다.') }
-    finally { controller.current = null; setPending(false); setProgress('') }
+    finally { controller.current = null; setPending(false); setProgress(''); setDraft('') }
   }
+  const drafting = pending && !!draft
   return <section className="dc-ai-comment" aria-label={labels[props.kind]} aria-busy={pending || loading}>
     <div className="dc-ai-comment-head"><div><strong>{labels[props.kind]}</strong>
       <p>기록과 참고 자료를 바탕으로 작성하며, 완성된 코멘트는 자동 저장됩니다.</p></div>
@@ -68,13 +75,22 @@ function Comment(props: Props) {
     {refreshPending && <p role="status">저장된 상담일지로 전체 상담현황 분석을 갱신하고 있습니다.</p>}
     {(pending || loading) && <div className="dc-ai-comment-loading" role="status" aria-live="polite">
       <div className="dc-ai-comment-progress"><span className="dc-ai-spinner" aria-hidden="true" /><span>{pending ? progress : '저장된 코멘트를 불러오고 있어요.'}</span></div>
-      <div className="dc-ai-comment-skeleton" aria-hidden="true"><span /><span /><span /></div>
+      {!drafting && <div className="dc-ai-comment-skeleton" aria-hidden="true"><span /><span /><span /></div>}
+    </div>}
+    {drafting && <div className="dc-ai-comment-result" aria-busy="true">
+      <div className="dc-ai-comment-text">{formatted(draft)}<span className="dc-ai-comment-caret" aria-hidden="true" /></div>
     </div>}
     {error && <p role="alert">{error}</p>}
     {!loading && !pending && !error && !reply && !studentReply && props.kind === 'diagnosis' && <p role="status">이 회차에 저장된 AI 코멘트가 없습니다.</p>}
-    {reply && <CommentResult reply={reply} label={studentReply ? '상담사용 코멘트' : undefined} clampLines={clampLines} />}
+    {reply && !drafting && <CommentResult reply={reply} label={studentReply ? '상담사용 코멘트' : undefined} clampLines={clampLines} />}
     {studentReply && <CommentResult reply={studentReply} label="학생에게 표시되는 코멘트" clampLines={clampLines} />}
   </section>
+}
+
+/** 모델이 쓰는 **굵게** 만 살린다 — 작성 중 초안과 저장된 코멘트가 같은 모양으로 보이게. */
+function formatted(text: string) {
+  return text.split(/(\*\*[^*\n]+\*\*)/g).map((part, index) =>
+    part.startsWith('**') && part.endsWith('**') ? <strong key={index}>{part.slice(2, -2)}</strong> : part)
 }
 
 function CommentResult({ reply, label, clampLines }: { reply: ChatReply; label?: string; clampLines?: number }) {
@@ -98,8 +114,7 @@ function CommentResult({ reply, label, clampLines }: { reply: ChatReply; label?:
       {reply.savedAt && <p className="dc-ai-comment-saved">저장됨 · {new Date(reply.savedAt).toLocaleString('ko-KR')}</p>}
       {reply.stale && <p className="dc-ai-comment-stale">생성 이후 참고 기록이 변경되었습니다.</p>}
       <div ref={textRef} className={`dc-ai-comment-text${clamped ? ' is-clamped' : ''}`}
-        style={clamped ? { WebkitLineClamp: clampLines, lineClamp: clampLines } : undefined}>{reply.text.split(/(\*\*[^*\n]+\*\*)/g).map((part, index) =>
-        part.startsWith('**') && part.endsWith('**') ? <strong key={index}>{part.slice(2, -2)}</strong> : part)}</div>
+        style={clamped ? { WebkitLineClamp: clampLines, lineClamp: clampLines } : undefined}>{formatted(reply.text)}</div>
       {clampLines && (overflowing || expanded) && <button type="button" className="dc-ai-comment-more" aria-expanded={expanded} onClick={() => setExpanded(value => !value)}>
         {expanded ? '접기' : '더보기'}
       </button>}

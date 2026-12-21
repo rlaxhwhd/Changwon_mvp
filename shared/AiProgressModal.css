@@ -14,7 +14,10 @@
 .dc-ai-progress::backdrop { background: rgb(28 36 66 / 40%); }
 .dc-ai-progress h2 { margin: 0 0 20px; font-size: 17px; font-weight: 700; line-height: 1.5; }
 .dc-ai-progress-status { display: flex; align-items: center; gap: 12px; font-size: 14px; line-height: 1.7; }
+.dc-ai-progress-draft { max-height: min(320px, 45dvh); margin-top: 16px; padding: 14px 16px; overflow-y: auto; border-radius: var(--radius-md, 8px); background: var(--color-bg-subtle, #f5f6f8); font-size: 14px; line-height: 1.7; white-space: pre-wrap; overflow-wrap: anywhere; }
+.dc-ai-progress-caret { display: inline-block; width: 2px; height: 1em; margin-left: 2px; vertical-align: -2px; background: var(--color-primary, #1a5fcc); animation: dc-ai-progress-blink 1s steps(2, start) infinite; }
+@keyframes dc-ai-progress-blink { 50% { opacity: 0; } }
 .dc-ai-progress p { margin: 14px 0 0; color: var(--color-text-secondary, #64748b); font-size: 13px; line-height: 1.7; }
 .dc-ai-progress-spinner { flex: none; width: 22px; height: 22px; border: 3px solid var(--color-border, #e4e7ec); border-top-color: var(--color-primary, #1a5fcc); border-radius: 50%; animation: dc-ai-progress-spin .85s linear infinite; }
 @keyframes dc-ai-progress-spin { to { transform: rotate(360deg); } }
-@media (prefers-reduced-motion: reduce) { .dc-ai-progress-spinner { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .dc-ai-progress-spinner, .dc-ai-progress-caret { animation: none; } }

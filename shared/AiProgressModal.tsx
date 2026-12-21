@@ -2,11 +2,14 @@ import { useEffect, useId, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import './AiProgressModal.css'
 
-export default function AiProgressModal({ open, title, progress, description = '작성이 완료되고 저장될 때까지 잠시 기다려 주세요.' }: {
-  open: boolean; title: string; progress: string; description?: string
+export default function AiProgressModal({ open, title, progress, draft = '', description = '작성이 완료되고 저장될 때까지 잠시 기다려 주세요.' }: {
+  /** draft — 모델이 작성 중인 글. 있으면 챗봇처럼 이어지는 대로 보여 준다. */
+  open: boolean; title: string; progress: string; draft?: string; description?: string
 }) {
   const dialog = useRef<HTMLDialogElement>(null)
+  const draftRef = useRef<HTMLDivElement>(null)
   const id = useId()
+  useEffect(() => { draftRef.current?.scrollTo({ top: draftRef.current.scrollHeight }) }, [draft])
   useEffect(() => {
     const element = dialog.current!
     if (open && !element.open) { element.showModal(); element.focus() }
@@ -34,6 +37,7 @@ export default function AiProgressModal({ open, title, progress, description = '
     <div className="dc-ai-progress-status" role="status" aria-live="polite">
       <span className="dc-ai-progress-spinner" aria-hidden="true" /><span>{progress || title}</span>
     </div>
+    {draft && <div ref={draftRef} className="dc-ai-progress-draft" aria-busy="true">{draft.replace(/\*\*/g, '')}<span className="dc-ai-progress-caret" aria-hidden="true" /></div>}
     <p id={`${id}-description`}>{description}</p>
   </dialog>, document.body)
 }

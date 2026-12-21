@@ -1,6 +1,7 @@
 """Persisted AI drafts, using the same authorization and DTOs as each screen."""
 import asyncio
 import json
+import re
 import time
 import hashlib
 from uuid import uuid4
@@ -16,7 +17,7 @@ from psycopg.types.json import Jsonb
 from . import rag
 from .ai_context import diagnosis_factors, company_goal
 from .auth import principal, student_access, is_counselor
-from .chatbot import complete, provider_client, stream_reply, WebToolError
+from .chatbot import DeltaStream, complete, provider_client, stream_reply, WebToolError
 from .counsel import get_request
 from .counsel_records import records, record_dto, SELECT
 from .db import connection, pool
@@ -141,7 +142,7 @@ def retrieval_terms(context):
     return ' '.join(terms)
 
 
-async def generate_comment(body: CommentRequest, context, progress):
+async def generate_comment(body: CommentRequest, context, progress, on_text=None):
     started = time.monotonic()
     labels = {'diagnosis': '진단 결과 해석', 'counsel': '진로취업 상담 코멘트',
               'comprehensive': '종합 진로취업 코멘트', 'roadmap': '로드맵 검토 코멘트'}
@@ -226,8 +227,8 @@ async def generate_comment(body: CommentRequest, context, progress):
             {'role': 'system', 'content': prompt},
             {'role': 'user', 'content': json.dumps({'task': labels[body.kind], 'context': context,
                                                   'knowledge': sources}, ensure_ascii=False)},
-        ], allow_tools=False)
-    text = (answer.get('content') or '').strip()
+        ], allow_tools=False, on_text=on_text)
+    text = re.sub(r'<think>.*?</think>', '', answer.get('content') or '', flags=re.S).strip()
     if not text or reason == 'length':
         raise WebToolError('코멘트를 완성하지 못했습니다. 더 구체적인 검사나 상담을 선택해 다시 시도해 주세요.')
     return {'text': text, 'sources': sources, 'notices': notices,
@@ -386,7 +387,8 @@ def persist_comment(body, user, context, reply, scope, token=None):
 async def generate_and_store(body, user, context, scope, progress):
     token = await asyncio.to_thread(reserve_comprehensive, body, user)
     try:
-        result = await generate_comment(body, context, progress)
+        # The draft streams to the screen as it is written; the saved text arrives in 'done'.
+        result = await generate_comment(body, context, progress, DeltaStream(progress))
         await progress('완성된 코멘트를 저장하고 있어요.')
         return await asyncio.to_thread(persist_comment, body, user, context, result, scope, token)
     except WebToolError:
