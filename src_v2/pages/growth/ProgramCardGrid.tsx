@@ -1,7 +1,6 @@
 import type { Program } from '../../../src_admin/data/schema/program'
 import { categoryLabel } from '../../../src_admin/data/schema/program'
 import { activeRound, programAudiences, programDdayLabel, programNoticeState, programNoticeStateLabel, programSelectionStatus } from '../../../src_admin/data/programs'
-import { useProtectedImage } from '../../../shared/useProtectedImage'
 import './ProgramCardGrid.css'
 
 interface Props {
@@ -11,10 +10,9 @@ interface Props {
   onToggleWish?: (id: string) => void
 }
 
-/** 썸네일 — 서버가 이미지 주소만 주므로 카드마다 따로 읽는다(훅은 반복문 안에서 못 쓴다). */
+/** 썸네일 — 공개 이미지 주소(/api/v1/images/{id}, 215)라 <img> 로 바로 연다. 같은 주소는 브라우저가 캐시한다. */
 function ProgramThumb({ src }: { src?: string }) {
-  const { url } = useProtectedImage(src)
-  return url ? <><img className="pcg-thumb-bg" src={url} alt="" aria-hidden="true" /><img className="pcg-thumb-img" src={url} alt="" /></> : <i className="fa-solid fa-image" aria-hidden="true" />
+  return src ? <><img className="pcg-thumb-bg" src={src} alt="" aria-hidden="true" /><img className="pcg-thumb-img" src={src} alt="" loading="lazy" /></> : <i className="fa-solid fa-image" aria-hidden="true" />
 }
 
 export default function ProgramCardGrid({ programs, onSelect, wished, onToggleWish }: Props) {

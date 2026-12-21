@@ -9,7 +9,7 @@ import { useNavigate, useParams } from 'react-router-dom'
 import AdminModal from '../components/AdminModal'
 import { PageTitle } from '../components/PageCrumb'
 import ProgramSurveySelect from '../components/ProgramSurveySelect'
-import RichEditor from '../components/RichEditor'
+import RichEditor, { uploadContentImage } from '../components/RichEditor'
 import { DOCUMENT_ACCEPT, IMAGE_ACCEPT, validateUpload } from '../../shared/uploadPolicy'
 import { getActiveUser, STAFF_USERS } from '../data/staff'
 import { FIXED_TITLE, QUESTION_TYPES, defaultConsentQuestion, noticeParts, uploadProgramFile, type ApplicationQuestion, type ProgramFile } from '../../shared/programContent'
@@ -25,7 +25,6 @@ import { STUDENT_TYPES, typeLabel } from '../../src_v2/data/careerProcess'
 import type { StudentType } from '../../src_v2/data/careerProcess'
 import { ROADMAP_ENTRIES, ROADMAP_ENTRY_DESC, ROADMAP_ENTRY_LABEL } from '../../src_v2/data/schema/roadmap'
 import type { RoadmapEntry } from '../../src_v2/data/schema/roadmap'
-import { useProtectedImage } from '../../shared/useProtectedImage'
 import './ProgramForm.css'
 
 const FISCAL_YEARS = ['2026', '2027']
@@ -50,7 +49,7 @@ function todayISO(): string {
 /** 썸네일 저장 한도 — 권장 800x450 을 담을 수 있는 긴 변 기준. */
 const THUMB_MAX_PX = 800
 
-/** 고른 이미지를 THUMB_MAX_PX 안으로 줄여 data URL 로 만든다(채용공고 로고와 같은 방식). */
+/** 고른 이미지를 THUMB_MAX_PX 안으로 줄여 data URL 로 만든다 — 이것을 파일로 올리고 주소만 저장한다(215). */
 function toThumbDataUrl(file: File): Promise<string> {
   validateUpload(file, IMAGE_ACCEPT)
   return new Promise((resolve, reject) => {
@@ -143,13 +142,10 @@ export default function ProgramForm() {
   // 기존 글을 불러온다 — 예전에는 항상 빈 값으로 시작해서, 수정하려고 열면
   // 이미 쓴 상세 내용이 사라진 것처럼 보였다.
   const [detail, setDetail] = useState(existing?.detail ?? '')
-  // 썸네일 — 올려둘 서버가 없어 THUMB_MAX_PX 로 줄여 data URL 로 담는다.
-  // 원본을 그대로 담으면 목록(dc_programs) 하나가 localStorage 한도를 넘겨 저장이
-  // 통째로 실패한다(채용공고 로고와 같은 규약). DB 전환 시 이 자리는 파일 URL 이 된다.
+  // 썸네일 — THUMB_MAX_PX 로 줄여 파일로 올리고 공개 이미지 주소(/api/v1/images/{id})만 담는다(215).
+  // 그 주소는 인증 헤더 없이 열리므로 <img src> 에 그대로 쓴다.
   const [thumb, setThumb] = useState(existing?.image ?? '')
   const [thumbError, setThumbError] = useState('')
-  // 저장된 썸네일은 이미지 주소(/api/v1/programs/{id}/image)로 온다 — 미리보기는 인증 헤더를 붙여 읽는다.
-  const { url: thumbUrl } = useProtectedImage(thumb)
   const [extraOpen, setExtraOpen] = useState(false)
   const [extras, setExtras] = useState<ExtraItem[]>(existing?.applicationQuestions ?? [defaultConsentQuestion()])
   const [extraDraft, setExtraDraft] = useState<ExtraItem[]>([])
@@ -827,7 +823,7 @@ export default function ProgramForm() {
                         e.target.value = ''
                         if (!file) return
                         try {
-                          setThumb(await toThumbDataUrl(file))
+                          setThumb(await uploadContentImage('PROGRAM_IMAGE', await toThumbDataUrl(file), file.name))
                           setThumbError('')
                         } catch (err) {
                           setThumbError(err instanceof Error ? err.message : '이미지를 등록하지 못했습니다.')
@@ -836,7 +832,7 @@ export default function ProgramForm() {
                     />
                   </label>
                   <div className={`pf-thumb-preview${thumb ? ' has-img' : ''}`}>
-                    {thumbUrl ? <><img className="pf-thumb-bg" src={thumbUrl} alt="" aria-hidden="true" /><img className="pf-thumb-img" src={thumbUrl} alt="썸네일 미리보기" /></> : <><LuImage /> 미리보기</>}
+                    {thumb ? <><img className="pf-thumb-bg" src={thumb} alt="" aria-hidden="true" /><img className="pf-thumb-img" src={thumb} alt="썸네일 미리보기" /></> : <><LuImage /> 미리보기</>}
                   </div>
                 </div>
                 {thumb && (
@@ -850,7 +846,7 @@ export default function ProgramForm() {
               {/* 상세 내용 */}
               <div className="pf-field">
                 <span className="pf-label">상세 내용 <span className="pf-req">*</span></span>
-                <RichEditor value={detail} onChange={setDetail} height={320} placeholder="프로그램의 상세 내용을 입력해주세요." />
+                <RichEditor imageSlot="PROGRAM_IMAGE" value={detail} onChange={setDetail} height={320} placeholder="프로그램의 상세 내용을 입력해주세요." />
               </div>
             </div>
 
@@ -866,7 +862,7 @@ export default function ProgramForm() {
               <div className="pf-card-head" style={{ marginBottom: 18 }}>
                 <h2 style={{ fontSize: 16 }}>썸네일 미리보기 <LuCircleHelp style={{ width: 15, height: 15, color: 'var(--pf-muted)' }} /></h2>
               </div>
-              <div className="pf-preview-img">{thumbUrl ? <img src={thumbUrl} alt="프로그램 썸네일 미리보기" /> : <LuImage />}</div>
+              <div className="pf-preview-img">{thumb ? <img src={thumb} alt="프로그램 썸네일 미리보기" /> : <LuImage />}</div>
               <div className="pf-preview-title">{title.trim() || '프로그램명이 표시됩니다'}</div>
               <div className="pf-badges">
                 <span className="pf-badge">{codeLabel('PROGRAM_CATEGORY', majorCat)}</span>

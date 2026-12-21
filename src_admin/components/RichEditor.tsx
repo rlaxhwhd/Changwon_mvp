@@ -1,8 +1,29 @@
 import { useEffect, useRef } from 'react'
+import { api } from '../../shared/api'
 import { safeHtml } from '../../shared/safeHtml'
 import { IMAGE_ACCEPT, validateUpload } from '../../shared/uploadPolicy'
 import $ from './summernote-init'
 import './RichEditor.css'
+
+/** 공고 이미지 슬롯(215) — 비교과(썸네일·본문)와 채용공고 본문. */
+export type ContentImageSlot = 'PROGRAM_IMAGE' | 'JOB_IMAGE'
+
+/**
+ * 줄인 이미지(data URL)를 파일로 올리고 공개 이미지 주소(/api/v1/images/{id})를 돌려받는다.
+ * 본문·썸네일에는 이 주소만 남는다 — base64 를 HTML 에 넣지 않는다(목록 응답이 800KB 를 넘었다).
+ */
+export async function uploadContentImage(slot: ContentImageSlot, dataUrl: string, name: string): Promise<string> {
+  // fetch(dataUrl) 은 CSP connect-src 에 걸릴 수 있어 직접 푼다.
+  const [head, body] = dataUrl.split(',', 2)
+  const bytes = Uint8Array.from(atob(body ?? ''), char => char.charCodeAt(0))
+  const blob = new Blob([bytes], { type: /^data:([^;]+)/.exec(head)?.[1] ?? 'application/octet-stream' })
+  const ext = blob.type === 'image/png' ? 'png' : blob.type === 'image/gif' ? 'gif' : blob.type === 'image/webp' ? 'webp' : 'jpg'
+  const base = name.replace(/\.[^.]*$/, '') || 'image'
+  const path = slot === 'PROGRAM_IMAGE' ? '/program-files' : '/job-files'
+  const file = await api<{ downloadUrl: string }>(`${path}?slot=${slot}&name=${encodeURIComponent(`${base}.${ext}`)}`,
+    { method: 'POST', headers: { 'Content-Type': blob.type || 'application/octet-stream' }, body: blob })
+  return file.downloadUrl
+}
 
 const fileToBase64 = (file: File): Promise<string> =>
   new Promise((resolve, reject) => {
@@ -21,11 +42,8 @@ const fileToBase64 = (file: File): Promise<string> =>
  */
 const IMAGE_MAX_PX = 1600
 /**
- * 이미지 한 장이 차지해도 되는 최대 용량(data URL 문자 수 ≒ 1.43MB).
- * 파일을 올려둘 서버가 없어 이미지가 본문 HTML 안에 data URL 로 통째로 들어간다.
- * 그 본문은 localStorage(출처당 5MB 안팎)에 저장되므로, 한 장이 이보다 커지면
- * 공고·프로그램 목록 전체의 저장이 거부된다.
- * 기업 로고(JobForm.LOGO_MAX_BYTES)와 같은 이유의 같은 규칙이다.
+ * 이미지 한 장의 최대 용량(data URL 문자 수 ≒ 1.1MB 파일). 이미지는 파일로 올라가지만(215)
+ * 본문을 여는 학생 화면이 내려받는 크기라 그대로 줄여서 올린다.
  */
 const IMAGE_MAX_CHARS = 1_500_000
 
@@ -82,6 +100,8 @@ interface Props {
   onChange: (html: string) => void
   height?: number
   placeholder?: string
+  /** 본문 이미지를 올릴 슬롯 — 비교과 PROGRAM_IMAGE, 채용공고 JOB_IMAGE. */
+  imageSlot: ContentImageSlot
 }
 
 /**
@@ -89,7 +109,7 @@ interface Props {
  * DOM(textarea)을 직접 만들어 붙이고, cleanup에서 summernote('destroy')로 정리한다.
  * (JobBus-main RichEditor 미러)
  */
-export default function RichEditor({ value, onChange, height = 320, placeholder }: Props) {
+export default function RichEditor({ value, onChange, height = 320, placeholder, imageSlot }: Props) {
   const containerRef = useRef<HTMLDivElement>(null)
   const textareaRef = useRef<HTMLTextAreaElement | null>(null)
   const onChangeRef = useRef(onChange)
@@ -118,7 +138,7 @@ export default function RichEditor({ value, onChange, height = 320, placeholder 
           validateUpload(file, IMAGE_ACCEPT)
           const dataUrl = await shrinkImage(await fileToBase64(file))
           if (dataUrl.length > IMAGE_MAX_CHARS) throw new Error('이미지를 더 작게 만들어 다시 넣어주세요.')
-          $note.summernote('insertImage', dataUrl, file.name)
+          $note.summernote('insertImage', await uploadContentImage(imageSlot, dataUrl, file.name), file.name)
         } catch (error) {
           window.alert(error instanceof Error ? error.message : '이미지 파일을 확인해 주세요.')
         }

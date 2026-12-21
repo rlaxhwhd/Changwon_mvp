@@ -28,54 +28,58 @@ def new_program(client, **overrides):
     return response.json()
 
 
-def test_program_image_is_served_separately_and_survives_resave(client):
-    """목록·상세에는 이미지 주소만, 바이트는 /programs/{id}/image 로 따로 준다(2026-12-19 1.5MB 목록).
-    수정 화면은 받은 주소를 그대로 PUT 하므로 저장된 원본이 유지돼야 한다."""
+def test_program_images_are_files_not_base64(client):
+    """썸네일·본문 이미지는 파일로 두고 주소만 저장한다(215). 업로드 주소·옛 data URL 둘 다 파일이 되고,
+    공개 주소는 인증 없이 열리며 다른 슬롯(첨부)은 그 주소로 열리지 않는다. 다시 저장·복사해도 이미지가 남는다."""
     import base64
     from io import BytesIO
     from PIL import Image
 
     png = base64.b64decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a9uoAAAAASUVORK5CYII=')
+    data_url = 'data:image/png;base64,' + base64.b64encode(png).decode()
     head = headers('career_kim')
 
     def assert_png(url):
-        response = client.get(url, headers=head)
+        response = client.get(url)   # 인증 헤더 없이 — 본문 <img> 가 그렇게 연다.
         assert response.status_code == 200, response.text
         assert response.headers['content-type'] == 'image/png'
+        assert 'immutable' in response.headers['cache-control']
         assert Image.open(BytesIO(response.content)).size == (1, 1)
 
-    program = new_program(client, image='data:image/png;base64,' + base64.b64encode(png).decode())
-    assert program['image'] == f"/api/v1/programs/{program['id']}/image?v={program['version']}"
-    assert_png(program['image'])
-    listed = client.get('/api/v1/programs?pageSize=100', headers=head).json()['items']
-    assert 'base64' not in str(listed)
+    uploaded = client.post('/api/v1/program-files?slot=PROGRAM_IMAGE&name=poster.png', headers=head, content=png)
+    assert uploaded.status_code == 201, uploaded.text
+    thumb = uploaded.json()['downloadUrl']
+    assert thumb.startswith('/api/v1/images/')
+    program = new_program(client, image=thumb, detail=f'<p>본문</p><img src="{data_url}">')
+    assert program['image'] == thumb
+    assert 'base64' not in program['detail']
+    body_image = program['detail'].split('src="')[1].split('"')[0]
+    assert_png(thumb)
+    assert_png(body_image)
+    with pool.connection() as conn:
+        owners = conn.execute('SELECT owner_id FROM dc.file_object WHERE id=ANY(%s)',
+                              ([thumb.rsplit('/', 1)[1], body_image.rsplit('/', 1)[1]],)).fetchall()
+    assert {r['owner_id'] for r in owners} == {program['id']}
 
     body = {key: value for key, value in program.items() if key not in SERVER_OWNED}
     body.update(expectedVersion=program['version'], title='이미지 그대로 다시 저장')
     response = client.put(f"/api/v1/programs/{program['id']}", headers=head, json=body)
     assert response.status_code == 200, response.text
-    saved = response.json()
-    assert saved['image'] == f"/api/v1/programs/{program['id']}/image?v={saved['version']}"
-    assert_png(saved['image'])
-    with pool.connection() as conn:
-        stored = conn.execute('SELECT image FROM dc.program WHERE id=%s', (program['id'],)).fetchone()['image']
-    assert stored.startswith('data:image/png;base64,')
+    assert response.json()['image'] == thumb
+    assert_png(thumb)
 
-    # 다른 프로그램의 이미지 주소로 새 공고를 만들면(복사) 원본 바이트를 복제해 둔다.
-    copied = new_program(client, image=saved['image'])
-    assert_png(copied['image'])
-    with pool.connection() as conn:
-        assert conn.execute('SELECT image FROM dc.program WHERE id=%s', (copied['id'],)).fetchone()['image'] == stored
+    # 복사 — 다른 공고의 이미지 주소를 그대로 써도 저장되고 열린다.
+    copied = new_program(client, image=thumb)
+    assert copied['image'] == thumb
+    assert_png(thumb)
 
-    assert client.get(f"/api/v1/programs/{uuid4().hex}/image", headers=head).status_code == 404
-    plain = new_program(client)
-    assert plain['image'] in (None, '')
-    assert client.get(f"/api/v1/programs/{plain['id']}/image", headers=head).status_code == 404
-    response = client.post('/api/v1/programs', headers=head, json={
-        'title': 'x', 'desc': 'x', 'category': 'CAREER', 'capacity': 1, 'startDate': '2026-01-01',
-        'endDate': '2099-12-31', 'manager': 'x', 'fiscalYear': '2026', 'location': 'x', 'sessions': 1,
-        'image': '/api/v1/programs/prog_missing/image?v=1'})
-    assert response.status_code == 422, response.text
+    # 다른 슬롯 파일은 공개 주소로 열리지 않는다. 없는 id 도 404.
+    with pool.connection() as conn:
+        other = conn.execute("SELECT id FROM dc.file_object WHERE slot NOT IN ('PROGRAM_IMAGE','JOB_IMAGE') LIMIT 1").fetchone()
+    if other:
+        assert client.get('/api/v1/images/' + other['id']).status_code == 404
+    assert client.get('/api/v1/images/' + uuid4().hex).status_code == 404
+    assert client.get('/api/v1/images/not-a-file-id').status_code == 404
 
 
 def test_classification_and_targets_roundtrip(client):

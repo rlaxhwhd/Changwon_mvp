@@ -36,6 +36,7 @@ from .auth import pooled_principal as deep_principal
 from .portfolio_document import (ID_PATTERN, apply_academic, fail, file_references, load_certs, missing_fields,
                                  snapshot_document)
 from .html_security import clean_html
+from . import content_images
 from .db import connection, pool
 from .gates import employment_gate
 
@@ -601,8 +602,9 @@ def bind_files(conn, user, posting_id, body):
         bind(body.logoFileId, 'LOGO')
     for file_id in body.attachmentFileIds:
         bind(file_id, 'ATTACHMENT')
+    # 본문 이미지(JOB_IMAGE)는 목록에 없으니 여기서 지우지 않는다 — content_images 가 맡는다.
     for row in conn.execute('''SELECT id FROM dc.file_object WHERE owner_kind='JOB_POSTING' AND owner_id=%s
-      AND state='READY' ''', (posting_id,)).fetchall():
+      AND slot IN ('LOGO','ATTACHMENT') AND state='READY' ''', (posting_id,)).fetchall():
         if row['id'] not in keep:
             files.discard(conn, user, row['id'])
 
@@ -632,6 +634,7 @@ def create_posting(body: PostingBody, idempotency_key: str = Header(min_length=8
     # 「채용시 마감」은 여기서 한 번만 계산한다. 이후 수정에서 다시 밀지 않는다.
     deadline = plus_one_month(today()) if body.deadlineMode == 'ON_HIRE' else body.deadline
     columns = POSTING_WRITABLE.split(',')
+    body.content = content_images.externalize(conn, user, body.content, 'JOB_IMAGE')
     values = list(posting_values(body, company_id, deadline))
     values[1] = company['display_name']
     row = conn.execute(f'''INSERT INTO dc.job_posting(id,{POSTING_WRITABLE},source,posted_at,created_by,updated_by)
@@ -639,6 +642,7 @@ def create_posting(body: PostingBody, idempotency_key: str = Header(min_length=8
       (posting_id, *values, user['intg_uid'], user['intg_uid'])).fetchone()
     write_options(conn, posting_id, body)
     bind_files(conn, user, posting_id, body)
+    content_images.claim(conn, user, 'JOB_POSTING', posting_id, 'JOB_IMAGE', (body.content,))
     if body.recruitType == 'RECOMMENDATION':
         seed_stages(conn, posting_id)
     result = posting_rows(conn, [row])[0]
@@ -683,12 +687,14 @@ def update_posting(posting_id: str, body: PostingUpdate, idempotency_key: str = 
     else:
         deadline = body.deadline
     assignments = ','.join(f'{column}=%s' for column in POSTING_WRITABLE.split(','))
+    body.content = content_images.externalize(conn, user, body.content, 'JOB_IMAGE')
     values = list(posting_values(body, company_id, deadline))
     values[1] = company_name
     row = conn.execute(f'''UPDATE dc.job_posting SET {assignments},version=version+1,updated_at=now(),updated_by=%s
       WHERE id=%s RETURNING *''', (*values, user['intg_uid'], posting_id)).fetchone()
     write_options(conn, posting_id, body)
     bind_files(conn, user, posting_id, body)
+    content_images.claim(conn, user, 'JOB_POSTING', posting_id, 'JOB_IMAGE', (body.content,))
     if body.recruitType == 'RECOMMENDATION' and not conn.execute(
             'SELECT 1 FROM dc.job_stage WHERE posting_id=%s', (posting_id,)).fetchone():
         seed_stages(conn, posting_id)
@@ -2076,7 +2082,7 @@ def finish_interview(interview_id: str, body: InterviewFinishBody, user=Depends(
 # ── 파일 ────────────────────────────────────────────────────────────────
 
 @router.post('/job-files', status_code=201)
-async def upload(request: Request, slot: str = Query(pattern='^(LOGO|ATTACHMENT|RESUME|APPLY_DOCUMENT)$'),
+async def upload(request: Request, slot: str = Query(pattern='^(LOGO|ATTACHMENT|RESUME|APPLY_DOCUMENT|JOB_IMAGE)$'),
                  name: str = Query(min_length=1, max_length=300),
                  user=Depends(principal, scope='function'), conn=Depends(connection, scope='function')):
     """바이트를 그대로 받는다(multipart 의존을 늘리지 않는다). 소유자는 저장·신청 때 확정한다.
@@ -2089,7 +2095,9 @@ async def upload(request: Request, slot: str = Query(pattern='^(LOGO|ATTACHMENT|
             raise HTTPException(403, '학생 본인만 지원 서류를 올릴 수 있습니다.')
     else:
         require_manage(conn, user)
-    return files.file_dto(files.store(conn, user, slot, name, await files.read_body(request)))
+    row = files.store(conn, user, slot, name, await files.read_body(request))
+    # 본문 이미지는 <img> 로 바로 여는 공개 주소를 준다(content_images).
+    return files.file_dto(row, content_images.PREFIX) if slot == 'JOB_IMAGE' else files.file_dto(row)
 
 
 @router.get('/job-files/{file_id}')

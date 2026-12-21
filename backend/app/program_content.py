@@ -31,7 +31,7 @@ def attachments_of(conn, ids):
     result = {key: [] for key in ids}
     if ids:
         for row in conn.execute("""SELECT * FROM dc.file_object
-          WHERE owner_kind='PROGRAM' AND owner_id=ANY(%s) AND state='READY'
+          WHERE owner_kind='PROGRAM' AND owner_id=ANY(%s) AND slot='PROGRAM_ATTACHMENT' AND state='READY'
           ORDER BY uploaded_at,id""", (ids,)).fetchall():
             result[row['owner_id']].append(files.file_dto(row, '/api/v1/program-files/'))
     return result
@@ -45,8 +45,9 @@ def sync_attachments(conn, user, program_id, ids):
         row = files.get_file(conn, file_id, lock=True)
         if (row['owner_kind'], row['owner_id'], row['slot']) != ('PROGRAM', program_id, 'PROGRAM_ATTACHMENT'):
             files.claim(conn, user, file_id, 'PROGRAM', program_id, 'PROGRAM_ATTACHMENT')
+    # 첨부 슬롯만 정리한다 — 같은 소유자의 썸네일·본문 이미지(PROGRAM_IMAGE)는 content_images 가 맡는다.
     for row in conn.execute("""SELECT id FROM dc.file_object
-      WHERE owner_kind='PROGRAM' AND owner_id=%s AND state='READY'""", (program_id,)):
+      WHERE owner_kind='PROGRAM' AND owner_id=%s AND slot='PROGRAM_ATTACHMENT' AND state='READY'""", (program_id,)):
         if row['id'] not in keep:
             files.discard(conn, user, row['id'])
 

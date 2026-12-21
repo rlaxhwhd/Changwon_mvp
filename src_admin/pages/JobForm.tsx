@@ -547,7 +547,7 @@ export default function JobForm() {
           </Row>
 
           <Row label={draft.guideTemplate ? '추가 안내' : '모집요강'} required={!draft.guideTemplate} top>
-            <RichEditor value={draft.content} onChange={html => set('content', html)} height={draft.guideTemplate ? 200 : 320}
+            <RichEditor imageSlot="JOB_IMAGE" value={draft.content} onChange={html => set('content', html)} height={draft.guideTemplate ? 200 : 320}
               placeholder={draft.guideTemplate ? '템플릿 아래에 덧붙일 안내가 있으면 입력해주세요. (선택)' : '모집요강 내용을 입력해주세요.'} />
           </Row>
         </section>

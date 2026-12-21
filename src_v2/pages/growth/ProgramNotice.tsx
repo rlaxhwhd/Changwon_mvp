@@ -3,7 +3,6 @@ import { formatProgramDate, noticeParts } from '../../../shared/programContent'
 import { codeLabel } from '../../../shared/metadataStore'
 import { downloadApiFile } from '../../../shared/api'
 import { safeHtml } from '../../../shared/safeHtml'
-import { useProtectedImage } from '../../../shared/useProtectedImage'
 import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import {
@@ -67,8 +66,6 @@ export default function ProgramNotice({ programId, backTo, action, showWish = fa
   // 찜은 서버가 정본이다 — 로컬 상태로 낙관적 표시를 하지 않는다.
   useStore(GROWTH_EVENT)
   const wished = isWishedStore(programId)
-  // 썸네일은 이미지 주소로 온다 — 인증 헤더를 붙여 읽는다. 훅이라 아래 조기 반환보다 앞에 둔다.
-  const { url: thumbUrl } = useProtectedImage(program?.image)
 
   if (!program) {
     return (
@@ -179,8 +176,8 @@ export default function ProgramNotice({ programId, backTo, action, showWish = fa
           {/* ── 히어로 배너 ── */}
           <header className="jd-hero">
             {/* 썸네일이 있으면 로고 자리에 담는다 — 없으면 분류 두 글자로 자리를 만든다. */}
-            <span className={`jd-logo${thumbUrl ? ' has-img' : ''}`} aria-hidden="true">
-              {thumbUrl ? <img src={thumbUrl} alt="" /> : categoryText.slice(0, 2)}
+            <span className={`jd-logo${program.image ? ' has-img' : ''}`} aria-hidden="true">
+              {program.image ? <img src={program.image} alt="" /> : categoryText.slice(0, 2)}
             </span>
 
             <div className="jd-hero-main">

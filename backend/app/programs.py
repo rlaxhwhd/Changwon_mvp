@@ -3,7 +3,6 @@
 수료(COMPLETED)만 로드맵 칸을 닫는다(spec_v1 §7.2). 선발·출석은 닫지 않는다.
 벌점은 합계를 저장하지 않고 부여·회수 행을 쌓아 합으로 읽는다.
 """
-import base64
 import hashlib
 import re
 from datetime import date, datetime, time
@@ -16,7 +15,7 @@ from zoneinfo import ZoneInfo
 from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request
 from fastapi.concurrency import run_in_threadpool
 from fastapi.encoders import jsonable_encoder
-from fastapi.responses import Response, StreamingResponse
+from fastapi.responses import StreamingResponse
 from psycopg.types.json import Jsonb
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
@@ -30,7 +29,7 @@ from .db import connection
 from .gates import program_gate
 from .jobs import MENU_PREDICATE
 from .student_contact import ACADEMIC_GRADE, ACADEMIC_STATUS
-from . import files
+from . import content_images, files
 from .program_content import ApplicationQuestion, attachments_of, sync_attachments, validate_answers
 from .program_managers import manager_dto, managers_of, notify_application, resolve_managers, sync_managers, with_phones
 from .survey_forms import current_form_id
@@ -43,15 +42,16 @@ router = APIRouter()
 
 @router.post('/program-files', status_code=201)
 async def upload_program_file(request: Request,
-                              slot: str = Query(pattern='^(PROGRAM_ATTACHMENT|PROGRAM_APPLICATION_ATTACHMENT)$'),
+                              slot: str = Query(pattern='^(PROGRAM_ATTACHMENT|PROGRAM_APPLICATION_ATTACHMENT|PROGRAM_IMAGE)$'),
                               name: str = Query(min_length=1, max_length=300),
                               user=Depends(principal, scope='function'), conn=Depends(connection, scope='function')):
-    if slot == 'PROGRAM_ATTACHMENT':
+    if slot in ('PROGRAM_ATTACHMENT', 'PROGRAM_IMAGE'):
         require_staff(user)
     elif user['kind'] != 'STUDENT':
         raise HTTPException(403, '학생 본인만 신청 첨부파일을 올릴 수 있습니다.')
     row = files.store(conn, user, slot, name, await files.read_body(request))
-    return files.file_dto(row, '/api/v1/program-files/')
+    # 썸네일·본문 이미지는 <img> 로 바로 여는 공개 주소를 준다(content_images).
+    return files.file_dto(row, content_images.PREFIX if slot == 'PROGRAM_IMAGE' else '/api/v1/program-files/')
 
 
 @router.get('/program-files/{file_id}')
@@ -142,28 +142,10 @@ def rounds_of(conn, program_ids):
     return grouped
 
 
-# 포스터를 base64 그대로 JSON에 실으면 목록이 커진다 — 22건에 1.5MB, 6연결 20 rps(2026-12-19 측정).
-# 목록·상세는 주소만 주고 이미지는 /programs/{id}/image 로 따로 받는다. 버전을 붙여 브라우저 캐시를 쓴다.
-IMAGE_DATA = re.compile(r'data:image/(png|jpeg|gif|webp);base64,(.+)', re.I | re.S)
-IMAGE_REF = re.compile(r'/api/v1/programs/([^/?]+)/image(?:\?v=\d+)?')
-
-
-def image_ref(row):
-    image = row['image']
-    if image and IMAGE_DATA.fullmatch(image):
-        return f"/api/v1/programs/{row['id']}/image?v={row['version']}"
-    return image
-
-
-def stored_image(conn, value):
-    """수정·복사 화면은 받은 이미지 주소를 그대로 돌려보낸다 — 우리 이미지 주소면 저장된 원본으로 되돌린다."""
-    match = IMAGE_REF.fullmatch(value or '')
-    if not match:
-        return value
-    row = conn.execute('SELECT image FROM dc.program WHERE id=%s', (match[1],)).fetchone()
-    if not row or not row['image']:
-        raise HTTPException(422, '썸네일 이미지를 다시 선택해 주세요.')
-    return row['image']
+def save_images(conn, user, body):
+    """썸네일·본문에 남은 data URL 을 파일로 옮긴다(215 — 옛 화면이 보낸 값 대비). 검증(consistent) 뒤에 부른다."""
+    body.image = content_images.externalize(conn, user, body.image, 'PROGRAM_IMAGE')
+    body.detail = content_images.externalize(conn, user, body.detail, 'PROGRAM_IMAGE')
 
 
 def program_dto(row, applicants, attachments=None, managers=None, rounds=None):
@@ -176,7 +158,7 @@ def program_dto(row, applicants, attachments=None, managers=None, rounds=None):
         'startDate': row['apply_start'], 'endDate': row['apply_end'],
         'runStartDate': row['run_start'], 'runEndDate': row['run_end'],
         'sessions': row['sessions'], 'manager': row['manager'], 'fiscalYear': row['fiscal_year'],
-        'capacity': row['capacity'], 'image': image_ref(row), 'location': row['location'],
+        'capacity': row['capacity'], 'image': row['image'], 'location': row['location'],
         'selectionMethod': row['selection_method'], 'selectionCapacity': row['selection_capacity'],
         'pinned': row['pinned'], 'satisfactionSurvey': row['satisfaction_survey'],
         'competencySurvey': row['competency_survey'], 'competencyAreas': row['competency_areas'],
@@ -497,21 +479,6 @@ def program_detail(program_id: str, user=Depends(principal, scope='function'),
     return full_dto(conn, user, row)
 
 
-@router.get('/programs/{program_id}/image')
-def program_image(program_id: str, user=Depends(principal, scope='function'),
-                  conn=Depends(connection, scope='function')):
-    row = conn.execute('SELECT image,notice_at FROM dc.program WHERE id=%s', (program_id,)).fetchone()
-    if not row:
-        raise HTTPException(404, '프로그램을 찾을 수 없습니다.')
-    require_published(row, user)
-    match = IMAGE_DATA.fullmatch(row['image'] or '')
-    if not match:
-        raise HTTPException(404, '이미지가 없습니다.')
-    # 주소에 프로그램 버전이 붙어 있어 내용이 바뀌면 주소도 바뀐다 → 오래 캐시해도 된다.
-    return Response(base64.b64decode(match[2]), media_type='image/' + match[1].lower(),
-                    headers={'Cache-Control': 'private, max-age=31536000, immutable', 'X-Content-Type-Options': 'nosniff'})
-
-
 def full_dto(conn, user, row):
     pid = [row['id']]
     return program_dto(row, applicants_of(conn, user, pid)[row['id']], attachments_of(conn, pid)[row['id']],
@@ -743,7 +710,7 @@ def create_program(body: ProgramBody, user=Depends(principal, scope='function'),
     # sync_roadmap 안에서 뒤늦게 잡으면 기존 호출부의 program 락과 역전된다.
     lifecycle_lock(conn, exclusive=True)
     body.sessions = 1 + len(body.rounds or [])
-    body.image = stored_image(conn, body.image)
+    save_images(conn, user, body)
     # 선택한 게시본을 저장한다. 이후 최신 버전이 게시되어도 자동으로 바뀌지 않는다.
     columns = ['id', *WRITABLE.split(','), *PIN_COLUMNS.split(','), 'created_by', 'updated_by']
     row = conn.execute(f'''INSERT INTO dc.program({",".join(columns)})
@@ -752,6 +719,7 @@ def create_program(body: ProgramBody, user=Depends(principal, scope='function'),
     program_expiry(row)
     enroll_program(conn, user, row)
     sync_attachments(conn, user, row['id'], body.attachmentFileIds)
+    content_images.claim(conn, user, 'PROGRAM', row['id'], 'PROGRAM_IMAGE', (body.image, body.detail))
     sync_managers(conn, row['id'], managers)
     sync_rounds(conn, user, row, body.rounds or [])
     return full_dto(conn, user, row)
@@ -805,7 +773,7 @@ def update_program(program_id: str, body: ProgramUpdate, user=Depends(principal,
         raise HTTPException(422, f'이미 선발된 {selected}명보다 적은 정원으로 줄일 수 없습니다.')
     body.sessions = 1 + (len(body.rounds) if body.rounds is not None else conn.execute(
         'SELECT count(*) AS n FROM dc.program_round WHERE program_id=%s', (program_id,)).fetchone()['n'])
-    body.image = stored_image(conn, body.image)
+    save_images(conn, user, body)
     assignments = ','.join(f'{column}=%s' for column in WRITABLE.split(','))
     row = conn.execute(f'''UPDATE dc.program SET {assignments},competency_form_id=%s,satisfaction_form_id=%s,
       version=version+1,updated_at=now(),updated_by=%s
@@ -814,6 +782,7 @@ def update_program(program_id: str, body: ProgramUpdate, user=Depends(principal,
     program_expiry(row)
     enroll_program(conn, user, row)
     sync_attachments(conn, user, program_id, body.attachmentFileIds)
+    content_images.claim(conn, user, 'PROGRAM', program_id, 'PROGRAM_IMAGE', (body.image, body.detail))
     sync_managers(conn, program_id, managers)
     # 저장하지 않았던 예전 선착순 선택은 복구할 수 없다. 관리자가 명시적으로 방식을
     # 바꾼 때만 기존 대기를 신청 순으로 선발한다. 일반 수정은 수동 결정을 되돌리지 않는다.

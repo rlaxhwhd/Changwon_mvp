@@ -46,6 +46,8 @@ ALLOWED['PROGRAM_APPLICATION_ATTACHMENT'] = ALLOWED['ATTACHMENT']
 ALLOWED['COUNSEL_ATTACHMENT'] = ALLOWED['ATTACHMENT']
 ALLOWED['PORTFOLIO_PHOTO'] = {'png', 'jpg', 'jpeg'}
 ALLOWED['PORTFOLIO_DOCUMENT'] = ALLOWED['PORTFOLIO_ATTACHMENT']
+# 공고 이미지(215) — 비교과 썸네일·본문, 채용공고 본문. 공개 주소로 열리므로 이미지 형식만 받는다(content_images).
+ALLOWED['PROGRAM_IMAGE'] = ALLOWED['JOB_IMAGE'] = ALLOWED['LOGO']
 
 
 def root() -> Path:
@@ -115,7 +117,8 @@ def store(conn, user, slot: str, name: str, data: bytes):
                   'PORTFOLIO_ATTACHMENT': 'GROWTH_ENTRY',
                   'PROGRAM_ATTACHMENT': 'PROGRAM', 'PROGRAM_APPLICATION_ATTACHMENT': 'PROGRAM_APPLICATION',
                   'COUNSEL_ATTACHMENT': 'COUNSEL_REQUEST', 'PORTFOLIO_PHOTO': 'STUDENT_PORTFOLIO',
-                  'PORTFOLIO_DOCUMENT': 'STUDENT_PORTFOLIO'}[slot]
+                  'PORTFOLIO_DOCUMENT': 'STUDENT_PORTFOLIO',
+                  'PROGRAM_IMAGE': 'PROGRAM', 'JOB_IMAGE': 'JOB_POSTING'}[slot]
     path = location(file_id)
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_bytes(data)
