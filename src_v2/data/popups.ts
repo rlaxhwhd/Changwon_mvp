@@ -34,9 +34,12 @@ export function getMainPopups(): MainPopup[] {
 
 const key = 'dreamcatch-popup-dismissed-date'
 function today() { return new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10) }
-export function dismissed() {
-  try { return localStorage.getItem(key) === today() } catch { return false }
+function dismissalKey(id?: string) {
+  return id === undefined ? key : key + ':' + id
 }
-export function dismissPopupToday() {
-  try { localStorage.setItem(key, today()) } catch { /* storage unavailable */ }
+export function dismissed(id?: string) {
+  try { return localStorage.getItem(dismissalKey(id)) === today() } catch { return false }
+}
+export function dismissPopupToday(id?: string) {
+  try { localStorage.setItem(dismissalKey(id), today()) } catch { /* storage unavailable */ }
 }

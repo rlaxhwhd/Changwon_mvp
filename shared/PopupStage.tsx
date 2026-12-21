@@ -4,10 +4,11 @@ import './PopupStage.css'
 export type Position = { posX: number; posY: number; widthPx: number }
 export const center = { posX: 5000, posY: 5000, widthPx: 340 }
 
-export function PopupCard({ item, move, close, visit }: {
+export function PopupCard({ item, move, close, visit, dismiss }: {
   item: Partial<Position> & { image: string; title: string }
   move?: (position: Position) => void
   visit?: () => void
+  dismiss?: () => void
   close?: () => void
 }) {
   const drag = useRef<{ x: number; y: number } | null>(null)
@@ -35,6 +36,7 @@ export function PopupCard({ item, move, close, visit }: {
     {visit ? <button className="dc-popup-link" type="button" onClick={visit}>
       <img draggable={false} src={item.image} alt={item.title} />
     </button> : <img draggable={false} src={item.image} alt={item.title} />}
+    <button type="button" disabled={!dismiss} onClick={dismiss}>오늘 하루 보지 않기</button>
     <button type="button" disabled={!close} onClick={close}>닫기 ×</button>
   </div>
 }
