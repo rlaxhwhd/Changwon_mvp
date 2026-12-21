@@ -1,0 +1,28 @@
+.portal-content .pc-toolbar, .portal-content fieldset {
+  padding: 20px;
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  background: var(--color-bg, white);
+}
+.portal-content .pc-toolbar, .portal-content .pc-options {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.portal-content .pagination { display: flex; align-items: center; gap: 12px; }
+.portal-content .pc-toolbar { justify-content: space-between; }
+.portal-content .pc-toolbar strong { font-size: 16px; }
+.portal-content .pc-toolbar p { margin-top: 5px; color: var(--color-text-secondary); }
+.portal-content fieldset { display: grid; gap: 16px; min-width: 0; }
+.portal-content legend { padding: 0 6px; font-weight: 700; }
+.portal-content fieldset label { display: flex; align-items: center; gap: 10px; font-weight: 600; }
+.portal-content fieldset > label { display: grid; gap: 6px; }
+.portal-content :is(input:not([type=checkbox]), textarea) {
+  font: inherit; font-weight: 400; border: 1px solid var(--color-border);
+  padding: 9px 12px; border-radius: 8px; min-width: 0; resize: vertical;
+}
+.portal-content input[type=number] { width: 96px; }
+.portal-content .pc-preview { max-width: 100%; max-height: 200px; }
+.portal-content td:nth-child(2) { text-align: left; overflow-wrap: anywhere; }
+.portal-content [role=alert] { color: #b42318; }

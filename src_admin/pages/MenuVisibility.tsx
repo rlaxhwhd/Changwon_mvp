@@ -1,3 +1,4 @@
+import { adminMenuRoutes } from '../components/navConfig'
 import { Fragment, useEffect, useMemo, useState } from 'react'
 import { api } from '../../shared/api'
 import { loadMetadata } from '../../shared/metadataStore'
@@ -20,8 +21,12 @@ function flatten(menus: Menu[], portal: string): Row[] {
   const byParent = new Map<string | null, Menu[]>()
   for (const menu of menus) {
     if (menu.portal !== portal) continue
+    const managed = portal === 'admin' && (menu.menu_code.startsWith('adm-') || menu.menu_code === 'system.14')
+    const route = managed ? adminMenuRoutes.get(menu.menu_code) : menu.route
+    if (managed && !route) continue
     const list = byParent.get(menu.parent_code) ?? []
-    list.push(menu); byParent.set(menu.parent_code, list)
+    list.push({ ...menu, route: route ?? menu.route })
+    byParent.set(menu.parent_code, list)
   }
   const rows: Row[] = []
   const walk = (parent: string | null, depth: number) => {
@@ -68,6 +73,8 @@ export default function MenuVisibility() {
   useEffect(() => { setGranted(new Set(original)); setReason(''); setEditing(null) }, [original])
 
   const parentOf = useMemo(() => new Map(menus.map(m => [m.menu_code, m.parent_code])), [menus])
+  const visible = new Set(rows.map(r => r.menu.menu_code))
+  const hidden = [...original].filter(code => !visible.has(code))
   const added = [...granted].filter(code => !original.has(code))
   const removed = [...original].filter(code => !granted.has(code))
   const dirty = added.length + removed.length
@@ -81,7 +88,7 @@ export default function MenuVisibility() {
       } else {
         // 상위를 끄면 그 아래 전부 끈다.
         const prefix = `${code}.`
-        for (const item of current) if (item === code || item.startsWith(prefix)) next.delete(item)
+        for (const item of current) if (visible.has(item) && (item === code || item.startsWith(prefix))) next.delete(item)
       }
       return next
     })
@@ -114,11 +121,11 @@ export default function MenuVisibility() {
         </select>
       </label>
       {role && <span className="mv-portal">{role.portal ? PORTAL_LABEL[role.portal] : '포털 없음'}{role.base_group ? ' · 신분으로 자동 부여' : ''}</span>}
-      {role?.portal && <span className="mv-count">허용 <b>{granted.size}</b> / {rows.length}개</span>}
+      {role?.portal && <span className="mv-count">허용 <b>{rows.filter(r => granted.has(r.menu.menu_code)).length}</b> / {rows.length}개</span>}
       {role?.portal && <label className="mv-filter"><input type="checkbox" checked={onlyGranted} onChange={e => setOnlyGranted(e.target.checked)} /> 허용된 메뉴만 보기</label>}
       {role?.portal && <span className="mv-bulk">
-        <button type="button" className="btn btn-secondary" disabled={saving} onClick={() => setGranted(new Set(rows.map(r => r.menu.menu_code)))}>모두 허용</button>
-        <button type="button" className="btn btn-secondary" disabled={saving} onClick={() => setGranted(new Set())}>모두 해제</button>
+        <button type="button" className="btn btn-secondary" disabled={saving} onClick={() => setGranted(new Set([...hidden, ...visible]))}>모두 허용</button>
+        <button type="button" className="btn btn-secondary" disabled={saving} onClick={() => setGranted(new Set(hidden))}>모두 해제</button>
       </span>}
     </div>
 

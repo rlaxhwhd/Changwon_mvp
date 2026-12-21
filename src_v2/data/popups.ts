@@ -1,7 +1,7 @@
 // ─────────────────────────────────────────────────────────────────────────
 // 메인 팝업(POPUP 캐러셀) — 정본은 서버 dc.main_popup(GET /popups). 부팅 때 적재하고
 // 화면은 getMainPopups() 동기 셀렉터만 구독한다. 이미지는 public/ 절대 경로다.
-// 팝업 CRUD 화면은 아직 없다 — 생기면 /system 아래에 서버 쓰기 API 로 붙인다.
+// 팝업과 배너는 각각 /admin/system/popups, /admin/system/banners에서 관리한다.
 // ─────────────────────────────────────────────────────────────────────────
 import { api } from '../../shared/api'
 
@@ -15,11 +15,16 @@ export interface MainPopup {
   href: string
 }
 
+let banners: MainPopup[] = []
+export function getMainBanners() { return banners }
+
 let popups: MainPopup[] = []
 
 /** 부팅 적재 — 서버가 노출 기간·활성 여부를 걸러 순서대로 준다. */
 export async function loadMainPopups(): Promise<void> {
-  popups = (await api<{ items: MainPopup[] }>('/popups')).items
+  const data = await api<{ items: MainPopup[]; banners?: MainPopup[] }>('/popups')
+  popups = data.items
+  banners = data.banners ?? []
 }
 
 /** 노출할 팝업 목록. 순서가 곧 캐러셀 순서다. */

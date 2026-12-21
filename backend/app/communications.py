@@ -14,8 +14,10 @@ from .administration import administrator
 from .auth import principal
 from .counsel import visibility
 from .db import connection
+from .portal_content import LIVE, router as content_router
 
 router = APIRouter()
+router.include_router(content_router)
 
 
 @router.get('/system/notices')
@@ -176,7 +178,9 @@ def counsel_events(page: int = Query(1,ge=1),pageSize: int = Query(100,ge=1,le=1
 
 @router.get('/popups')
 def popups(user=Depends(principal, scope='function'), conn=Depends(connection, scope='function')):
-    rows = conn.execute('''SELECT id,image_path,alt,href FROM dc.main_popup
-      WHERE active AND (starts_at IS NULL OR starts_at<=CURRENT_DATE) AND (ends_at IS NULL OR ends_at>=CURRENT_DATE)
-      ORDER BY sort_order,id''').fetchall()
-    return {'items': [dict(id=r['id'], image=r['image_path'], alt=r['alt'], href=r['href']) for r in rows]}
+    def media(table):
+        rows = conn.execute(f'''SELECT id,image_path,alt,href FROM {table}
+                                WHERE {LIVE} ORDER BY sort_order,id''').fetchall()
+        return [dict(id=r['id'], image=r['image_path'], alt=r['alt'], href=r['href']) for r in rows]
+
+    return {'items': media('dc.main_popup'), 'banners': media('dc.main_banner')}

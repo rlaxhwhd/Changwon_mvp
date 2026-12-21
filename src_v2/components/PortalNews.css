@@ -1,0 +1,15 @@
+.student-portal-news {
+  background: #fff; border: 1px solid #e4e7ec; border-radius: 16px;
+  padding: 16px 22px; min-width: 0; overflow-wrap: anywhere;
+}
+.student-portal-news img { display: block; margin: 0 auto 14px; max-width: 100%; max-height: 220px; }
+.student-portal-news .news-tabs { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.student-portal-news strong { margin-right: auto; font-size: 17px; }
+.student-portal-news button {
+  font: inherit; font-weight: 600; padding: 8px 14px; border: 0;
+  border-radius: 8px; color: #344054; background: #f2f4f7; cursor: pointer;
+}
+.student-portal-news button[aria-expanded=true] { background: #145f53; color: white; }
+.student-portal-news summary { cursor: pointer; padding: 12px 0; border-top: 1px solid #e4e7ec; }
+.student-portal-news p { padding: 12px 0; white-space: pre-wrap; line-height: 1.65; }
+.student-portal-news .news-tabs + div { margin-top: 14px; }

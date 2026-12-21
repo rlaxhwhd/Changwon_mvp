@@ -1,3 +1,4 @@
+import PortalNews from '../components/PortalNews'
 import { useQuestDashboard } from '../../shared/useQuestDashboard'
 import { attendanceXpNote } from '../../shared/quests'
 import { Link } from 'react-router-dom'
@@ -138,6 +139,7 @@ export default function Main() {
         </section>
 
         <div className="dashboard-grid">
+          <PortalNews />
 
           <section data-slot="card" className="program-card-shell span-12 reveal" id="programs" aria-labelledby="programTitle">
             <header data-slot="card-header">

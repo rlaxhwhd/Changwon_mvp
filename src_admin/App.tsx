@@ -1,3 +1,5 @@
+import PortalContent from './pages/PortalContent'
+import CounselorDirectory from './pages/CounselorDirectory'
 import CounselHistory from './pages/CounselHistory'
 import MissionManagement from './pages/MissionManagement'
 import QuestManagement from './pages/QuestManagement'
@@ -145,7 +147,6 @@ const router = createBrowserRouter(
             // 역할별 홈 진입
             { path: '/', element: <RoleHome /> },
             // ── 시스템관리자 — 상단바 항목은 navConfig 의 admin 섹션과 짝이다.
-            //    시스템 관리 외 항목과 현행 시스템관리 메뉴 대부분은 자리만 있다(NotReady).
             //    key 로 탭마다 상태(페이지·편집 폼)를 새로 시작한다.
             {
               element: <RequireAdmin />,
@@ -156,7 +157,7 @@ const router = createBrowserRouter(
                 { path: '/blacklists/programs', element: <Navigate to="/extracurricular/blacklist" replace /> },
                 // 로더는 가드보다 먼저 돈다 — 겸직자(상담사·교수 등 + 시스템관리자)도 학과 목록을 받게 모든 교직원 역할을 연다.
                 { path: '/extracurricular/blacklist', loader: staffPageLoader(['admin', 'career', 'psych', 'professor', 'assistant'], 'departments'), element: <ProgramBlacklist /> },
-                { path: '/extracurricular', element: <Navigate to="/extracurricular/programs" replace /> },
+                { path: '/extracurricular', element: <Navigate to="/extracurricular/blacklist" replace /> },
                 { path: '/blacklists/sms', element: <SmsBlacklist /> },
                 { path: '/programs/blacklist', element: <Navigate to="/extracurricular/blacklist" replace /> },
                 // 시스템 관리 — 그룹·권한·접속 기록(213)
@@ -185,27 +186,12 @@ const router = createBrowserRouter(
                 { path: '/members/companies', element: <CompanyMembers /> },
                 { path: '/notices', element: <SystemManagement key="notices" tab="notices" /> },
                 { path: '/forecast', element: <EmploymentForecast /> },
-                // 현행 관리자 메뉴 중 아직 화면이 없는 자리(213) — 다음 작업에서 차례로 채운다.
-                ...[
-                  ['/diagnosis', '진단관리'],
-                  ['/members/portfolios', '학생 포트폴리오'],
-                  ['/extracurricular/programs', '프로그램 개설현황'], ['/extracurricular/satisfaction', '만족도조사'],
-                  ['/extracurricular/point-criteria', '포인트 지급기준'], ['/extracurricular/point-approvals', '포인트 승인관리'],
-                  ['/extracurricular/student-points', '학생별 포인트 현황'], ['/extracurricular/licenses', '자격증 관리'],
-                  ['/extracurricular/mentors', '멘토 현황'], ['/extracurricular/mentees', '멘티 현황'],
-                  ['/extracurricular/online-mentors', '온라인 멘토링 멘토 현황'], ['/extracurricular/reviews', '프로그램 참여후기 관리'],
-                  ['/counsel-mgmt/counselors', '상담사 관리'], ['/counsel-mgmt/records', '상담현황'], ['/counsel-mgmt/groups', '집단상담현황'],
-                  ['/counsel-mgmt/schedules', '상담스케줄'], ['/counsel-mgmt/advisor-records', '전담교수 상담현황'],
-                  ['/counsel-mgmt/advisor-assign', '전담교수 배정관리'], ['/counsel-mgmt/advisor-limits', '상담 제한일정 관리'],
-                  ['/counsel-mgmt/stats', '상담통계'],
-                  ['/companies/postings', '채용공고 관리'], ['/companies/company-postings', '기업신청공고관리'],
-                  ['/companies/youth-policy', '청년고용정책관리'], ['/companies/worknet', '워크넷 채용정보'], ['/companies/list', '기업관리'],
-                  ['/companies/recommend', '추천채용 지원현황'], ['/companies/stats', '채용통계'], ['/companies/overseas', '해외취업정보'],
-                  ['/notices/promotion', '홍보게시판'],
-                  ['/system/boards', '게시판관리'], ['/system/banners', '배너관리'], ['/system/popups', '팝업관리'], ['/system/sms', 'SMS 관리'],
-                ].map(([path, title]) => ({ path, element: <NotReady title={title} /> })),
+                { path: '/counsel-mgmt/counselors', element: <CounselorDirectory /> },
+                { path: '/notices/promotion', element: <PortalContent key="promotion" kind="promotion" /> },
+                { path: '/system/boards', element: <PortalContent key="board" kind="board" /> },
+                { path: '/system/banners', element: <PortalContent key="banner" kind="banner" /> },
+                { path: '/system/popups', element: <PortalContent key="popup" kind="popup" /> },
                 { path: '/counsel-mgmt', element: <Navigate to="/counsel-mgmt/counselors" replace /> },
-                { path: '/companies', element: <Navigate to="/companies/postings" replace /> },
               ],
             },
 
