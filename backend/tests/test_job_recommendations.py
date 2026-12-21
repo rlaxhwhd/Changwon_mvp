@@ -28,32 +28,15 @@ class Reply:
             raise httpx.HTTPStatusError('fail', request=httpx.Request('POST', reco.settings.job_reco_api_url), response=None)
 
 
-def test_embed_checked_once_per_host_and_blocked_by_frame_headers(monkeypatch):
-    reco._frames.clear()
-    seen = []
-    monkeypatch.setattr(reco, '_check_frame', lambda url: seen.append(url) or 'ok.example' in url)
-    items = [{'url': 'http://ok.example/1'}, {'url': 'https://ok.example/2'}, {'url': 'https://no.example/1'}]
-    reco._mark_embeddable(items)
-    assert [i['embedUrl'] for i in items] == ['https://ok.example/1', 'https://ok.example/2', '']   # http 링크는 https 로 띄운다
-    assert sorted(seen) == ['https://no.example/1', 'https://ok.example/1']
-    reco._mark_embeddable([{'url': 'https://ok.example/3'}])
-    assert len(seen) == 2          # 같은 호스트는 다시 확인하지 않는다
-    reco._frames.clear()
-    assert reco._check_frame('http://plain.example/') is False
-
-
 @pytest.fixture
 def reco_key(tmp_path, monkeypatch):
     key = tmp_path / 'reco_key'
     key.write_text('test-key\n')
     monkeypatch.setattr(settings, 'job_reco_key_file', str(key))
     monkeypatch.setattr(reco, 'employment_gate', lambda conn, uid: {'eligible': True})
-    monkeypatch.setattr(reco, '_check_frame', lambda url: True)
     reco._cache.clear()
-    reco._frames.clear()
     yield
     reco._cache.clear()
-    reco._frames.clear()
 
 
 def test_roles_rejoin_split_parentheses_and_drop_job_codes():
@@ -79,7 +62,7 @@ def test_student_gets_mapped_items_and_second_call_is_cached(client, reco_key, m
     assert set(calls[0][1]) == {'department', 'hope', 'region'}
     assert body['items'][0] == {'title': '생산기술 신입', 'company': '가상정공', 'location': '경남 창원시',
                                 'roles': ['생산관리 사무원(기계, 자동차, 금속)', '생산기술'],
-                                'url': 'https://example.com/a', 'quality': 'HIGH', 'embedUrl': 'https://example.com/a'}
+                                'url': 'https://example.com/a', 'quality': 'HIGH'}
     assert [i['quality'] for i in body['items']] == ['HIGH', 'LOW']   # javascript: 링크는 버린다
     client.get('/api/v1/job-recommendations?hope=생산기술&region=경남', headers=headers('jiwoo'))
     assert len(calls) == 1

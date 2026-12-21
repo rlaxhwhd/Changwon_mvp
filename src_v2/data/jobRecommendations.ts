@@ -13,8 +13,6 @@ export interface RecommendedJob {
   location: string
   url: string
   quality: RecoQuality
-  /** 우측 미리보기(iframe) 주소 — 서버가 원 사이트의 iframe 차단 여부를 호스트별로 확인한다. '' 면 새 창 안내 */
-  embedUrl: string
 }
 
 export interface JobRecommendations {

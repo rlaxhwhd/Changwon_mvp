@@ -4,7 +4,6 @@
 학과는 학사 유래 값(dc.student.major_label)을 서버가 넣는다. 희망 직무를 고르지 않으면 로드맵 목표 직무를 쓴다.
 DB 에 저장하지 않는다 — 추천 결과는 외부 서비스가 정본이다. 같은 조건의 반복 조회는 짧게 캐시한다(work24.py 와 같은 방식).
 """
-from concurrent.futures import ThreadPoolExecutor
 import json
 from pathlib import Path
 import re
@@ -26,8 +25,6 @@ JOB_CODE = re.compile(r'\s*\(\d{6}\)$')   # 고용24 직종코드 꼬리 「(028
 CACHE_SECONDS = 600
 CACHE_MAX = 200
 _cache: dict[tuple, tuple[float, list]] = {}
-FRAME_SECONDS = 86400
-_frames: dict[str, tuple[float, bool]] = {}   # 호스트 → (확인 시각, 우측 미리보기 가능)
 _lock = threading.Lock()
 
 
@@ -67,49 +64,6 @@ def _item(row) -> dict | None:
             'url': url, 'quality': QUALITY.get(str(row.get('match_quality') or '').strip(), '')}
 
 
-def _check_frame(url: str) -> bool:
-    """X-Frame-Options 나 CSP frame-ancestors 를 보내는 사이트는 iframe 에 넣으면 빈 화면이 된다(기초과학연구원·한국연구재단 등).
-    https 가 아니면 우리 https 화면에 섞어 넣을 수 없다. 응답 본문은 읽지 않는다."""
-    if not url.startswith('https://'):
-        return False
-    try:
-        with httpx.stream('GET', url, timeout=httpx.Timeout(4, connect=3), follow_redirects=True,
-                          headers={'User-Agent': 'Mozilla/5.0'}, trust_env=False) as response:
-            headers, final = response.headers, response.url
-    except httpx.HTTPError:
-        return False
-    if final.scheme != 'https' or headers.get('x-frame-options'):
-        return False
-    return 'frame-ancestors' not in headers.get('content-security-policy', '').lower()
-
-
-def _https(url: str) -> str:
-    """사람인 등은 http:// 링크를 주고 https 로 넘긴다 — 미리보기는 처음부터 https 주소로 띄운다."""
-    return 'https://' + url[len('http://'):] if url.startswith('http://') else url
-
-
-def _mark_embeddable(items: list) -> None:
-    """우측 미리보기 주소(embedUrl, 못 띄우면 ''). 사이트 단위로 정해지므로 호스트별로 하루 캐시하고, 처음 보는 호스트만 동시에 확인한다."""
-    now = time.monotonic()
-    host = lambda item: httpx.URL(item['url']).host
-    with _lock:
-        known = {h: v for h, (at, v) in _frames.items() if now - at < FRAME_SECONDS}
-    todo = {}
-    for item in items:
-        if host(item) not in known:
-            todo.setdefault(host(item), _https(item['url']))
-    if todo:
-        with ThreadPoolExecutor(max_workers=min(5, len(todo))) as pool_:
-            found = dict(zip(todo, pool_.map(_check_frame, todo.values())))
-        known.update(found)
-        with _lock:
-            if len(_frames) > 500:
-                _frames.clear()
-            _frames.update({h: (now, v) for h, v in found.items()})
-    for item in items:
-        item['embedUrl'] = _https(item['url']) if known.get(host(item)) else ''
-
-
 def _fetch(department: str, hope: str, region: str) -> list:
     cache_key = (department, hope, region)
     now = time.monotonic()
@@ -132,7 +86,6 @@ def _fetch(department: str, hope: str, region: str) -> list:
     except (httpx.HTTPError, ValueError, AttributeError) as error:
         raise HTTPException(502, 'AI 맞춤채용 결과를 받지 못했습니다. 잠시 후 다시 시도해 주세요.') from error
     items = [item for item in (_item(row) for row in rows if isinstance(row, dict)) if item]
-    _mark_embeddable(items)
     with _lock:
         if len(_cache) >= CACHE_MAX:
             _cache.pop(min(_cache, key=lambda k: _cache[k][0]))
