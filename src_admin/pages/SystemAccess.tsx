@@ -150,8 +150,8 @@ export function WorkAccess() {
   const { filter, page, setPage, apply } = usePagedFilter()
   const query = useQuery<Page<WorkRow>>(`/system/work-access?${queryString({ ...filter, page })}`, EMPTY)
   return <Shell title="업무접근 현황">
-    <FilterBar value={filter} onSubmit={apply} groups={STAFF_GROUPS} searchLabel="이름·아이디·메뉴명" />
-    <p className="sa-count">총 <strong>{query.data.totalCount.toLocaleString()}</strong>건 · 교직원이 연 화면과 조회한 학생, 엑셀 다운로드를 남깁니다(같은 화면 60초 안 재방문 제외). 기록은 1년간 보관합니다.
+    <FilterBar value={filter} onSubmit={apply} groups={STAFF_GROUPS} searchLabel="이름·아이디·메뉴명·조회대상" />
+    <p className="sa-count">총 <strong>{query.data.totalCount.toLocaleString()}</strong>건 · 교직원이 연 화면과 엑셀 다운로드, 학생 상세를 연 기록(조회대상)을 남깁니다. 대상 열람횟수는 검색 기간에 그 교직원이 그 학생 상세를 연 횟수입니다. 기록은 1년간 보관합니다.
       <ExcelButton path={`/system/work-access/export?${queryString(filter)}`} filename="업무접근 현황.xlsx" /></p>
     <Status {...query} />
     <table className="dc-list-table data-table"><thead><tr>

@@ -8,6 +8,7 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
 from .academic_photo import photo_name, photo_response
+from .access_control import record_student_view
 from .auth import pooled_principal, principal, require_staff, is_counselor, staff_may_read, student_access
 from .db import connection, pool
 from .growth import academic_contact
@@ -298,7 +299,7 @@ def photo(identity: str, user=Depends(pooled_principal)):
 
 
 @router.get('/academic-students/{identity}')
-def detail(identity: str, optional: bool = False, user=Depends(principal, scope='function'), conn=Depends(connection, scope='function')):
+def detail(identity: str, request: Request, optional: bool = False, user=Depends(principal, scope='function'), conn=Depends(connection, scope='function')):
     identity, row = academic_subject(
         conn, user, identity, lambda uid: conn.execute(ROSTER+' SELECT * FROM roster WHERE intg_uid=%s', (uid,)).fetchone())
     if not row:
@@ -306,8 +307,11 @@ def detail(identity: str, optional: bool = False, user=Depends(principal, scope=
             # Legacy service-only fixtures have no academic source. Only allow
             # their existing scoped detail, never hide authorization failures.
             student_access(conn, user, identity)
+            record_student_view(conn, user, request, identity)
             return None
         raise HTTPException(404, '학사 학생정보가 없습니다.')
+    # 업무접근 현황 — 범위 검사를 통과한 열람만 남긴다(범위 밖 404 는 열람이 아니다).
+    record_student_view(conn, user, request, identity)
     # Expose activity summaries, not counselor notes/intake/psychological records.
     # care_track 을 함께 낸다 — 요약 카드가 진로취업을 일반/CARE 7+ 로 가른다(counselTrack.ts).
     counsels = conn.execute('''SELECT id,legacy_type AS type,status_code AS status,

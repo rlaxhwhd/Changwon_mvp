@@ -13,9 +13,11 @@ export function recordAccess(portal: 'admin' | 'student', identity: string) {
     .catch(() => { try { sessionStorage.removeItem(key) } catch { /* ignore */ } })
 }
 
-/** 교직원이 화면을 열 때마다. 학생 상세(/students/:id)는 조회 대상 학생도 남긴다. 쿼리스트링은 보내지 않는다. */
+/** 교직원이 화면을 열 때마다. 쿼리스트링은 보내지 않는다.
+ * 학생 상세(페이지·모달·상담 진행)의 조회 대상은 서버가 상세 API 에서 남긴다(2026-12-21) — 여기서 또 보내면 열람횟수가 두 번 센다.
+ * 학생 상세를 거치지 않는 로드맵 편집(/roadmap/:studentId, 현행 「진로설계 상세」)만 여기서 대상을 붙인다. */
 export function recordWorkAccess(path: string) {
-  const match = /^\/students\/([^/]+)/.exec(path)
-  const targetUid = match && match[1] !== 'all' ? decodeURIComponent(match[1]) : undefined
+  const match = /^\/roadmap\/([^/]+)/.exec(path)
+  const targetUid = match && !['create', 'requests', 'progress'].includes(match[1]) ? decodeURIComponent(match[1]) : undefined
   void api('/work-access', { method: 'POST', body: JSON.stringify({ path, ...(targetUid ? { targetUid } : {}) }) }).catch(() => {})
 }

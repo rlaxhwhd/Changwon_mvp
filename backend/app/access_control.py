@@ -102,27 +102,66 @@ class WorkAccessIn(BaseModel):
     targetUid: str | None = Field(default=None, max_length=100)
 
 
+def menu_for(conn, path: str):
+    """경로 → 메뉴 코드. 상세 주소(/jobs/123, /students/2026…)는 메뉴에 없으니 뒤 구간을 하나씩 떼며 찾는다.
+    상위 메뉴는 첫 하위 메뉴와 경로가 같다 → 같은 경로에 활성 하위가 없는 가장 깊은 메뉴를 고른다."""
+    parts = path.rstrip('/').split('/')
+    candidates = ['/'.join(parts[:n]) or '/' for n in range(len(parts), 0, -1)]
+    row = conn.execute('''SELECT m.menu_code FROM dc.menu m WHERE m.portal='admin' AND m.is_active AND m.route=ANY(%s)
+      AND NOT EXISTS(SELECT 1 FROM dc.menu c WHERE c.parent_code=m.menu_code AND c.is_active AND c.route=m.route)
+      ORDER BY array_position(%s::text[],m.route),m.menu_code LIMIT 1''', (candidates, candidates)).fetchone()
+    return row and row['menu_code']
+
+
+def person_uid(conn, identity: str) -> str:
+    """학번·별칭이 와도 우리 식별자(intg_uid)로 남긴다."""
+    row = conn.execute('SELECT intg_uid FROM dc.person WHERE intg_uid=%s OR alias=%s LIMIT 1', (identity, identity)).fetchone()
+    return row['intg_uid'] if row else identity
+
+
 @router.post('/work-access', status_code=204)
 def record_work_access(data: WorkAccessIn, request: Request, user=Depends(principal, scope='function'),
                        conn=Depends(connection, scope='function')):
     if user['kind'] != 'STAFF':
         return None
-    if conn.execute('''SELECT 1 FROM dc.work_access_log WHERE staff_uid=%s AND path=%s
+    # 화면 접근 행만 비교한다 — 그 화면에서 학생 상세를 연 행(target_uid 있음)이 화면 접근을 지우지 않게.
+    if conn.execute('''SELECT 1 FROM dc.work_access_log WHERE staff_uid=%s AND path=%s AND target_uid IS NULL
       AND accessed_at>now()-interval '60 seconds' LIMIT 1''', (user['intg_uid'], data.path)).fetchone():
         return None
-    # 학생 상세(/students/:id)는 조회 대상 학생을 남긴다. 학번·별칭이 와도 우리 식별자로 바꾼다.
-    target = None
-    if data.targetUid:
-        row = conn.execute('SELECT intg_uid FROM dc.person WHERE intg_uid=%s OR alias=%s LIMIT 1',
-                           (data.targetUid, data.targetUid)).fetchone()
-        target = row['intg_uid'] if row else data.targetUid
-    # 상위 메뉴는 첫 하위 메뉴와 경로가 같다 → 같은 경로에 활성 하위가 없는 가장 깊은 메뉴를 고른다.
-    menu = conn.execute('''SELECT m.menu_code FROM dc.menu m WHERE m.portal='admin' AND m.is_active AND m.route=%s
-      AND NOT EXISTS(SELECT 1 FROM dc.menu c WHERE c.parent_code=m.menu_code AND c.is_active AND c.route=m.route)
-      ORDER BY m.menu_code LIMIT 1''', (data.path,)).fetchone()
+    target = person_uid(conn, data.targetUid) if data.targetUid else None
+    if target and conn.execute('''SELECT 1 FROM dc.work_access_log WHERE target_uid=%s AND staff_uid=%s AND path=%s
+      AND accessed_at>now()-interval '60 seconds' LIMIT 1''', (target, user['intg_uid'], data.path)).fetchone():
+        return None
     conn.execute('INSERT INTO dc.work_access_log(staff_uid,menu_code,path,target_uid,ip) VALUES(%s,%s,%s,%s,%s)',
-                 (user['intg_uid'], menu and menu['menu_code'], data.path, target, client_ip(request)))
+                 (user['intg_uid'], menu_for(conn, data.path), data.path, target, client_ip(request)))
     return None
+
+
+def record_student_view(conn, user, request: Request, identity: str):
+    """교직원이 학생 상세(연락처·주소가 나가는 GET /academic-students/{id})를 연 1회 = 1행 (현행 SY_PRIVACY_LOG 의 R 행).
+    상세 페이지·모달·상담 진행 좌측이 모두 이 API 한 곳을 거치므로 화면마다 훅을 달지 않는다.
+    탭은 따로 남기지 않는다 → 대상이 있는 행 수가 곧 열람횟수다(현행 MAIN_YN='Y' 만 세는 것과 같은 결과).
+    경로는 상세를 띄운 화면(Referer)이다 — 현행이 팝업 대신 부모 화면 메뉴를 남긴 것과 같다.
+    감사 기록은 배경이다: 실패해도 상세 응답을 막지 않는다(세이브포인트)."""
+    if user['kind'] != 'STAFF':
+        return
+    target = person_uid(conn, identity)
+    if target == user['intg_uid']:
+        return
+    referer = urlsplit(request.headers.get('referer') or '')
+    path = referer.path.removeprefix('/admin') or '/'
+    if not referer.path.startswith('/admin') or len(path) > 300:
+        path = '/students'
+    try:
+        with conn.transaction():
+            # 같은 학생 상세를 10초 안에 다시 읽은 것(재시도·이중 마운트)은 한 번으로 본다.
+            if conn.execute('''SELECT 1 FROM dc.work_access_log WHERE target_uid=%s AND staff_uid=%s
+              AND accessed_at>now()-interval '10 seconds' LIMIT 1''', (target, user['intg_uid'])).fetchone():
+                return
+            conn.execute('INSERT INTO dc.work_access_log(staff_uid,menu_code,path,target_uid,ip) VALUES(%s,%s,%s,%s,%s)',
+                         (user['intg_uid'], menu_for(conn, path), path, target, client_ip(request)))
+    except Exception:  # noqa: BLE001 — 감사 기록 실패가 상세 조회를 깨면 안 된다(현행 PrivacyLogger 원칙)
+        pass
 
 
 # ── 조회 (시스템관리자) ────────────────────────────────────────────────────
@@ -151,12 +190,15 @@ def work_query(start, end, group, q):
     if group:
         where += ' AND user_group=%s'
         values.append(group)
-    where += search_clause("concat_ws(' ',name,alias,menu_label)", q, values)
+    # 조회대상 이름·학번으로도 찾는다 — 「이 학생을 누가 봤나」(현행 IX_SY_PRIVACY_LOG_02 의 용도).
+    where += search_clause("concat_ws(' ',name,alias,menu_label,target_name,target_alias)", q, values)
     # 대상 열람횟수 = 같은 기간에 같은 교직원이 같은 학생을 연 횟수(현행 「대상 열람횟수」).
+    # 대상 행은 학생 상세를 연 1회마다 1행이라(record_student_view) 행 수가 곧 열람횟수다.
     # 엑셀 다운로드도 업무접근으로 남는다(경로 …/excel — 현행 「엑셀 다운건수」).
     table = f'''(SELECT w.id,coalesce(s.role_code,'staff') AS user_group,p.name,p.alias,
         coalesce(pm.label||' > ','')||m.label||CASE WHEN w.path LIKE '%%/excel' THEN ' · 엑셀 다운로드' ELSE '' END AS menu_label,w.path,
-        t.name AS target_name,t.alias AS target_alias,td.dept_name AS target_dept,
+        coalesce(t.name,ls.name) AS target_name,coalesce(t.alias,ls.student_no) AS target_alias,
+        coalesce(td.dept_name,ls.dept_name) AS target_dept,
         CASE WHEN w.target_uid IS NULL THEN NULL ELSE count(*) OVER (PARTITION BY w.staff_uid,w.target_uid) END AS target_views,
         host(w.ip) AS ip,w.accessed_at
       FROM dc.work_access_log w JOIN dc.person p ON p.intg_uid=w.staff_uid
@@ -165,6 +207,9 @@ def work_query(start, end, group, q):
       LEFT JOIN dc.person t ON t.intg_uid=w.target_uid
       LEFT JOIN dc.student ts ON ts.intg_uid=w.target_uid
       LEFT JOIN dc.department td ON (td.college_code,td.dept_code)=(ts.college_code,ts.dept_code)
+      -- 첫 로그인 전 학생은 dc.person 행이 없다 → 학사 사본에서 이름·학번·학과(인덱스 점조회, 대상 행만).
+      LEFT JOIN LATERAL (SELECT a.name,a.student_no,a.dept_name FROM dc.student_login_source a
+        WHERE w.target_uid IS NOT NULL AND t.intg_uid IS NULL AND a.intg_uid=w.target_uid LIMIT 1) ls ON true
       WHERE {RANGE_SQL.format(col='w.accessed_at')}) v'''
     return table, where, values
 
