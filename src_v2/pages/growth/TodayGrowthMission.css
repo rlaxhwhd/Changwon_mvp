@@ -48,6 +48,7 @@
 .lm-choices .selected { background: var(--blue-soft); border-color: var(--blue); }
 .lm-choices input { accent-color: var(--blue); }
 .lm-actions { justify-content: flex-end; margin-top: 24px; flex-wrap: wrap; font-size: 13px; }
+.lm-actions.lm-pager { justify-content: center; } /* 학습 기록 페이지 이동 — 가운데(2026-12-21) */
 .lm-empty { padding: 70px 24px; text-align: center; color: var(--muted-foreground); font-size: 14px; }
 .lm-empty h2 { color: var(--foreground); margin-bottom: 12px; }
 .lm-empty p { line-height: 1.8; }

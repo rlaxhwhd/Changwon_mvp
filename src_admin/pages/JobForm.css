@@ -180,4 +180,4 @@
 .jf-company-result:hover { background: var(--jf-label-bg); }
 .jf-company-result:focus-visible { outline: 2px solid var(--jf-primary); outline-offset: -2px; }
 .jf-company-result small { display: block; margin-top: 5px; color: var(--jf-muted); overflow-wrap: anywhere; }
-.jf-company-search .jf-actions { align-items: center; }
+.jf-company-search .jf-actions { align-items: center; justify-content: center; } /* 기업 검색 결과 페이지 이동 — 가운데(2026-12-21) */

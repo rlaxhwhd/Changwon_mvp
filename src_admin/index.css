@@ -1576,6 +1576,8 @@ input, textarea, select { font-family: var(--font); }
 .admin-loading { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 48px; color: var(--color-text-secondary); font-size: 14px; }
 .admin-loading .admin-spin { margin: 0; width: 18px; height: 18px; }
 .admin-pagination { display: flex; align-items: center; justify-content: center; gap: 14px; padding: 18px 0 4px; }
+/* 화면마다 다른 이름의 페이지 이동 줄도 가운데에 둔다(2026-12-21 사용자 요청 — 시스템관리·학사조회·팝업관리의 .pagination 이 왼쪽이었다). */
+.admin-page .pagination { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 12px; }
 .admin-page-btn { display: inline-flex; align-items: center; justify-content: center; width: 34px; height: 34px; border: 1px solid var(--color-border); border-radius: var(--radius-sm); color: var(--color-text); background: var(--color-bg); }
 .admin-page-btn:hover:not(:disabled) { border-color: var(--color-primary); color: var(--color-primary); }
 .admin-page-btn:disabled { opacity: 0.4; cursor: not-allowed; }

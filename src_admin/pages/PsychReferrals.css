@@ -8,5 +8,5 @@
 .psych-referrals .referral-actions { display: flex; justify-content: flex-end; margin-top: 16px; }
 .psych-referrals .referral-table-wrap { overflow-x: auto; }
 .psych-referrals .referral-table small { display: block; margin-top: 5px; color: var(--color-text-secondary); line-height: 1.6; }
-.psych-referrals .referral-pagination { display: flex; justify-content: flex-end; align-items: center; gap: 12px; margin-top: 16px; font-size: 13px; }
+.psych-referrals .referral-pagination { display: flex; justify-content: center; align-items: center; gap: 12px; margin-top: 16px; font-size: 13px; }
 .psych-referrals .referral-form-btn { margin-left: 8px; vertical-align: middle; }
