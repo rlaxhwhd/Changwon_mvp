@@ -178,12 +178,10 @@ def counsel_events(page: int = Query(1,ge=1),pageSize: int = Query(100,ge=1,le=1
 
 @router.get('/popups')
 def popups(placement: bool = False, user=Depends(principal, scope='function'), conn=Depends(connection, scope='function')):
-    def media(table):
-        layout = ',pos_x,pos_y,width_px' if placement and table == 'dc.main_popup' else ''
-        rows = conn.execute(f'''SELECT id,image_path,alt,href{layout} FROM {table}
-                                WHERE {LIVE} ORDER BY sort_order,id''').fetchall()
-        return [dict(id=r['id'], image=r['image_path'], alt=r['alt'], href=r['href'],
-                     **(dict(posX=r['pos_x'], posY=r['pos_y'], widthPx=r['width_px']) if layout else {}))
-                for r in rows]
-
-    return {'items': media('dc.main_popup'), 'banners': media('dc.main_banner')}
+    # 2026-12-21 학생 메인 「학교 소식」 제거로 배너(dc.main_banner)는 더 내보내지 않는다.
+    layout = ',pos_x,pos_y,width_px' if placement else ''
+    rows = conn.execute(f'''SELECT id,image_path,alt,href{layout} FROM dc.main_popup
+                            WHERE {LIVE} ORDER BY sort_order,id''').fetchall()
+    return {'items': [dict(id=r['id'], image=r['image_path'], alt=r['alt'], href=r['href'],
+                           **(dict(posX=r['pos_x'], posY=r['pos_y'], widthPx=r['width_px']) if layout else {}))
+                      for r in rows]}

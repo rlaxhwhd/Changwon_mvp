@@ -11,37 +11,34 @@ ADMIN = headers('system-admin')
 STUDENT = headers('chaewon')
 
 
-@pytest.mark.parametrize('kind', ['board', 'promotion', 'banner', 'popup'])
-def test_content(client, kind):
-    url = BASE + kind
-    media = kind in ('banner', 'popup')
-    public = '/api/v1/popups' if media else '/api/v1/portal-posts/' + kind
-    key = 'banners' if kind == 'banner' else 'items'
+def test_removed_school_news_routes(client):
+    # 2026-12-21 학생 메인 「학교 소식」(게시판·홍보게시판·배너) 제거 — 학생·관리 API 가 없다.
+    assert client.get('/api/v1/portal-posts/board', headers=STUDENT).status_code == 404
+    for kind in ('board', 'promotion', 'banner'):
+        assert client.get(BASE + kind, headers=ADMIN).status_code == 422
+    assert 'banners' not in client.get('/api/v1/popups', headers=STUDENT).json()
+
+
+def test_content(client):
+    url = BASE + 'popup'
+    public = '/api/v1/popups'
     request = {**ADMIN, 'Idempotency-Key': str(uuid4())}
     body = dict(title='테스트', active=True, sortOrder=-1, expectedVersion=0,
-                body='본문', image='/pop01.png', href='/jobs/notices')
+                image='/pop01.png', href='/jobs/notices')
 
     def visible():
-        rows = client.get(public, headers=STUDENT).json()[key]
+        rows = client.get(public, headers=STUDENT).json()['items']
         return any(r['id'] == identity for r in rows)
 
     assert client.get(url, headers=STUDENT).status_code == 403
-    if not media:
-        assert client.get(public, headers=ADMIN).status_code == 403
-    else:
-        for bad in ['//other', '/%2fother', '/a/../admin', '/\\other']:
-            assert client.post(url, headers=request, json={**body, 'href': bad}).status_code == 422
+    for bad in ['//other', '/%2fother', '/a/../admin', '/\\other']:
+        assert client.post(url, headers=request, json={**body, 'href': bad}).status_code == 422
     first = client.post(url, headers=request, json=body)
     assert first.status_code == 200, first.text
     identity = first.json()['id']
     assert client.post(url, headers=request, json=body).json() == first.json()
     assert client.post(url, headers=request, json={**body, 'title': '수정'}).status_code == 409
     assert visible()
-    if kind == 'banner':
-        data = client.get(public, headers=STUDENT).json()
-        assert all(r['id'] != identity and set(r) == {'id','image','alt','href'} for r in data['items'])
-        with pool.connection() as conn:
-            assert not conn.execute('SELECT id FROM dc.main_popup WHERE id=%s', (identity,)).fetchone()
     path = url + '/' + identity
     def save(_):
         return client.put(path, headers=ADMIN, json={**body, 'expectedVersion': 1, 'active': False}).status_code
@@ -54,9 +51,9 @@ def test_content(client, kind):
 
 
 def test_event_failure_rolls_back(client, monkeypatch):
-    url = BASE + 'board'
+    url = BASE + 'popup'
     request = {**ADMIN, 'Idempotency-Key': str(uuid4())}
-    body = dict(title='롤백', body='본문', active=False, sortOrder=0, expectedVersion=0)
+    body = dict(title='롤백', image='/pop01.png', href='/main', active=False, sortOrder=0, expectedVersion=0)
     total = client.get(url, headers=ADMIN).json()['totalCount']
     def fail(*args):
         raise RuntimeError('event failed')
