@@ -60,6 +60,9 @@
 .drr-chart-series path.is-complete { fill: currentColor; fill-opacity: .10; }
 .drr-chart-series circle { fill: currentColor; stroke: white; stroke-width: 1.5; }
 .drr-chart-series circle:focus { outline: 2px solid currentColor; outline-offset: 3px; }
+.drr-chart-scores { opacity: 0; pointer-events: none; transition: opacity .15s; }
+.drr-chart-scores text { font-size: 13px; font-weight: 750; fill: var(--drr-accent); stroke: white; stroke-width: 4px; stroke-linejoin: round; paint-order: stroke; }
+.drr-chart svg:hover .drr-chart-scores, .drr-chart svg:focus-within .drr-chart-scores { opacity: 1; }
 .drr-chart-empty { color: var(--drr-sub); text-align: center; font-size: 12px; line-height: 1.6; }
 @container (max-width: 720px) {
   .drr-analysis { grid-template-columns: minmax(0, 1fr); gap: 20px; }

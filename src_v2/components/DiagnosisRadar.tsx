@@ -86,6 +86,22 @@ export default function DiagnosisRadar({ axes, averaged, areaAverage = false, na
             {lines.map((line, j) => <tspan key={j} x={p.x} dy={j ? lineHeight : 0}>{line}</tspan>)}
           </text>{!namedAxes && <text x={p.x} y={p.y} textAnchor="middle" className="drr-chart-axis-number" aria-hidden="true">{i + 1}</text>}</g>
         })}
+        {/* 마우스를 올리면 꼭짓점과 영역 이름 사이에 점수를 띄운다 — 맨 뒤에 그려 도형 위에 온다.
+            점수가 높아 사이가 좁으면 영역 이름에 닿지 않도록 안쪽(도형 위)으로 당긴다. */}
+        <g className="drr-chart-scores" aria-hidden="true">
+          {axes.map((axis, i) => {
+            if (axis.value == null || !Number.isFinite(axis.value)) return null
+            const score = formatScore(axis.value)
+            const half = score.length * 4.2 + 4
+            const at = point(i, (ratio(axis.value) + 1.14) / 2)
+            const label = point(i, 1.14)
+            const dx = label.x - cx
+            const x = Math.abs(dx) < 5 ? at.x : dx > 0 ? Math.min(at.x, label.x - half) : Math.max(at.x, label.x + half)
+            // 아래쪽 축은 영역 이름이 기준선 위로 올라와 있으니 그만큼 띄운다.
+            const y = Math.abs(dx) < 5 && label.y > cy ? Math.min(at.y, label.y - 20) : at.y
+            return <text key={i} x={x} y={y} dominantBaseline="middle" textAnchor="middle">{score}</text>
+          })}
+        </g>
       </svg>
       {!namedAxes && <ol className="drr-chart-axis-key">
         {axes.map((axis, i) => <li key={i}><span>{axis.labels.join(' / ')}</span><b>{formatScore(axis.value)}</b></li>)}
