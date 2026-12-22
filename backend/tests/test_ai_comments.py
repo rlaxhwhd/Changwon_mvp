@@ -98,8 +98,12 @@ def test_student_context_excludes_counselor_private_fields(client, enabled):
     with pool.connection() as conn:
         user = conn.execute("SELECT * FROM dc.person WHERE alias='chaewon'").fetchone()
         context = ai_comments.context_for(conn, user, ai_comments.CommentRequest(studentId='chaewon', kind='counsel'))
+    # 2026-12-22 사용자 확정 「AI 일지만 빼고 공개」 — 학생이 상세보기에서 보는 상담내용·후속조치는 근거로 들어가도 되지만
+    # 일지 원본(template)·AI 상담일지는 학생 관점 근거에 들어가지 않는다.
+    assert context['counsel']
     for record in context['counsel']:
-        assert not record.get('summary') and not record.get('followUp')
+        assert set(record) <= {'date', 'topic', 'summary', 'comment', 'followUp', 'status'}
+    assert 'aiJournal' not in json.dumps(context, ensure_ascii=False)
 
 
 def test_comment_rejects_another_student_counsel(client, enabled):
