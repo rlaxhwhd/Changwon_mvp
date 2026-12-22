@@ -1,5 +1,20 @@
 # 로컬 개발과 CentOS 배포
 
+## 2026-12-22 팝업·관리자 UI·AI 코멘트·업무 열람 기록 후속 배포
+
+- `aee0ba6` 이후 원격 `dev`의 `74bb639`까지 웹·API를 `dreamcatch-{api,web}:portal-followup-v2-20261222`로 배포했다.
+  팝업별 하루 숨김/관리 화면 개선, 학교 소식 API·화면 제거(기존 DB 데이터 보존), 관리자 스타일,
+  AI 코멘트 스트리밍, 학생 상세 열람 기록을 포함한다. 새 SQL은 없으며 DB217·RAG·수집기·환경별 비밀을 유지했다.
+- 다른 세션의 `portal-followup-20261221` 빌드 산출물과 로컬 점검을 확인했으나 점검 JSON의 API6파일이 이전 버전이었다.
+  공통 도구가 서비스 교체 전에 `API source drift`로 차단했다. 기록을 덮어쓰거나 검사를 우회하지 않고 새 v2 묶음을 준비해
+  현재 `dreamcatch-api:local`을 읽었다. API95파일과 SQL217개가 고정 소스와 일치한 뒤 서버 전환을 완료했다.
+- 공통 `prepare/build/local-audit/probe/transfer/deploy/verify` 완료. 로컬 Docker도 백업·217 no-op·정상 기동을 확인했다.
+  서버 API/web/db/RAG/LLM health, 전체 API/SQL 체크섬·원장·로컬/서버 원본 구조 일치,
+  nginx·실제 Plus 경로/HTML·crond·기존 설정 보존을 확인했다. 브라우저/기능 회귀는 반복하지 않았다.
+- 증거와 이전 compose는 `/opt/dreamcatch/ai/portal-followup-v2-20261222/`에 보존했다.
+  복구는 이전 `portal-match-20261221` 이미지와 보존 compose를 사용하며 DB217·업무 데이터는 유지한다.
+  원천 수집·서버 종료·서버 이미지 정리는 실행하지 않았다. Atlas 도구 미제공으로 공유 기억 조회·저장은 미수행이다.
+
 ## 2026-12-21 포털·팝업·이미지·AI 맞춤채용 누적 배포
 
 - 제품 `d053a57` 이후 `aee0ba6`까지 웹·API 배포. 공고 이미지 분리 저장/조회, 관리자 메뉴 정리,
