@@ -1,6 +1,6 @@
 import { studentDisplayName } from '../../../shared/studentDisplayName'
 import { useMetadata } from '../../../shared/useMetadata'
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { loadProgramRecommendations, type RecommendedProgram } from '../../data/programRecommendations'
 import { getActiveStudent } from '../../data/students'
@@ -12,6 +12,22 @@ import ProgramBrowser from './ProgramBrowser'
 import './ProgramApply.css'
 import './ProgramReco.css'
 import { usePageHead } from '../../components/PageCrumb'
+
+const RECO_UNLOCK_KEY = 'dc_program_reco_unlocked'
+const RECO_UNLOCK_MS = 24 * 60 * 60 * 1000
+
+function isUnlockRemembered(key: string): boolean {
+  try {
+    const at = Number(localStorage.getItem(key))
+    if (at && Date.now() - at < RECO_UNLOCK_MS) return true
+    localStorage.removeItem(key)
+  } catch { /* 저장소를 못 쓰면 매번 잠금으로 시작한다 */ }
+  return false
+}
+
+function rememberUnlock(key: string) {
+  try { localStorage.setItem(key, String(Date.now())) } catch { /* 위와 같다 */ }
+}
 
 export default function ProgramApply() {
   useMetadata()
@@ -25,8 +41,12 @@ export default function ProgramApply() {
   const [showWishOnly, setShowWishOnly] = useState(false)
 
   // ── AI 맞춤 추천 잠금 상태 (locked → loading → unlocked) ───────
-  const [recoState, setRecoState] = useState<'locked' | 'loading' | 'unlocked'>('locked')
-  const [recommendations, setRecommendations] = useState<RecommendedProgram[]>([])
+  // 한 번 열면 학번별로 24시간 「열었다」만 기억한다(2026-12-22). 목록은 저장하지 않고 들어올 때마다 새로 조회한다
+  // — 마감·진단유형 변경이 바로 반영되고, 공용 PC에서 다른 학생에게 넘어가지 않는다.
+  const unlockKey = `${RECO_UNLOCK_KEY}:${profile.id}`
+  const [remembered] = useState(() => isUnlockRemembered(unlockKey))
+  const [recoState, setRecoState] = useState<'locked' | 'loading' | 'unlocked'>(remembered ? 'unlocked' : 'locked')
+  const [recommendations, setRecommendations] = useState<RecommendedProgram[] | null>(null)
   const [recoError, setRecoError] = useState('')
   const handleUnlock = async () => {
     if (recoState === 'loading') return
@@ -35,11 +55,25 @@ export default function ProgramApply() {
     try {
       setRecommendations(await loadProgramRecommendations())
       setRecoState('unlocked')
+      rememberUnlock(unlockKey)
     } catch (error) {
       setRecoError(error instanceof Error ? error.message : '추천 프로그램을 불러오지 못했습니다.')
       setRecoState('locked')
     }
   }
+  // 기억된 학생은 잠금·로딩 연출 없이 바로 조회한다.
+  useEffect(() => {
+    if (!remembered) return
+    let alive = true
+    loadProgramRecommendations()
+      .then(items => { if (alive) setRecommendations(items) })
+      .catch(error => {
+        if (!alive) return
+        setRecoError(error instanceof Error ? error.message : '추천 프로그램을 불러오지 못했습니다.')
+        setRecoState('locked')
+      })
+    return () => { alive = false }
+  }, [remembered])
 
   const toggleWish = (id: string) => { void toggleWishStore(id) }
 
@@ -77,11 +111,13 @@ export default function ProgramApply() {
               <div className="pr-reco-cols">
                 <div className="pr-reco-col">
                   <h3><i className="fa-solid fa-graduation-cap" />비교과 프로그램</h3>
-                  {recoState === 'unlocked' && recommendations.length === 0 ? (
+                  {recoState === 'unlocked' && recommendations === null ? (
+                    <p role="status">추천 프로그램을 불러오는 중입니다…</p>
+                  ) : recoState === 'unlocked' && recommendations?.length === 0 ? (
                     <p role="status">현재 추천 가능한 프로그램이 없습니다</p>
                   ) : (
                     <ul>
-                      {recommendations.map(item => (
+                      {(recommendations ?? []).map(item => (
                         <li key={item.id}>
                           <div className="pr-reco-item-top">
                             <strong><Link to={`/program/${item.id}`}>{item.title}</Link></strong>
