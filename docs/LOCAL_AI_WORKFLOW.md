@@ -1,5 +1,24 @@
 # 로컬 개발과 CentOS 배포
 
+## 2026-12-22 자격증·어학 증빙 인증 API/웹/DB218~220 배포
+
+- 원격 `dev`의 `46c94ef`까지 고정해 `dreamcatch-{api,web}:qualification-20261222`로 배포했다. DB는 217→220.
+  학생 증빙 업로드·관리자 심사(`/admin/system/qualifications`)·자격 기준정보(`docs/자격증.xlsx` 원본 167행→220개)·
+  로드맵 자격/어학 칸 승인 기반 완료·퀘스트 인증 자격 집계를 포함한다. RAG·수집기·파일 볼륨·환경별 비밀은 유지했다.
+- 공통 도구에 `qualification218-220` 데이터 계약을 추가했다(`46c94ef`): 기존 표는 menu·menu_auth +1행, auth_role 행 수 불변,
+  metadata_revision만 변경 허용. 새 표 중 `qualification`·`qualification_source`만 시드 허용(원본167·원본 연결 자격220·
+  어학=`GROWTH_LANGUAGE_OPTION` 코드 집합 일치), 신청·이력 표는 비어 있어야 한다. 오프라인 시험 15건 통과.
+  Astra 릴리스 검토 `ASTRA_APPROVED`(`.ai/handoff-db/0218-qualification/architecture-review.md`).
+- `prepare/build/local-audit(API96·SQL220)/probe/transfer/migrate/deploy/verify` 완료. migrate는 nightly flock·API 중지·
+  전체 dump·복원 리허설 DB `dc_release_e741931240f20ebb4ce0701c_test`·정식 migrate 2회·데이터 지문·스키마 delta 대조 후 운영에 적용했다.
+  백업 SHA256 `f5521e59cf360ec61ca7c9a92c21e2f8f500c8182fa36a253e973349360f0c1e`.
+- 배포 후 서버 읽기 전용 확인: 원장 218~220, 원본167·자격220·신청0, 메뉴 `system.qualifications`, 컨테이너 내부 `/api/v1/qualifications` 무인증 401.
+  검증 학생 `20262324`의 서버 로드맵에는 자격·어학 목표 칸이 없어 이행률 변동 없음(0/15는 이번 변경과 무관).
+  외부 주소는 사이트 로그인 게이트(303)라 브라우저 로그인 후 화면·업로드 흐름은 서버에서 다시 실행하지 않았다(로컬 EgoLite에서만 검증).
+- 서버 증거와 복구 compose는 `/opt/dreamcatch/ai/qualification-20261222/`. 복구 태그는 API·웹 `counsel-journal-20261222`이며
+  DB220은 additive라 유지한다(옛 API는 새 스키마에서 기동 가능, 옛 웹에는 새 관리자 화면 없음). 백업을 운영에 덮어쓰지 않는다.
+  Atlas 도구 미제공으로 공유 기억 조회·저장은 미수행이다.
+
 ## 2026-12-22 상담일지 공개·첨부 및 비교과 추천 유지 웹/API 배포
 
 - 원격 `dev`의 `31b9f88`까지 고정해 `dreamcatch-{api,web}:counsel-journal-20261222`로 배포했다.
