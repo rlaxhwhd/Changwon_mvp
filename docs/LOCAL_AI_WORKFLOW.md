@@ -1,5 +1,21 @@
 # 로컬 개발과 CentOS 배포
 
+## 2026-12-22 상담일지 공개·첨부 및 비교과 추천 유지 웹/API 배포
+
+- 원격 `dev`의 `31b9f88`까지 고정해 `dreamcatch-{api,web}:counsel-journal-20261222`로 배포했다.
+  학생별 비교과 AI 추천 잠금 해제24시간 유지, 학생 상담현황의 진로취업 상담일지 공개 및 교직원 첨부 연결을 포함한다.
+  학생에게는 본인 완료 진로취업 일지 본문을 공개하되 AI 상담일지 필드2개·첨부·심리 일지·교수 비공개 본문은 제외한다.
+- 필수 Astra `astra_counsel_journal_release`가 `31b9f88`의 DB217 계약·권한·첨부 잠금/트랜잭션·기존 파일 인덱스 재사용을
+  `ASTRA_APPROVED`로 정적 승인했다. 신규 SQL은 없고 DB217·RAG·수집기·파일 볼륨·환경별 비밀은 유지했다.
+- 작업 중인 qualifications 관련 미커밋 코드와 미추적 SQL218은 포함하지 않았다. 승인 전 SQL218 적용을 피하려고
+  전체 작업 트리의 `docker:up`은 실행하지 않았다. 고정 Git 원본의 회사 API/웹 이미지를 로컬 Docker에서 빌드하고,
+  해당 후보 API로 로컬 DB를 읽어 API95파일·SQL217개·구조를 점검했다. 기존 로컬 서비스는 교체하지 않았다.
+- 공통 `prepare/probe/fetch-bases/build/local-audit/transfer/deploy/verify` 완료. 서버 전체 소스/원장/로컬 점검 구조 일치,
+  서비스 health, nginx·실제 Plus 경로/HTML·crond·기존 설정 보존을 확인했다. 브라우저/기능 회귀는 반복하지 않았다.
+  서버 증거와 복구 compose는 `/opt/dreamcatch/ai/counsel-journal-20261222/`에 보존했다.
+  복구 태그는 API `portal-followup-v2-20261222`·웹 `diagnosis-status-20261222`이며 업무 데이터·DB217은 유지한다.
+  Atlas 도구 미제공으로 공유 기억 조회·저장은 미수행이다.
+
 ## 2026-12-22 검사 현황 결과 팝업 통합 웹 배포
 
 - 원격 `dev`의 `2f5c9fa`를 고정해 `dreamcatch-web:diagnosis-status-20261222`로 배포했다.
