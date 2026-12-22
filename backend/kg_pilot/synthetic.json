@@ -1,0 +1,382 @@
+{
+  "_warning": "Synthetic relations; not reviewed or suitable for production",
+  "synthetic_requirements": [
+    {
+      "job_key": "demo-job-01",
+      "job_name": "데이터 분석가",
+      "skill_key": "demo-skill-03",
+      "skill_name": "SQL",
+      "importance": 1,
+      "required": true,
+      "source_key": "demo-only",
+      "source_reference": "demo:job-01/1"
+    },
+    {
+      "job_key": "demo-job-01",
+      "job_name": "데이터 분석가",
+      "skill_key": "demo-skill-17",
+      "skill_name": "통계 분석",
+      "importance": 0.9,
+      "required": true,
+      "source_key": "demo-only",
+      "source_reference": "demo:job-01/2"
+    },
+    {
+      "job_key": "demo-job-01",
+      "job_name": "데이터 분석가",
+      "skill_key": "demo-skill-02",
+      "skill_name": "Python",
+      "importance": 0.6,
+      "required": false,
+      "source_key": "demo-only",
+      "source_reference": "demo:job-01/3"
+    },
+    {
+      "job_key": "demo-job-02",
+      "job_name": "백엔드 개발자",
+      "skill_key": "demo-skill-03",
+      "skill_name": "SQL",
+      "importance": 1,
+      "required": true,
+      "source_key": "demo-only",
+      "source_reference": "demo:job-02/1"
+    },
+    {
+      "job_key": "demo-job-02",
+      "job_name": "백엔드 개발자",
+      "skill_key": "demo-skill-01",
+      "skill_name": "API 설계",
+      "importance": 0.9,
+      "required": true,
+      "source_key": "demo-only",
+      "source_reference": "demo:job-02/2"
+    },
+    {
+      "job_key": "demo-job-02",
+      "job_name": "백엔드 개발자",
+      "skill_key": "demo-skill-02",
+      "skill_name": "Python",
+      "importance": 0.6,
+      "required": false,
+      "source_key": "demo-only",
+      "source_reference": "demo:job-02/3"
+    },
+    {
+      "job_key": "demo-job-03",
+      "job_name": "데이터 엔지니어",
+      "skill_key": "demo-skill-03",
+      "skill_name": "SQL",
+      "importance": 1,
+      "required": true,
+      "source_key": "demo-only",
+      "source_reference": "demo:job-03/1"
+    },
+    {
+      "job_key": "demo-job-03",
+      "job_name": "데이터 엔지니어",
+      "skill_key": "demo-skill-07",
+      "skill_name": "데이터 파이프라인",
+      "importance": 0.9,
+      "required": true,
+      "source_key": "demo-only",
+      "source_reference": "demo:job-03/2"
+    },
+    {
+      "job_key": "demo-job-03",
+      "job_name": "데이터 엔지니어",
+      "skill_key": "demo-skill-02",
+      "skill_name": "Python",
+      "importance": 0.6,
+      "required": false,
+      "source_key": "demo-only",
+      "source_reference": "demo:job-03/3"
+    },
+    {
+      "job_key": "demo-job-04",
+      "job_name": "공공정책 분석가",
+      "skill_key": "demo-skill-17",
+      "skill_name": "통계 분석",
+      "importance": 1,
+      "required": true,
+      "source_key": "demo-only",
+      "source_reference": "demo:job-04/1"
+    },
+    {
+      "job_key": "demo-job-04",
+      "job_name": "공공정책 분석가",
+      "skill_key": "demo-skill-16",
+      "skill_name": "정책 조사",
+      "importance": 0.9,
+      "required": true,
+      "source_key": "demo-only",
+      "source_reference": "demo:job-04/2"
+    },
+    {
+      "job_key": "demo-job-04",
+      "job_name": "공공정책 분석가",
+      "skill_key": "demo-skill-10",
+      "skill_name": "보고서 작성",
+      "importance": 0.6,
+      "required": false,
+      "source_key": "demo-only",
+      "source_reference": "demo:job-04/3"
+    },
+    {
+      "job_key": "demo-job-05",
+      "job_name": "프런트엔드 개발자",
+      "skill_key": "demo-skill-14",
+      "skill_name": "웹 접근성",
+      "importance": 1,
+      "required": true,
+      "source_key": "demo-only",
+      "source_reference": "demo:job-05/1"
+    },
+    {
+      "job_key": "demo-job-05",
+      "job_name": "프런트엔드 개발자",
+      "skill_key": "demo-skill-13",
+      "skill_name": "사용자 화면 구현",
+      "importance": 0.9,
+      "required": true,
+      "source_key": "demo-only",
+      "source_reference": "demo:job-05/2"
+    },
+    {
+      "job_key": "demo-job-05",
+      "job_name": "프런트엔드 개발자",
+      "skill_key": "demo-skill-01",
+      "skill_name": "API 설계",
+      "importance": 0.6,
+      "required": false,
+      "source_key": "demo-only",
+      "source_reference": "demo:job-05/3"
+    },
+    {
+      "job_key": "demo-job-06",
+      "job_name": "UX 리서처",
+      "skill_key": "demo-skill-12",
+      "skill_name": "사용자 인터뷰",
+      "importance": 1,
+      "required": true,
+      "source_key": "demo-only",
+      "source_reference": "demo:job-06/1"
+    },
+    {
+      "job_key": "demo-job-06",
+      "job_name": "UX 리서처",
+      "skill_key": "demo-skill-10",
+      "skill_name": "보고서 작성",
+      "importance": 0.9,
+      "required": true,
+      "source_key": "demo-only",
+      "source_reference": "demo:job-06/2"
+    },
+    {
+      "job_key": "demo-job-06",
+      "job_name": "UX 리서처",
+      "skill_key": "demo-skill-17",
+      "skill_name": "통계 분석",
+      "importance": 0.6,
+      "required": false,
+      "source_key": "demo-only",
+      "source_reference": "demo:job-06/3"
+    },
+    {
+      "job_key": "demo-job-07",
+      "job_name": "디지털 마케터",
+      "skill_key": "demo-skill-08",
+      "skill_name": "마케팅 기획",
+      "importance": 1,
+      "required": true,
+      "source_key": "demo-only",
+      "source_reference": "demo:job-07/1"
+    },
+    {
+      "job_key": "demo-job-07",
+      "job_name": "디지털 마케터",
+      "skill_key": "demo-skill-06",
+      "skill_name": "데이터 시각화",
+      "importance": 0.9,
+      "required": true,
+      "source_key": "demo-only",
+      "source_reference": "demo:job-07/2"
+    },
+    {
+      "job_key": "demo-job-07",
+      "job_name": "디지털 마케터",
+      "skill_key": "demo-skill-17",
+      "skill_name": "통계 분석",
+      "importance": 0.6,
+      "required": false,
+      "source_key": "demo-only",
+      "source_reference": "demo:job-07/3"
+    },
+    {
+      "job_key": "demo-job-08",
+      "job_name": "제조 품질 엔지니어",
+      "skill_key": "demo-skill-18",
+      "skill_name": "품질관리",
+      "importance": 1,
+      "required": true,
+      "source_key": "demo-only",
+      "source_reference": "demo:job-08/1"
+    },
+    {
+      "job_key": "demo-job-08",
+      "job_name": "제조 품질 엔지니어",
+      "skill_key": "demo-skill-04",
+      "skill_name": "공정 개선",
+      "importance": 0.9,
+      "required": true,
+      "source_key": "demo-only",
+      "source_reference": "demo:job-08/2"
+    },
+    {
+      "job_key": "demo-job-08",
+      "job_name": "제조 품질 엔지니어",
+      "skill_key": "demo-skill-17",
+      "skill_name": "통계 분석",
+      "importance": 0.6,
+      "required": false,
+      "source_key": "demo-only",
+      "source_reference": "demo:job-08/3"
+    },
+    {
+      "job_key": "demo-job-09",
+      "job_name": "물류 운영 담당",
+      "skill_key": "demo-skill-15",
+      "skill_name": "재고관리",
+      "importance": 1,
+      "required": true,
+      "source_key": "demo-only",
+      "source_reference": "demo:job-09/1"
+    },
+    {
+      "job_key": "demo-job-09",
+      "job_name": "물류 운영 담당",
+      "skill_key": "demo-skill-09",
+      "skill_name": "물류 운영",
+      "importance": 0.9,
+      "required": true,
+      "source_key": "demo-only",
+      "source_reference": "demo:job-09/2"
+    },
+    {
+      "job_key": "demo-job-09",
+      "job_name": "물류 운영 담당",
+      "skill_key": "demo-skill-03",
+      "skill_name": "SQL",
+      "importance": 0.6,
+      "required": false,
+      "source_key": "demo-only",
+      "source_reference": "demo:job-09/3"
+    },
+    {
+      "job_key": "demo-job-10",
+      "job_name": "BI 분석가",
+      "skill_key": "demo-skill-06",
+      "skill_name": "데이터 시각화",
+      "importance": 1,
+      "required": true,
+      "source_key": "demo-only",
+      "source_reference": "demo:job-10/1"
+    },
+    {
+      "job_key": "demo-job-10",
+      "job_name": "BI 분석가",
+      "skill_key": "demo-skill-03",
+      "skill_name": "SQL",
+      "importance": 0.9,
+      "required": true,
+      "source_key": "demo-only",
+      "source_reference": "demo:job-10/2"
+    },
+    {
+      "job_key": "demo-job-10",
+      "job_name": "BI 분석가",
+      "skill_key": "demo-skill-10",
+      "skill_name": "보고서 작성",
+      "importance": 0.6,
+      "required": false,
+      "source_key": "demo-only",
+      "source_reference": "demo:job-10/3"
+    },
+    {
+      "job_key": "demo-job-11",
+      "job_name": "경영기획 담당",
+      "skill_key": "demo-skill-10",
+      "skill_name": "보고서 작성",
+      "importance": 1,
+      "required": true,
+      "source_key": "demo-only",
+      "source_reference": "demo:job-11/1"
+    },
+    {
+      "job_key": "demo-job-11",
+      "job_name": "경영기획 담당",
+      "skill_key": "demo-skill-11",
+      "skill_name": "사업계획",
+      "importance": 0.9,
+      "required": true,
+      "source_key": "demo-only",
+      "source_reference": "demo:job-11/2"
+    },
+    {
+      "job_key": "demo-job-11",
+      "job_name": "경영기획 담당",
+      "skill_key": "demo-skill-03",
+      "skill_name": "SQL",
+      "importance": 0.6,
+      "required": false,
+      "source_key": "demo-only",
+      "source_reference": "demo:job-11/3"
+    },
+    {
+      "job_key": "demo-job-12",
+      "job_name": "금융 데이터 분석가",
+      "skill_key": "demo-skill-05",
+      "skill_name": "금융 지식",
+      "importance": 1,
+      "required": true,
+      "source_key": "demo-only",
+      "source_reference": "demo:job-12/1"
+    },
+    {
+      "job_key": "demo-job-12",
+      "job_name": "금융 데이터 분석가",
+      "skill_key": "demo-skill-03",
+      "skill_name": "SQL",
+      "importance": 0.9,
+      "required": true,
+      "source_key": "demo-only",
+      "source_reference": "demo:job-12/2"
+    },
+    {
+      "job_key": "demo-job-12",
+      "job_name": "금융 데이터 분석가",
+      "skill_key": "demo-skill-17",
+      "skill_name": "통계 분석",
+      "importance": 0.6,
+      "required": false,
+      "source_key": "demo-only",
+      "source_reference": "demo:job-12/3"
+    }
+  ],
+  "synthetic_evidence": [
+    {
+      "skill_key": "demo-skill-03",
+      "evidence_ref": "demo:database-course",
+      "strength": 0.95
+    },
+    {
+      "skill_key": "demo-skill-17",
+      "evidence_ref": "demo:analysis-project",
+      "strength": 0.9
+    },
+    {
+      "skill_key": "demo-skill-02",
+      "evidence_ref": "demo:analysis-code",
+      "strength": 0.8
+    }
+  ]
+}
