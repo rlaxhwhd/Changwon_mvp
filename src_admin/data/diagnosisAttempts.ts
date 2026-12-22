@@ -35,11 +35,6 @@ export function getLatestComments(): Map<string, DiagnosisComment> {
   return latest
 }
 
-export async function addComment(input: { attemptId: string; studentId: string; body: string; by: string; byName: string }): Promise<DiagnosisComment> {
-  const result = await api<DiagnosisComment>('/diagnosis/attempts/'+encodeURIComponent(input.attemptId)+'/comments',{method:'POST',body:JSON.stringify({body:input.body})})
-  diagnosisComments.push(result)
-  return result
-}
 const nudges: DiagnosisNudge[] = []
 
 /** `${studentId}::${testId}` → 최신 권유 */

@@ -12,13 +12,19 @@ import './DiagnosisManagementModal.css'
 
 const day = (iso: string) => iso.slice(0, 10)
 
-export default function DiagnosisManagementModal({ student, onClose }: { student: RosterStudent; onClose: () => void }) {
+/** initialResult(`${testId}:${attemptNo}`) — 진단현황의 「결과」처럼 특정 회차에서 열 때 그 결과를 바로 보여 준다. */
+export default function DiagnosisManagementModal({ student, initialResult, onClose }: {
+  student: Pick<RosterStudent, 'id' | 'name'>; initialResult?: string; onClose: () => void
+}) {
   const [data, setData] = useState<Awaited<ReturnType<typeof loadStudentDiagnoses>>>()
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
   const [notice, setNotice] = useState('')
-  const [selected, setSelected] = useState<string>()
-  const [attemptsByTest, setAttemptsByTest] = useState<Record<string, number>>({})
+  const [selected, setSelected] = useState<string | undefined>(initialResult)
+  const [attemptsByTest, setAttemptsByTest] = useState<Record<string, number>>(() => {
+    const [test, attempt] = initialResult?.split(':') ?? []
+    return test ? { [test]: Number(attempt) } : {}
+  })
   const [historyTest, setHistoryTest] = useState<string>()
   useEffect(() => {
     let live = true

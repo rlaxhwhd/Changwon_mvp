@@ -127,6 +127,11 @@
   height: auto;
 }
 
+/* 마우스를 올렸을 때만 꼭짓점 옆 점수를 보인다. */
+.dr-radar-scores { opacity: 0; pointer-events: none; transition: opacity .15s; }
+.dr-radar-scores text { font-size: 13px; font-weight: 750; fill: #1A5FCC; stroke: white; stroke-width: 4px; stroke-linejoin: round; paint-order: stroke; }
+.dr-radar-svg:hover .dr-radar-scores { opacity: 1; }
+
 /* ── AI 분석결과 ──────────────────────────────────────── */
 .dr-ai-toggle {
   display: flex;

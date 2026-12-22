@@ -1483,12 +1483,11 @@ input, textarea, select { font-family: var(--font); }
 .admin-profstat-roster .admin-roster-head, .admin-profstat-roster .admin-roster-cell { align-items: center; text-align: center; }
 .admin-advisee-roster .admin-roster-head, .admin-advisee-roster .admin-roster-row { grid-template-columns: 0.5fr 1fr 0.9fr 0.6fr 1.1fr 0.8fr 1fr 1.3fr 1fr; }
 .admin-advisee-roster .admin-roster-head, .admin-advisee-roster .admin-roster-cell { align-items: center; text-align: center; }
-.admin-diag-roster .admin-roster-head, .admin-diag-roster .admin-roster-row { grid-template-columns: 1fr 0.9fr 1.1fr 0.5fr 1.4fr 0.7fr 0.9fr 1.8fr 1.1fr; }
+.admin-diag-roster .admin-roster-head, .admin-diag-roster .admin-roster-row { grid-template-columns: 1fr 0.9fr 1.1fr 0.5fr 1.4fr 0.7fr 0.9fr 0.9fr 1.1fr; }
 .admin-diag-roster .admin-roster-head, .admin-diag-roster .admin-roster-cell { align-items: center; text-align: center; }
 .admin-diag-roster .admin-roster-cell .admin-chip,
 .admin-diag-roster .admin-roster-cell .admin-enroll,
 .admin-diag-roster .admin-roster-cell .admin-tag-soft { align-self: center; }
-.admin-diag-result small { display: flex; align-items: center; gap: 4px; color: var(--color-primary); }
 
 /* ── 검사별 응시율 카드 (검사 현황 상단) — 클릭 시 해당 검사로 필터 ── */
 .admin-diag-summary { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }

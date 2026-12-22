@@ -9,15 +9,13 @@ import {
   LuClipboardCheck,
   LuFrown,
   LuLoaderCircle,
-  LuMessageSquareMore,
   LuSearch,
 } from 'react-icons/lu'
-import AdminModal from '../components/AdminModal'
+import DiagnosisManagementModal from '../components/DiagnosisManagementModal'
 import EmptyState from '../components/EmptyState'
 import { PageTitle } from '../components/PageCrumb'
 import { getActiveCounselor } from '../data/counselors'
 import {
-  addComment,
   getTestOptions,
   fetchTestSummaries,
   queryDiagnosisStatus,
@@ -44,62 +42,6 @@ function statusClass(status: DiagnosisStatusRow['status']): string {
     default:
       return 'admin-chip admin-chip-wait'
   }
-}
-
-/** 결과 코멘트 작성 모달 — 코멘트는 append-only 로 쌓이고 최신 건만 표에 노출된다. */
-function CommentModal({ row, onClose, onSaved }: { row: DiagnosisStatusRow; onClose: () => void; onSaved: () => void }) {
-  const counselor = getActiveCounselor()
-  const [body, setBody] = useState('')
-  const {saving,error,run} = useAsyncAction()
-
-  const save = () => run(async () => {
-    if (!row.attemptId) return
-    await addComment({
-      attemptId: row.attemptId,
-      studentId: row.studentId,
-      body: body.trim(),
-      by: counselor.id,
-      byName: counselor.name,
-    })
-    onSaved()
-    onClose()
-  })
-
-  return (
-    <AdminModal title="결과 코멘트 작성" size="md" onClose={onClose}>
-      <dl className="admin-detail-grid">
-        <div><dt>학생</dt><dd>{studentDisplayName(row.studentName, row.studentNo)} · {row.studentNo} · {row.studentMajor} {row.studentGrade}학년</dd></div>
-        <div><dt>검사</dt><dd>{row.testName}{row.isRetake && ` (${row.attemptNo}회차)`}</dd></div>
-        <div><dt>응시일</dt><dd>{formatDate(row.date)}</dd></div>
-        <div><dt>결과 요약</dt><dd>{row.resultSummary ?? '—'}</dd></div>
-      </dl>
-
-      {row.comment && (
-        <div className="admin-record-item-comment">
-          <span className="admin-record-label"><LuMessageSquareMore /> 최근 코멘트</span>
-          <p>{row.comment.body}</p>
-          <small className="admin-field-hint">{row.comment.byName} · {formatStamp(row.comment.createdAt)}</small>
-        </div>
-      )}
-
-      <label className="admin-field">
-        <span>새 코멘트</span>
-        <textarea
-          rows={5}
-          value={body}
-          onChange={event => setBody(event.target.value)}
-          placeholder="상담 준비 관점에서 이 결과를 어떻게 볼지 기록합니다."
-        />
-        <small className="admin-field-hint">코멘트는 이력으로 쌓입니다. 기존 코멘트는 수정·삭제되지 않습니다.</small>
-      </label>
-
-      <div className="admin-form-actions">
-        {error && <p role="alert">{error}</p>}
-        <button type="button" className="admin-btn admin-btn-ghost" onClick={onClose}>취소</button>
-        <button type="button" className="admin-btn admin-btn-primary" disabled={saving || body.trim() === ''} onClick={() => void save()}>저장</button>
-      </div>
-    </AdminModal>
-  )
 }
 
 export default function DiagnosisStatus() {
@@ -233,7 +175,7 @@ export default function DiagnosisStatus() {
               <div className="admin-roster-head">
                 <span>학번</span><span>이름</span><span>학과</span><span>학년</span>
                 <span>검사</span><span>상태</span><span>응시일</span>
-                <span>결과 요약</span><span>조치</span>
+                <span>결과</span><span>조치</span>
               </div>
               {result.items.map(row => (
                 <div className="admin-roster-row" key={row.key}>
@@ -250,9 +192,12 @@ export default function DiagnosisStatus() {
                   </span>
                   <span className="admin-roster-cell"><span className={statusClass(row.status)}>{row.status}</span></span>
                   <span className="admin-roster-cell" style={{ whiteSpace: 'nowrap' }}>{formatDate(row.date)}</span>
-                  <span className="admin-roster-cell admin-diag-result dc-cell-long">
-                    {row.resultSummary ?? '—'}
-                    {row.comment && <small><LuMessageSquareMore /> {row.comment.body}</small>}
+                  <span className="admin-roster-cell">
+                    {row.status === '완료' ? (
+                      <button type="button" className="admin-btn admin-btn-ghost sm" onClick={() => setTarget(row)}>
+                        <LuClipboardCheck /> 결과
+                      </button>
+                    ) : '—'}
                   </span>
                   <span className="admin-roster-cell">
                     {row.status === '미응시' ? (
@@ -273,13 +218,7 @@ export default function DiagnosisStatus() {
                           <LuBellRing /> 검사 권유
                         </button>
                       )
-                    ) : row.status === '완료' ? (
-                      <button type="button" className="admin-btn admin-btn-ghost sm" onClick={() => setTarget(row)}>
-                        <LuClipboardCheck /> 결과·코멘트
-                      </button>
-                    ) : (
-                      <small className="admin-field-hint">응시 중</small>
-                    )}
+                    ) : '—'}
                   </span>
                 </div>
               ))}
@@ -302,7 +241,8 @@ export default function DiagnosisStatus() {
         )}
       </section>
 
-      {target && <CommentModal row={target} onClose={() => setTarget(null)} onSaved={refetch} />}
+      {target && <DiagnosisManagementModal student={{ id: target.studentId, name: studentDisplayName(target.studentName, target.studentNo) }}
+        initialResult={`${target.testId}:${target.attemptNo}`} onClose={() => { setTarget(null); refetch() }} />}
     </div>
   )
 }

@@ -29,7 +29,7 @@ const T_MAX = 100
 const LEVEL_CLASS: Record<FactorLevel | '미등록', string> = { 매우낮음:'low', 낮음: 'low', 보통: 'mid', 높음: 'high', 매우높음:'high', 미등록: '' }
 
 /* ── 홀로그램 레이더 차트 (Main 스타일 SVG) ──────────────────────── */
-function HoloRadar({ axes }: { axes: { label: string; value: number }[] }) {
+function HoloRadar({ axes }: { axes: { label: string; value: number; score: number }[] }) {
   const size = 280
   const cx = size / 2
   const cy = size / 2
@@ -138,6 +138,20 @@ function HoloRadar({ axes }: { axes: { label: string; value: number }[] }) {
           </text>
         )
       })}
+
+      {/* 마우스를 올리면 꼭짓점과 라벨 사이에 점수 — 맨 뒤에 그려 도형 위에 오고, 좁으면 라벨에 닿지 않게 안쪽으로 당긴다. */}
+      <g className="dr-radar-scores" aria-hidden="true">
+        {axes.map((ax, i) => {
+          const score = ax.score.toFixed(2)
+          const half = score.length * 4.2 + 4
+          const at = pt(i, (ax.value + 1.2) / 2)
+          const label = pt(i, 1.2)
+          const dx = label.x - cx
+          const x = Math.abs(dx) < 4 ? at.x : dx > 0 ? Math.min(at.x, label.x - half) : Math.max(at.x, label.x + half)
+          const y = Math.abs(dx) >= 4 ? at.y : label.y < cy ? Math.max(at.y, label.y + 16) : Math.min(at.y, label.y - 16)
+          return <text key={i} x={x} y={y} textAnchor="middle" dominantBaseline="middle">{score}</text>
+        })}
+      </g>
     </svg>
   )
 }
@@ -252,7 +266,7 @@ function DiagnosisResultDetailView({ studentId, testId }: { studentId: string; t
             </div>
 
             <div className="dr-radar-box">
-              <HoloRadar axes={rows.map(r => ({ label: r.name, value: r.tScore / T_MAX }))} />
+              <HoloRadar axes={rows.map(r => ({ label: r.name, value: r.tScore / T_MAX, score: r.tScore }))} />
             </div>
 
             <div className="dr-ai-toggle">
