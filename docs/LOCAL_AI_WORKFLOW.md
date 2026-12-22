@@ -1,5 +1,20 @@
 # 로컬 개발과 CentOS 배포
 
+## 2026-12-22 KPI통계 지표 정리 API/웹 배포 · 웹 베이스 레이어 통합
+
+- 원격 `dev`의 `db0ccb6`까지 고정해 `dreamcatch-{api,web}:kpi-stats-v2-20261222`로 배포했다. 런타임 변경은 KPI통계
+  (`stats_kpi.py`·`src_admin` KPI 화면: 진단참여율 2종·지역특화 비율 제거, 추천채용 지원수·합격률 추가, 「추후 구축예정/추후지원」 상태)뿐이고
+  나머지는 테스트·문서다. 신규 SQL 없음(DB220 유지). 직무 지식 그래프(`feature/job-knowledge-graph`, SQL221·222)는 `dev`에 없어 포함되지 않았다.
+- 첫 묶음 `kpi-stats-20261222`는 서버 웹 이미지 빌드에서 `max depth exceeded`로 중단됐다(전환 전, 서비스 영향 없음).
+  웹은 서버에서 직전 웹 이미지 위에 2레이어를 얹어 만들기 때문에 베이스가 124레이어까지 쌓였다. 공통 도구에 API와 같은
+  100레이어 이상 베이스 통합을 웹에도 추가했다(`db0ccb6`): 실행 중이 아닌 새 컨테이너(마운트 없음)에서 export → 원본 Config 그대로
+  단일 레이어 아카이브 → load 후 Config·rootfs 해시 대조 → `WEB_BASE` 빌드 인자로 사용. 최종 웹은 3레이어다. 오프라인 시험 통과.
+- v2 묶음 `prepare/build/local-audit(API96·SQL220)/probe/transfer/deploy/verify` 완료. 배포 후 서버 읽기 전용 확인: 두 컨테이너 healthy,
+  `/api/v1/stats/kpi` 무인증 401, 추천채용 집계 쿼리 서버 실행(지원 3·합격 2). 화면은 사이트 로그인 게이트로 서버에서 브라우저 확인하지 않았다.
+- 서버 증거/복구 compose는 `/opt/dreamcatch/ai/kpi-stats-v2-20261222/`. 복구 태그는 API·웹 `qualification-20261222`, DB·업무 데이터 유지.
+  실패 묶음이 올린 `dreamcatch-api:kpi-stats-20261222`는 미사용 이미지로 남아 있다. 서버 루트 디스크 사용률 93%(여유 8.1G).
+  Atlas 도구 미제공으로 공유 기억 조회·저장은 미수행이다.
+
 ## 2026-12-22 자격증·어학 증빙 인증 API/웹/DB218~220 배포
 
 - 원격 `dev`의 `46c94ef`까지 고정해 `dreamcatch-{api,web}:qualification-20261222`로 배포했다. DB는 217→220.
