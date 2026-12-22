@@ -1,5 +1,18 @@
 # 로컬 개발과 CentOS 배포
 
+## 2026-12-22 진단 결과·AI 코멘트 표시 및 팝업 디자인 웹 배포
+
+- `74bb639` 이후 원격 `dev`의 `eb8d510`까지 웹을 `dreamcatch-web:diagnosis-ui-20261222`로 배포했다.
+  진단 결과를 먼저 표시한 뒤 하단에서 AI 코멘트를 이어 쓰는 흐름과 팝업 하단 흰색 한 줄 디자인을 포함한다.
+  API `portal-followup-v2-20261222`·DB217·RAG·새벽 복제와 환경별 설정은 유지했다.
+- 고정 Git 아카이브로 웹을 빌드하고 로컬 API95파일·SQL217개를 점검했다. 로컬 Docker는 다른 세션의 정상 기동을 확인했다.
+  작업 중인 `DiagnosisRadar.tsx`·`DiagnosisResultReport.css` 미커밋 변경은 배포에 포함하지 않았다.
+  공통 도구의 사전 점검·전송·교체·최종 검증으로 서버 소스/원장/구조 일치, 서비스 health,
+  nginx·실제 Plus 경로/HTML·crond·기존 설정 보존을 확인했다. 브라우저/기능 회귀는 반복하지 않았다.
+- 서버 증거와 복구 compose는 `/opt/dreamcatch/ai/diagnosis-ui-20261222/`에 보존했다.
+  웹 복구 태그는 `portal-followup-v2-20261222`이며 DB·업무 데이터는 바꾸지 않는다.
+  Atlas 도구 미제공으로 공유 기억 조회·저장은 미수행이다.
+
 ## 2026-12-22 팝업·관리자 UI·AI 코멘트·업무 열람 기록 후속 배포
 
 - `aee0ba6` 이후 원격 `dev`의 `74bb639`까지 웹·API를 `dreamcatch-{api,web}:portal-followup-v2-20261222`로 배포했다.
