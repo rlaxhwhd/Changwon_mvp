@@ -91,9 +91,12 @@ def test_student_portal_boots_while_the_plan_is_a_draft(client):
         # ② 사유와 다음 경로가 실제로 실려 온다.
         view = plan_of(client, 'chaewon', 'chaewon')
         assert view['roadmap'] is None and view['pending'] is True
-        reason = view['gate']['reasons'][0]
-        assert reason['code'] == 'ROADMAP_CONFIRMATION_REQUIRED'
-        assert reason['message'].strip() and reason['nextRoute'].strip()
+        # 그해 얻은 CARE 7+ 자격은 초안 재생성으로 취소되지 않는다(care7_cycle.annual_status) — 자격이 남아 있으면
+        # 잠금 사유가 없고, 잠겼다면 사유마다 문구와 다음 경로가 실려 와야 한다.
+        gate = view['gate']
+        assert gate['eligible'] is (not gate['reasons'])
+        for reason in gate['reasons']:
+            assert reason['message'].strip() and reason['nextRoute'].strip()
         # ③ 학생 부팅이 부르는 나머지도 DRAFT 상태에서 살아 있어야 한다.
         for route in ('/api/v1/students/chaewon/growth/profile',
                       '/api/v1/students/chaewon/star-track',
@@ -224,6 +227,7 @@ def test_student_type_is_one_answer_for_screen_and_server():
     # raw latest events would incorrectly replace a counseling type after retest.
     from pathlib import Path
     app_dir = Path(__file__).resolve().parents[1] / 'app'
-    for module in ('gates.py', 'roadmap.py', 'jobs.py'):
+    # gates.py 는 유형을 diagnosis_retake.current_type/diagnostic_type 에 맡긴다 — 조회는 그 모듈에 있다.
+    for module in ('diagnosis_retake.py', 'roadmap.py', 'jobs.py'):
         assert 'current_student_type' in (app_dir / module).read_text(encoding='utf-8'), \
             f'{module} 이 상담 우선 유형 조회를 사용하지 않는다'

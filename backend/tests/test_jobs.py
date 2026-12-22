@@ -7,6 +7,7 @@
   4. 021 의 ai_run 2건이 job_resume 실제 행을 가리킨다(§2.3)
   5. CSV 「대학」이 학과명이 아니라 (단대코드,학과코드) 조인에서 나오고, 코드 없는 학생은 빈칸이다(E10)
 """
+import re
 from datetime import date, timedelta
 from uuid import uuid4
 
@@ -619,9 +620,14 @@ def test_image_heavy_posting_content_can_be_created_and_updated(client):
     output = BytesIO()
     Image.frombytes('RGB', (600, 600), random.Random(17).randbytes(600 * 600 * 3)).save(output, format='PNG')
     content = '<p>채용 안내</p><img src="data:image/png;base64,' + base64.b64encode(output.getvalue()).decode() + '">'
-    expected = clean_html(content)
+    assert clean_html(content).startswith('<p>채용 안내</p><img src="data:image/png;base64,')
+    # 215: 본문 data URL 이미지는 파일로 옮기고 주소(/api/v1/images/{id})만 남긴다.
+    shape = re.compile(r'<p>채용 안내</p><img src="(/api/v1/images/[0-9a-f]{32})">')
     posting = new_posting(client, content=content)
-    assert posting['content'] == expected
+    saved = shape.fullmatch(posting['content'])
+    assert saved, posting['content'][:200]
+    image = client.get(saved[1])
+    assert image.status_code == 200 and image.headers['content-type'] == 'image/png'
     changed = content + '<p>추가 안내</p>'
     response = client.patch(f"/api/v1/jobs/{posting['id']}",
                             headers={**headers('career_kim'), **key()},
@@ -629,7 +635,9 @@ def test_image_heavy_posting_content_can_be_created_and_updated(client):
                                               expectedVersion=posting['version']))
     assert response.status_code == 200, response.text
     stored = client.get(f"/api/v1/jobs/{posting['id']}", headers=headers('career_kim')).json()
-    assert stored['content'] == expected + '<p>추가 안내</p>'
+    updated = re.fullmatch(shape.pattern + '<p>추가 안내</p>', stored['content'])
+    assert updated and 'data:image/' not in stored['content']
+    assert client.get(updated[1]).status_code == 200
 
 
 @pytest.mark.parametrize('model', [PostingBody, PostingUpdate])

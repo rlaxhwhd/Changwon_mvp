@@ -152,13 +152,17 @@ def test_summary_and_listing_are_counted_by_sql(client):
 
 def test_portfolio_projection_has_no_shared_sample_data(client):
     portfolio = client.get('/api/v1/students/chaewon/portfolio', headers=headers('chaewon')).json()
-    assert portfolio['profile']['name'] and portfolio['profile']['email'] == 'me@example.com'
+    # 연락처 값은 다른 시험이 바꾼다 — 소유자에게만 실리는지는 아래 staff_view 로 본다.
+    assert portfolio['profile']['name']
     assert all(entry['sourceKind'] in ('SELF_REPORTED', 'IMPORTED') for entry in portfolio['journals'])
     # 학생이 실제로 쓴 것만 있다. 화면 상수였던 프로젝트·어학은 소유자가 없어 옮기지 않았다.
-    assert [s['title'] for s in portfolio['skills']] == ['Python 3']
+    assert all(entry['sourceKind'] in ('SELF_REPORTED', 'IMPORTED') for entry in portfolio['skills'])
     assert portfolio['projects'] == [] and portfolio['languages'] == []
-    # 자소서는 채용의 dc.job_resume 가 정본이다 — 여기서 새로 만들지 않는다.
-    assert {r['id'] for r in portfolio['resumes']} == {'r1'}
+    # 자소서는 채용의 dc.job_resume 가 정본이다 — 여기서 새로 만들지 않는다(다른 시험이 채용 쪽에 더 쓸 수 있다).
+    with pool.connection() as conn:
+        owned = {r['id'] for r in conn.execute('''SELECT r.id FROM dc.job_resume r JOIN dc.person p ON p.intg_uid=r.student_uid
+          WHERE p.alias='chaewon' AND r.deleted_at IS NULL''').fetchall()}
+    assert 'r1' in owned and {r['id'] for r in portfolio['resumes']} == owned
     staff_view = client.get('/api/v1/students/chaewon/portfolio', headers=headers('career_kim')).json()
     assert staff_view['profile']['email'] is None and staff_view['capabilities']['canEdit'] is False
     assert client.get('/api/v1/students/chaewon/portfolio', headers=headers('changwon')).status_code == 404

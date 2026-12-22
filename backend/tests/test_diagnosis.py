@@ -62,7 +62,9 @@ def test_result_access_and_precomputed_not_exposed(client):
     metadata=client.get('/api/v1/metadata',headers=headers('jiwoo')).json()
     assert len([r for r in metadata['factors'] if r['test_code']=='C2'])==3
     assert len([r for r in metadata['factors'] if r['test_code']=='C3'])==5
-    assert not [r for r in metadata['factors'] if r['test_code'] in ('C5','C6')]
+    # C5 요인(PHQ9·GAD7)은 160 이 정의했고 검사 폐지(2026-12-15) 뒤에도 남은 응시 이력을 읽으려고 유지한다. C6 은 정의가 없다.
+    assert {r['factor_code'] for r in metadata['factors'] if r['test_code']=='C5'}=={'PHQ9','GAD7'}
+    assert not [r for r in metadata['factors'] if r['test_code']=='C6']
 
 
 def test_diagnosis_simulation_is_retired_without_writes(client):

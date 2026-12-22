@@ -37,10 +37,11 @@ def test_storage_and_scope(client):
 
 
 def test_server_pagination_and_aggregates(client):
-    # 학생 fixture 는 상세 3명뿐이다(062 로스터 더미 퇴역) — 페이징은 2+1 로 검증한다.
+    # 학생 fixture 3명 + 060 요청 학생(20180001) — 다른 시험이 학생을 더 만들 수 있어 수는 응답의 totalCount 로 맞춘다.
     first=client.get('/api/v1/students?pageSize=2',headers=headers('career_kim')).json()
     second=client.get('/api/v1/students?page=2&pageSize=2',headers=headers('career_kim')).json()
-    assert first['totalCount']==3 and len(first['items'])==2 and len(second['items'])==1
+    total=first['totalCount']
+    assert total>=4 and len(first['items'])==2 and len(second['items'])==min(2,total-2)
     assert not {r['id'] for r in first['items']} & {r['id'] for r in second['items']}
     meta=client.get('/api/v1/students/metadata',headers=headers('career_kim')).json()
     assert meta['summary']['total']==first['totalCount']

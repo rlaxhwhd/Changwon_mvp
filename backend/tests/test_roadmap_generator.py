@@ -179,6 +179,14 @@ def test_live_provider_creates_without_fixture_and_records_actual_inputs(client,
     # changwon has no roadmapOutcome. Configured provider must work without one.
     capability = client.get('/api/v1/students/changwon/roadmap/generation-capability', headers=headers('career_kim'))
     assert capability.json()['providerSource'] == 'openai-compatible'
+    # 앞선 시험이 changwon 로드맵을 50% 넘게 이행시키면 C-CORE 재진단이 자동 승인되고(ensure_progress), 그동안
+    # 생성은 RETEST_COUNSEL_REQUIRED 로 막힌다 — 정상 규칙이다. 이 시험의 대상은 공급자라 열린 재진단을 상담사 취소와
+    # 같은 값으로 닫고 시작한다.
+    with pool.connection() as conn:
+        conn.execute('''UPDATE dc.diagnosis_retake SET status='CANCELLED',cancelled_at=clock_timestamp(),
+          cancelled_by=(SELECT intg_uid FROM dc.person WHERE alias='career_kim')
+          WHERE student_uid=(SELECT intg_uid FROM dc.person WHERE alias='changwon')
+            AND (status='APPROVED' OR (status='PENDING' AND source='STUDENT'))''')
     counsel_id = care7_request('changwon')
     current = client.get('/api/v1/students/changwon/roadmap', headers=headers('career_kim')).json()['roadmap']
     route = 'regenerate' if current else 'generate'

@@ -100,8 +100,9 @@ def test_work_access_resolves_deepest_menu_and_target(client):
 
 def test_student_detail_view_records_target_and_counts(client):
     """학생 상세 API 를 연 1회 = 대상 1행(현행 SY_PRIVACY_LOG R 행). 경로는 상세를 띄운 화면(Referer),
-    10초 안 재조회는 한 번, 검색어로 조회대상을 찾는다. 학생 본인 조회는 남기지 않는다."""
-    staff, target = uid('career_kim'), uid('jiwoo')
+    10초 안 재조회는 한 번, 검색어로 조회대상을 찾는다. 학생 본인 조회는 남기지 않는다.
+    대상은 changwon — 바로 앞 시험이 jiwoo 를 방금 기록해 10초 묶음에 걸리지 않게 한다."""
+    staff, target = uid('career_kim'), uid('changwon')
 
     def views():
         with pool.connection() as conn:
@@ -109,17 +110,17 @@ def test_student_detail_view_records_target_and_counts(client):
               ORDER BY id DESC''', (staff, target)).fetchall()
     before = len(views())
     opened = {**headers('career_kim'), 'Referer': 'http://localhost:8080/admin/counsel/requests?tab=1'}
-    assert client.get('/api/v1/academic-students/jiwoo', headers=opened, params={'optional': 'true'}).status_code == 200
-    assert client.get('/api/v1/academic-students/jiwoo', headers=opened, params={'optional': 'true'}).status_code == 200
+    assert client.get('/api/v1/academic-students/changwon', headers=opened, params={'optional': 'true'}).status_code == 200
+    assert client.get('/api/v1/academic-students/changwon', headers=opened, params={'optional': 'true'}).status_code == 200
     rows = views()
     assert len(rows) == before + 1
     assert rows[0]['path'] == '/counsel/requests'  # 쿼리스트링 없이 부모 화면 경로
-    client.get('/api/v1/academic-students/jiwoo', headers=headers('jiwoo'), params={'optional': 'true'})
+    client.get('/api/v1/academic-students/changwon', headers=headers('changwon'), params={'optional': 'true'})
     with pool.connection() as conn:
         own = conn.execute('SELECT count(*) AS n FROM dc.work_access_log WHERE staff_uid=%s', (target,)).fetchone()['n']
     assert own == 0
-    found = client.get('/api/v1/system/work-access', headers=ADMIN, params={'q': 'jiwoo', 'group': 'career'}).json()['items']
-    assert any(r['target_alias'] == 'jiwoo' and r['target_views'] >= 1 for r in found)
+    found = client.get('/api/v1/system/work-access', headers=ADMIN, params={'q': 'changwon', 'group': 'career'}).json()['items']
+    assert any(r['target_alias'] == 'changwon' and r['target_views'] >= 1 for r in found)
 
 
 def test_access_logs_are_append_only():

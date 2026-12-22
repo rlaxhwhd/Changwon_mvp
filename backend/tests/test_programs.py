@@ -449,12 +449,22 @@ def test_stale_program_write_is_rejected(client):
 def test_student_outside_target_care_types_cannot_apply(client):
     """대상 진단유형을 정한 프로그램은 그 유형 학생만 신청한다 — 화면의 「신청불가」와 같은 판정."""
     from test_roadmap import ensure_type
-    ensure_type('chaewon', 'T2')
-    program = new_program(client, title='유형 제한 검증', careTypes=['T1'])
+    # 현재 유형은 상담 확정이 fixture 이벤트보다 우선이다(current_student_type, 116) — 앞선 시험이 상담으로 유형을
+    # 정했을 수 있으므로 지금 유형을 읽어 그 유형/다른 유형 대상 프로그램을 만든다.
+    def current():
+        with pool.connection() as conn:
+            row = conn.execute('''SELECT t.student_type FROM dc.current_student_type t JOIN dc.person p
+              ON p.intg_uid=t.student_uid WHERE p.alias='chaewon' ''').fetchone()
+        return row['student_type'] if row else None
+    if current() is None:
+        ensure_type('chaewon', 'T2')
+    mine = current()
+    other = 'T1' if mine != 'T1' else 'T2'
+    program = new_program(client, title='유형 제한 검증', careTypes=[other])
     blocked = apply_as(client, 'chaewon', program['id'])
     assert blocked.status_code == 403 and '진단유형' in blocked.text
-    ensure_type('chaewon', 'T1')
-    assert apply_as(client, 'chaewon', program['id']).status_code == 201
+    allowed = new_program(client, title='유형 일치 검증', careTypes=[mine])
+    assert apply_as(client, 'chaewon', allowed['id']).status_code == 201
 
 
 def test_completion_certificate_numbers_once_and_only_for_completed(client):

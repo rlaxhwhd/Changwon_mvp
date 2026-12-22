@@ -52,9 +52,9 @@ def test_psych_journal_saves_completes_and_stays_private(client, db, psych_reque
     bare = dict(expectedVersion=version, summary='plain', comment='PUBLIC COMMENT', status='완료')
     assert client.put(path, headers=headers('psych_lee'), json=bare).status_code == 422
 
+    # 2026-12-15: 학생 쪽 심리 기능 제거 — 학생에게는 심리 행 자체를 돌려주지 않는다(counsel.visibility).
     public = client.get('/api/v1/counsel-records', headers=headers('jiwoo')).json()
-    shown = next(r for r in public['items'] if r['requestId'] == psych_request)
-    assert shown['psychJournal'] is None and shown['summary'] == '' and shown['comment'] == 'PUBLIC COMMENT'
+    assert all(r['requestId'] != psych_request for r in public['items'])
     assert 'PRIVATE PSYCH NOTES' not in str(public)
 
 

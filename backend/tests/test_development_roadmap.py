@@ -39,18 +39,23 @@ def test_student_self_only_and_psych_denied(client, db, template):
     assert response.status_code == 403  # certificate writes remain student-only
 
 
-def test_staff_requires_both_menu_and_student_scope(client, db, template):
+def test_career_roadmap_menu_comes_from_role(client, db, template):
+    # 269e004(2026-09-22): 진로·심리상담사의 로드맵 메뉴는 역할로 주어진다(roadmap.has_menu) — menu_auth 행을 지워도 막히지 않는다.
     db.execute("DELETE FROM dc.menu_auth WHERE menu_code='roadmap.0' AND role_code='career'")
-    # Explicitly remove any extra role grants for this isolated identity as well.
     db.execute("DELETE FROM dc.auth_user WHERE person_uid=(SELECT intg_uid FROM dc.person WHERE alias='career_kim')")
-    assert save(client, 'chaewon', 'career_kim', template['job_id']).status_code == 403
+    assert save(client, 'chaewon', 'career_kim', template['job_id']).status_code == 200
+    # 관심 직무 대리 변경은 진로취업상담사만 — 교수·조교는 범위와 무관하게 403.
+    assert save(client, 'chaewon', 'cse-1', template['job_id']).status_code == 403
+    assert save(client, 'chaewon', 'asst_kim', template['job_id']).status_code == 403
 
 
-def test_out_of_scope_student_denied(client, db, template):
+def test_career_covers_students_outside_staff_scope(client, db, template):
+    # 진로취업상담사는 담당 범위(staff_student_scope) 없이 모든 학생을 맡는다(269e004) — 없는 학생만 404.
     identity = 'roadmap-scope-' + uuid4().hex
     db.execute("INSERT INTO dc.person VALUES(%s,%s,'Scope test','STUDENT','local','{}',1)", (identity, identity))
     db.execute("INSERT INTO dc.student(intg_uid,student_no,major_label) VALUES(%s,%s,'test')", (identity, identity))
-    assert save(client, identity, 'career_kim', template['job_id']).status_code == 404
+    assert save(client, identity, 'career_kim', template['job_id']).status_code == 200
+    assert save(client, 'no-such-' + uuid4().hex, 'career_kim', template['job_id']).status_code == 404
 
 
 def basis(db, status='CONFIRMED'):
