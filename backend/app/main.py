@@ -8,6 +8,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.exception_handlers import request_validation_exception_handler
 from fastapi.responses import JSONResponse
 
+from .qualifications import router as qualifications_router
 from .academic import router as academic_router
 from .quests import router as quests_router
 from .chatbot import router as chatbot_router
@@ -100,6 +101,7 @@ async def validation_error(request: Request, exc: RequestValidationError):
         ]})
     return await request_validation_exception_handler(request,exc)
 
+app.include_router(qualifications_router, prefix='/api/v1')
 app.include_router(academic_router, prefix='/api/v1')
 app.include_router(quests_router, prefix='/api/v1')
 app.include_router(chatbot_router, prefix='/api/v1')

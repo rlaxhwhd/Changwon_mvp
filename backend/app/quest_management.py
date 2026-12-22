@@ -23,7 +23,7 @@ ACTIVITIES = [
     dict(group='ROADMAP', groupLabel='로드맵', code='ROADMAP_ITEM', label='로드맵 칸 완료', unit='칸', note='완료 처리된 로드맵 칸을 완료 일시 기준으로 집계합니다.'),
     dict(group='PROGRAM', groupLabel='비교과', code='PROGRAM', label='비교과 프로그램 수료', unit='회', note='수료 상태이며 수료 처리 이력이 있는 프로그램을 집계합니다.'),
     dict(group='CERTIFICATE', groupLabel='자격증', code='CERTIFICATE', label='자격증 획득', unit='개', note='취득일이 있고 검증된 자격증만 집계합니다. 학생이 성장 기록에 직접 적은 자격증은 세지 않습니다.'),
-    dict(group='GROWTH', groupLabel='성장일지', code='GROWTH_RECORD', label='성장 기록 작성 (전체)', unit='건', note='나의 성장에 등록한 기록(경험일지·프로젝트·기술·자격증·어학·수상 등)을 등록 일시 기준으로 집계합니다. 삭제한 기록은 제외합니다.'),
+    dict(group='GROWTH', groupLabel='성장일지', code='GROWTH_RECORD', label='성장 기록 작성 (전체)', unit='건', note='나의 성장에 등록한 기록(경험일지·프로젝트·기술·수상 등, 자격·어학 제외)을 등록 일시 기준으로 집계합니다. 삭제한 기록은 제외합니다.'),
     dict(group='GROWTH', groupLabel='성장일지', code='GROWTH_JOURNAL', label='성장경험일지 작성', unit='건', note='성장경험일지 등록을 등록 일시 기준으로 집계합니다. 삭제한 기록은 제외합니다.'),
     dict(group='GROWTH', groupLabel='성장일지', code='GROWTH_PROJECT', label='프로젝트 등록', unit='건', note='프로젝트 등록을 등록 일시 기준으로 집계합니다. 삭제한 기록은 제외합니다.'),
     dict(group='MISSION', groupLabel='학습미션', code='MISSION_TOEIC', label='TOEIC 영단어 통과', unit='일', note='이수 기준 이상 맞힌 TOEIC 미션 제출을 하루 1회로 집계합니다.'),
@@ -287,8 +287,8 @@ def activity_counts(conn, uid, start, end, activities=None):
           AND (SELECT min(e.changed_at) FROM dc.program_apply_event e WHERE e.student_uid=a.student_uid
             AND e.program_id=a.program_id AND e.action='OUTCOME' AND e.after_value->>'outcomeStatus'='COMPLETED')
           BETWEEN (%s::date::timestamp AT TIME ZONE 'Asia/Seoul') AND (%s::date::timestamp AT TIME ZONE 'Asia/Seoul') - interval '1 microsecond'""",
-        'CERTIFICATE': 'SELECT count(*) n FROM dc.student_cert WHERE intg_uid=%s AND verified AND acquired_dt>=%s AND acquired_dt<%s',
-        'GROWTH_RECORD': growth.format(''),
+        'CERTIFICATE': 'SELECT count(DISTINCT v.qualification_id) n FROM dc.verified_award v LEFT JOIN dc.qualification q ON q.id=v.qualification_id WHERE coalesce(q.kind,\'CERTIFICATE\')=\'CERTIFICATE\' AND v.student_uid=%s AND v.acquired>=%s AND v.acquired<%s',
+        'GROWTH_RECORD': growth.format("AND kind_code NOT IN ('CERTIFICATE','LANGUAGE')"),
         'GROWTH_JOURNAL': growth.format("AND kind_code='JOURNAL'"),
         'GROWTH_PROJECT': growth.format("AND kind_code='PROJECT'"),
         'MISSION_TOEIC': mission.format("(submitted_at AT TIME ZONE 'Asia/Seoul')::date", 'TOEIC', "AND (result->>'questPassed')::boolean"),

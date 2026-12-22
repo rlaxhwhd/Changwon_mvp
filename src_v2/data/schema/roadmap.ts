@@ -94,6 +94,8 @@ export type CellOrigin = 'BASE' | 'AUTO_PROGRAM'
 export type CellReasonOrigin = 'AI' | 'EDITOR' | 'LEGACY'
 
 export interface RoadmapCell {
+  qualificationId?: string
+  qualificationKind?: 'CERTIFICATE' | 'LANGUAGE'
   id: string
   title: string
   priority: CellPriority

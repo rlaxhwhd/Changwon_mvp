@@ -78,6 +78,7 @@ const ALL_SECTIONS: NavSection[] = [
       { label: '권한관리', path: '/system/auth', icon: LuIdCard },
       { label: '코드관리', path: '/system/codes', icon: LuTable },
       // 2026-12-21 게시판관리(system.4)·배너관리(system.5)를 뺐다 — 뒤 항목의 인덱스 코드가 밀리지 않게 코드를 직접 적는다.
+      { menuCode: 'system.qualifications', label: '자격·어학 인증 관리', path: '/system/qualifications', icon: LuFileText },
       { menuCode: 'system.6', label: '팝업관리', path: '/system/popups', icon: LuFileText },
       { menuCode: 'system.7', label: '설문조사 관리', path: '/system/surveys', icon: LuClipboardCheck },
       { menuCode: 'system.8', label: '사용자 접속이력', path: '/system/access-log', icon: LuClock },

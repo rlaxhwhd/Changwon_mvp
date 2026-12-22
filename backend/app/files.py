@@ -22,6 +22,7 @@ from .upload_security import validate_content
 
 # 슬롯마다 허용 확장자가 다르다. 지원 서류는 현행 JobApplyModal 의 accept 를 따른다.
 ALLOWED = {
+    'QUALIFICATION_PROOF': {'pdf','jpg','png'},
     'LOGO': {'png', 'jpg', 'jpeg', 'webp', 'gif'},
     'ATTACHMENT': {'pdf', 'doc', 'docx', 'hwp', 'hwpx', 'xls', 'xlsx', 'ppt', 'pptx', 'zip', 'png', 'jpg', 'jpeg'},
     'RESUME': {'pdf', 'doc', 'docx', 'hwp', 'hwpx'},
@@ -116,7 +117,7 @@ def store(conn, user, slot: str, name: str, data: bytes):
     if len(data) > settings.file_max_bytes:
         raise too_large()
     file_id = uuid4().hex
-    owner_kind = {'LOGO': 'JOB_POSTING', 'ATTACHMENT': 'JOB_POSTING',
+    owner_kind = {'QUALIFICATION_PROOF': 'QUALIFICATION', 'LOGO': 'JOB_POSTING', 'ATTACHMENT': 'JOB_POSTING',
                   'RESUME': 'JOB_APPLICATION_ATTEMPT', 'APPLY_DOCUMENT': 'JOB_APPLICATION_ATTEMPT',
                   'PORTFOLIO_ATTACHMENT': 'GROWTH_ENTRY',
                   'PROGRAM_ATTACHMENT': 'PROGRAM', 'PROGRAM_APPLICATION_ATTACHMENT': 'PROGRAM_APPLICATION',

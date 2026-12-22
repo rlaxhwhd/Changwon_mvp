@@ -186,16 +186,28 @@ def cell_dto(row):
         'expiresAt': row['expires_at'], 'completedAt': row['completed_at'],
         'completionSource': row['completion_source_code'], 'version': row['version'],
         'alive': row.get('alive', True),
+        **({'qualificationId':row['qid'],'qualificationKind':row['category']} if row.get('category') else {}),
         # 0034: 기존 키·타입은 그대로 두고 두 키만 더한다.
         'link': link_dto(row), 'sources': row.get('source_refs') or [],
     }
 
 
+def effective_items(conn, uid, moment):
+    items = conn.execute('''SELECT (item).*,qid,category,effective_status,verified_at,
+      dc.roadmap_item_alive(effective_status,(item).entry,(item).expires_at,%s) AS alive
+      FROM dc.roadmap_effective(%s,%s) ORDER BY (item).axis,(item).position,(item).id''',
+      (moment,uid,moment)).fetchall()
+    for item in items:
+        if item['category']:
+            item.update(status=item['effective_status'],completed_at=item['verified_at'],
+                        completion_source_code='VERIFIED' if item['verified_at'] else None)
+    return items
+
+
 def plan_body(conn, uid, moment):
     axes = conn.execute('''SELECT * FROM dc.roadmap_axis WHERE student_uid=%s
       ORDER BY CASE axis WHEN 'IAP' THEN 1 WHEN 'CORE' THEN 2 ELSE 3 END''', (uid,)).fetchall()
-    items = conn.execute('''SELECT *,dc.roadmap_item_alive(status,entry,expires_at,%s) AS alive
-      FROM dc.roadmap_item WHERE student_uid=%s ORDER BY axis,position,id''', (moment, uid)).fetchall()
+    items = effective_items(conn, uid, moment)
     grouped = {axis['axis']: [] for axis in axes}
     for item in items:
         # 만료된 추천 칸은 목록에서 걸러 낸다 — 화면이 살아 있는지 다시 판단하지 않는다.
@@ -209,10 +221,10 @@ def plan_body(conn, uid, moment):
 def progress_of(conn, uid, moment):
     """집계는 SQL 이 한다(CLAUDE.md 10조). 전체는 뷰·목록과 같은 함수를 쓴다."""
     total = conn.execute('SELECT * FROM dc.roadmap_progress(%s,%s)', (uid, moment)).fetchone()
-    rows = conn.execute('''SELECT axis,count(*) FILTER(WHERE status='DONE')::int AS done,count(*)::int AS total,
-      COALESCE(round(100.0*count(*) FILTER(WHERE status='DONE')/NULLIF(count(*),0))::int,0) AS pct
-      FROM dc.roadmap_item WHERE student_uid=%s AND dc.roadmap_item_alive(status,entry,expires_at,%s)
-      GROUP BY axis''', (uid, moment)).fetchall()
+    rows = conn.execute('''SELECT (item).axis,count(*) FILTER(WHERE effective_status='DONE')::int AS done,count(*)::int AS total,
+      COALESCE(round(100.0*count(*) FILTER(WHERE effective_status='DONE')/NULLIF(count(*),0))::int,0) AS pct
+      FROM dc.roadmap_effective(%s,%s) WHERE dc.roadmap_item_alive(effective_status,(item).entry,(item).expires_at,%s)
+      GROUP BY (item).axis''', (uid, moment, moment)).fetchall()
     by_axis = {axis: {'done': 0, 'total': 0, 'pct': 0} for axis in AXES}
     for row in rows:
         by_axis[row['axis']] = {'done': row['done'], 'total': row['total'], 'pct': row['pct']}
@@ -556,8 +568,7 @@ def snapshot_plan(conn, user, uid, row, moment, transaction_id):
     """재생성 직전에 **지금 화면이 보는 구성 전체**를 얼린다. 숨김·만료 칸과 당시 SQL 집계까지
     함께 동결한다 — 과거 스냅샷을 현재 프로그램 목록으로 다시 계산하지 않는다."""
     progress, by_axis = progress_of(conn, uid, moment)
-    items = conn.execute('''SELECT *,dc.roadmap_item_alive(status,entry,expires_at,%s) AS alive
-      FROM dc.roadmap_item WHERE student_uid=%s ORDER BY axis,position,id''', (moment, uid)).fetchall()
+    items = effective_items(conn, uid, moment)
     axes = conn.execute('SELECT * FROM dc.roadmap_axis WHERE student_uid=%s ORDER BY axis', (uid,)).fetchall()
     type_row = conn.execute('''SELECT e.id,e.student_type,c.label FROM dc.current_student_type e
       LEFT JOIN dc.student_type_code c ON c.code=e.student_type WHERE e.student_uid=%s
@@ -1265,6 +1276,8 @@ def check_item(identity: str, item_id: str, body: ItemCheck,
     item = get_item(conn, uid, item_id)
     if item['axis'] != 'GROWTH' or item['origin_code'] != 'BASE' or item['link_kind']:
         fail(409, 'INVALID_TRANSITION', '성장활동 칸만 직접 체크합니다. 다른 칸은 수료·이수 결과로 자동 완료됩니다.')
+    if conn.execute('SELECT 1 FROM dc.qualification_goal(%s)',(item['title'],)).fetchone():
+        fail(409, 'INVALID_TRANSITION', '증빙 승인으로만 완료할 수 있습니다.')
     target = 'DONE' if body.done else 'TODO'
     if item['status'] != target:
         if not body.done and item['completion_source_code'] != 'STUDENT_CHECK':

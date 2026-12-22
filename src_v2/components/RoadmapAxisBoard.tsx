@@ -218,7 +218,7 @@ function RoadmapCellRow({
     selected ? 'is-picked' : '',
   ].filter(Boolean).join(' ')
   // 학생 체크 칸 — 상담사가 닫은 옛 칸(MANUAL·LEGACY)은 학생이 풀 수 없다(서버도 409).
-  const checkbox = onCheck && !onClick
+  const checkbox = onCheck && !onClick && !cell.qualificationKind
   const locked = checkBusy || (done && cell.completionSource !== 'STUDENT_CHECK')
 
   const body = (
@@ -230,6 +230,7 @@ function RoadmapCellRow({
       <span className="rab-cell-copy">
         <b>{cell.title}</b>
         {cell.why && <small>{cell.why}</small>}
+        {cell.qualificationKind && <a href="/v2/growth#qualification-proof-section">증빙 등록·인증 내역</a>}
         <CellMeta cell={cell} interactive={!onClick} programLink={programLink} />
       </span>
       <span className="rab-cell-side">

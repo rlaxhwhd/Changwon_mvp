@@ -64,5 +64,5 @@ def student_cert(identity: str, cert_id: str, body: Selection, user=Depends(prin
     if body.on:
         conn.execute('INSERT INTO dc.student_cert(intg_uid,cert_id) VALUES (%s,%s) ON CONFLICT DO NOTHING',(student['intg_uid'],cert_id))
     else:
-        conn.execute('DELETE FROM dc.student_cert WHERE intg_uid=%s AND cert_id=%s AND added',(student['intg_uid'],cert_id))
+        conn.execute('DELETE FROM dc.student_cert WHERE intg_uid=%s AND cert_id=%s AND added AND NOT verified',(student['intg_uid'],cert_id))
     return {'saved':True}

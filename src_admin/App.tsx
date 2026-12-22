@@ -1,3 +1,4 @@
+import QualificationManagement from './pages/QualificationManagement'
 import PortalContent from './pages/PortalContent'
 import CounselorDirectory from './pages/CounselorDirectory'
 import CounselHistory from './pages/CounselHistory'
@@ -187,6 +188,7 @@ const router = createBrowserRouter(
                 { path: '/notices', element: <SystemManagement key="notices" tab="notices" /> },
                 { path: '/forecast', element: <EmploymentForecast /> },
                 { path: '/counsel-mgmt/counselors', element: <CounselorDirectory /> },
+                { path: '/system/qualifications', element: <QualificationManagement /> },
                 { path: '/system/popups', element: <PortalContent /> },
                 { path: '/counsel-mgmt', element: <Navigate to="/counsel-mgmt/counselors" replace /> },
               ],
