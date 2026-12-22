@@ -260,7 +260,8 @@ def build(path, manifest):
         finally:
             command(['docker', 'rm', cid], capture=True)
         shutil.copyfile(source / 'deploy/frontend/company.conf.template', ctx / 'company.conf.template')
-        (ctx / 'Dockerfile').write_text('FROM ' + manifest['base']['web'] +
+        # The server may swap WEB_BASE for a verified single-layer copy (Server.web_build_base).
+        (ctx / 'Dockerfile').write_text('ARG WEB_BASE=' + manifest['base']['web'] + '\nFROM ${WEB_BASE}' +
             '\nCOPY html/ /usr/share/nginx/html/\nCOPY company.conf.template /etc/nginx/templates/default.conf.template\n', encoding='utf-8')
         (ctx / 'assets.sha256').write_text(''.join(sha(p) + '  ' + p.relative_to(ctx).as_posix() + '\n'
             for p in sorted((ctx / 'html').rglob('*')) if p.is_file()), encoding='utf-8', newline='\n')
@@ -470,10 +471,42 @@ class Server:
         if 'rag' in self.m['components']:
             self.run('docker load -i ' + self.remote + '/rag.tar.gz')
         if 'web' in self.m['components']:
+            base = self.web_build_base()
             self.run('mkdir -p ' + self.remote + '/web && tar -xzf ' + self.remote +
                 '/web-artifact.tar.gz -C ' + self.remote + '/web && cd ' + self.remote +
-                '/web && sha256sum -c assets.sha256 --quiet && DOCKER_BUILDKIT=0 docker build -t dreamcatch-web:' + self.m['name'] + ' .')
+                '/web && sha256sum -c assets.sha256 --quiet && DOCKER_BUILDKIT=0 docker build --build-arg WEB_BASE=' +
+                base + ' -t dreamcatch-web:' + self.m['name'] + ' .')
         print('Archive transfer/build PASS')
+
+    def web_build_base(self):
+        """Web is layered on the server; past ~125 layers overlay fails with 'max depth exceeded'."""
+        base = self.m['base']['web']
+        info = json.loads(self.run('docker image inspect ' + base))[0]
+        if len(info['RootFS']['Layers']) < 100:
+            return base
+        require(not info['Config'].get('Volumes'), 'Flattening an image with declared volumes requires explicit review.')
+        flat = 'dreamcatch-web:runtime-' + self.m['name']
+        remote_rootfs = self.remote + '/web-runtime-rootfs.tar'
+        # Never export a running service or a container with host secrets/data mounted.
+        self.run('cid=$(docker create ' + base + ') && { docker export -o ' + remote_rootfs +
+                 ' "$cid"; rc=$?; docker rm "$cid" >/dev/null; exit $rc; }')
+        rootfs = self.path / 'web-runtime-rootfs.tar'
+        self.sftp.get(remote_rootfs, str(rootfs))
+        require(sha(rootfs) == self.run('sha256sum ' + remote_rootfs).split()[0], 'Web rootfs SHA mismatch.')
+        archive = self.path / 'flat-web-base.tar'
+        layer_hash = flattened_archive(rootfs, info, flat, archive)
+        self.upload(archive, archive.name)
+        self.run('docker load -i ' + self.remote + '/' + archive.name)
+        actual = json.loads(self.run('docker image inspect ' + flat))[0]
+        require(actual['Config'] == info['Config'] and actual['Architecture'] == info['Architecture']
+                and actual['Os'] == info['Os'], 'Flattened web runtime configuration mismatch.')
+        require(actual['RootFS']['Layers'] == ['sha256:' + layer_hash], 'Flattened web filesystem mismatch.')
+        self.m['flattenedWebBase'] = {'image': flat, 'originalLayers': len(info['RootFS']['Layers']),
+            'rootfsSha256': layer_hash, 'archiveSha256': sha(archive), 'originalRuntimeSha256': image_runtime_hash(info)}
+        self.run('rm -f ' + remote_rootfs + ' ' + self.remote + '/' + archive.name)
+        rootfs.unlink()
+        archive.unlink()
+        return flat
 
     def deploy(self):
         if (self.path / 'database-approval.json').exists():
