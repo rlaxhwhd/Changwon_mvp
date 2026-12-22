@@ -6,7 +6,7 @@ import StatsFilterBar from '../components/StatsFilterBar'
 import { PageTitle } from '../components/PageCrumb'
 import { getActiveUser } from '../data/staff'
 import { defaultStatsFilters, type StatsFilters } from '../data/statsOverview'
-import { formatKpiTarget, formatKpiValue, KPI_STATUS_LABEL, kpiReportRows, useKpiStats, type KpiIndicator } from '../data/statsKpi'
+import { formatKpiTarget, formatKpiValue, kpiReportRows, kpiStatusLabel, useKpiStats, type KpiIndicator } from '../data/statsKpi'
 
 // ─────────────────────────────────────────────────────────────────────────
 // KPI통계(/stats/kpi, 2026-11-23) — CARE+7 7단계 참여 퍼널 + 단계별 KPI 목표 대비 실적 표.
@@ -81,5 +81,5 @@ export default function StatsKpi() {
 }
 
 function StatusBadge({ indicator }: { indicator: KpiIndicator }) {
-  return <span className={`kpi-status kpi-status-${indicator.status.toLowerCase()}`}>{KPI_STATUS_LABEL[indicator.status]}</span>
+  return <span className={`kpi-status kpi-status-${indicator.status.toLowerCase()}`}>{kpiStatusLabel(indicator)}</span>
 }

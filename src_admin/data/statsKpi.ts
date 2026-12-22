@@ -5,18 +5,18 @@
 import { queryString } from '../../shared/api'
 import { useStatsResource, type StatsFilters } from './statsOverview'
 
-export type KpiStatus = 'OK' | 'WARN' | 'ALERT' | 'NONE' | 'NA'
-export const KPI_STATUS_LABEL: Record<KpiStatus, string> = { OK: '정상', WARN: '주의', ALERT: '경고', NONE: '목표 미정', NA: '집계 전' }
+// PLANNED = 아직 만들지 않는 지표 — 문구(「추후 구축예정」·「추후지원」)는 지표의 planned 에서 온다.
+export type KpiStatus = 'OK' | 'WARN' | 'ALERT' | 'NONE' | 'NA' | 'PLANNED'
+export const KPI_STATUS_LABEL: Record<Exclude<KpiStatus, 'PLANNED'>, string> = { OK: '정상', WARN: '주의', ALERT: '경고', NONE: '목표 미정', NA: '집계 전' }
 
 export interface KpiIndicator {
   key: string; name: string; formula: string
-  target: number | null; unit: '%' | '점' | '개사'
-  value: number | null; rate: number | null; status: KpiStatus; note: string | null
+  target: number | null; unit: '%' | '점' | '개사' | '건'
+  value: number | null; rate: number | null; status: KpiStatus; planned: string | null; note: string | null
 }
 export interface KpiStats {
   refDate: string
   enrolled: number
-  graduated: number
   funnel: { key: string; label: string; count: number | null }[]
   diagnosis: { fromStage: number; toStage: number; fromLabel: string; toLabel: string; rate: number } | null
   groups: { key: string; label: string; indicators: KpiIndicator[] }[]
@@ -28,9 +28,13 @@ export function useKpiStats(filters: StatsFilters, identity: string) {
   return useStatsResource<KpiStats>(`/stats/kpi?${query}`, identity)
 }
 
+export function kpiStatusLabel(i: KpiIndicator): string {
+  return i.status === 'PLANNED' ? i.planned ?? '' : KPI_STATUS_LABEL[i.status]
+}
 export function formatKpiValue(i: KpiIndicator): string {
+  if (i.planned) return i.planned
   if (i.value === null) return '집계 전'
-  return i.unit === '개사' ? `${i.value.toLocaleString()}개사` : `${i.value}${i.unit}`
+  return i.unit === '개사' || i.unit === '건' ? `${i.value.toLocaleString()}${i.unit}` : `${i.value}${i.unit}`
 }
 export function formatKpiTarget(i: KpiIndicator): string {
   if (i.target === null) return '—'
@@ -45,7 +49,7 @@ export function kpiReportRows(data: KpiStats, filters: StatsFilters): (string | 
     ['구분', '지표명', '산출식', '목표값', '달성값', '달성률(%)', '상태'],
   ]
   for (const g of data.groups) for (const i of g.indicators) {
-    rows.push([g.label, i.name, i.formula, formatKpiTarget(i), formatKpiValue(i), i.rate ?? '', KPI_STATUS_LABEL[i.status]])
+    rows.push([g.label, i.name, i.formula, formatKpiTarget(i), formatKpiValue(i), i.rate ?? '', kpiStatusLabel(i)])
   }
   return rows
 }

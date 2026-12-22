@@ -1,10 +1,11 @@
 """KPI 통계(/stats/kpi, 2026-11-23) — CARE+7 7단계 참여 퍼널과 사용자가 준 상세 지표표의 목표 대비 실적.
 
 읽기 전용 집계. 목표값은 사용자 지시로 코드 상수에서 시작한다(관리 화면·테이블은 추후).
-· 재학생 = 학사 복제본 dc.student_login_source 의 재학(hofc_sta_cd='0001'), 졸업 = '0005' (student_contact 와 같은 기준).
-  졸특 지표의 분모는 「졸업+졸업예정」이지만 졸업예정은 학사 연동 전이라 졸업자만 센다 — 응답 note 에 적는다.
-· 원천이 없는 지표(COSS·만족도 조사·HR 파워링크·고용정보원·대학정보공시·사후관리)는 value=None 으로 행을 유지한다(「집계 전」).
-· 대플 진단참여율은 사용자 지시로 뺐다.
+· 재학생 = 학사 복제본 dc.student_login_source 의 재학(hofc_sta_cd='0001') (student_contact 와 같은 기준).
+· 원천이 없는 지표(COSS·만족도 조사)는 value=None 으로 행을 유지한다(「집계 전」).
+· 대플 진단참여율은 사용자 지시로 뺐다. 2026-12-22 사용자 지시로 (졸특)·(재맞고) 진단 참여율과 지역특화 프로그램
+  운영비율도 뺐고, 기업연계·사후관리는 「추후 구축예정」, 취업지원은 추천채용 지원수·합격률 외 「추후지원」이다(PLANNED).
+· 추천채용 지원수·합격률은 「모든 추천채용 지원자」(사용자 확정) — 재학생 모집단·학과·학년·유형 필터 없이 기간(지원일)만 적용한다.
 """
 from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo
@@ -15,11 +16,16 @@ from .auth import principal
 from .counsel_dashboard import counselor
 from .db import connection
 from .stats import KST_DAY, pct
-from .student_contact import ENROLLED, GRADUATED
+from .student_contact import ENROLLED
 
 router = APIRouter()
 SEOUL = ZoneInfo('Asia/Seoul')
 COMPANY_TARGET = 50
+# 아직 만들지 않는 지표 — 값을 내지 않고 상태 자리에 이 문구를 쓴다(2026-12-22 사용자 지시).
+PLANNED = {'company_link': '추후 구축예정', 'company_satisfaction': '추후 구축예정',
+           'employment_success': '추후 구축예정', 'retention_rate': '추후 구축예정', 'aftercare_rate': '추후 구축예정',
+           'employ_competency': '추후지원', 'employment_rate': '추후지원', 'local_employment_rate': '추후지원',
+           'platform_companies': '추후지원', 'platform_usage': '추후지원'}
 
 FUNNEL = [('diagnosis', '진단'), ('counsel', '상담'), ('roadmap', '로드맵'), ('program', '역량강화'),
           ('company', '기업연계'), ('employment', '취업지원'), ('aftercare', '사후관리')]
@@ -28,8 +34,6 @@ FUNNEL = [('diagnosis', '진단'), ('counsel', '상담'), ('roadmap', '로드맵
 INDICATORS = [
     ('diagnosis', '진단', [
         ('participation', '진단 참여율', '진단 참여자 수 / 재학생 수 × 100', 30, '%'),
-        ('participation_grad', '(졸특) 진단 참여율', '진단 참여자 수 / 졸업(예정)자 수 × 100', 30, '%'),
-        ('participation_enrolled', '(재맞고) 진단 참여율', '진단 참여자 수 / 재학생 수 × 100', 80, '%'),
         ('counsel_link', '진단-상담연계율', '상담 연계자 수 / 진단 참여자 수 × 100', 60, '%'),
     ]),
     ('counsel', '상담', [
@@ -48,7 +52,6 @@ INDICATORS = [
         ('growth_job', '직무역량향상률', '직무 사전/사후진단 향상률', 30, '%'),
         ('program_satisfaction', '프로그램 만족도', '프로그램별 만족도 종합(100점 환산)', 70, '점'),
         ('program_completion', '프로그램 이수율', '수료 / (수료 + 미수료) × 100', 80, '%'),
-        ('glocal_ratio', '지역특화 프로그램 운영비율', '특화(글로컬) 프로그램 건수 / 연간 프로그램 수 × 100', 30, '%'),
     ]),
     ('company', '기업연계', [
         ('company_link', '기업연계 참여율', '대학 밀착기업 HR 파워링크: 달성 건수 / 연간 목표 건수 × 100', 70, '%'),
@@ -60,7 +63,8 @@ INDICATORS = [
         ('local_employment_rate', '지역 산업체 취업률', '지역 산업체 취업률', 65, '%'),
         ('platform_companies', '기업정보플랫폼 구축률', '기업정보플랫폼 기업 구축 수', COMPANY_TARGET, '개사'),
         ('platform_usage', '기업정보플랫폼 이용률', '기업정보플랫폼 이용률', None, '%'),
-        ('matching_rate', '취업매칭율', '학생-기업 매칭 알고리즘 산출물', None, '%'),
+        ('recommend_applied', '추천채용 지원수', '추천채용 공고 지원자 수 합계(지원 취소 제외)', None, '건'),
+        ('recommend_pass_rate', '추천채용 합격률', '추천채용 공고별 합격자 수 합 / 지원자 수 합 × 100', None, '%'),
     ]),
     ('aftercare', '사후관리', [
         ('employment_success', '취업성공률 및 연계율', '(취업자 수 + 연계자 수) / 참여자 수 × 100', None, '%'),
@@ -112,18 +116,16 @@ def kpi(response: Response, dateFrom: date | None = Query(None, alias='from'), d
     if frm > to:
         raise HTTPException(422, '시작일이 종료일보다 늦습니다.')
     pop_sql, pop_params = population(ENROLLED, college, dept, grade, type)
-    grad_sql, grad_params = population(GRADUATED, college, dept, grade, type)
     rng = [frm, to]
-    base = f'''WITH pop AS ({pop_sql}), grads AS ({grad_sql}),
+    base = f'''WITH pop AS ({pop_sql}),
       diag AS (SELECT DISTINCT d.student_uid FROM dc.diagnosis_attempt d WHERE d.status_code='DONE' AND {KST_DAY.format(col='d.completed_at')}),
       counseled AS (SELECT DISTINCT r.student_uid FROM dc.counsel_request r WHERE r.status_code='DONE' AND {KST_DAY.format(col='r.requested_at')}),
       linked AS (SELECT DISTINCT r.student_uid FROM dc.counsel_request r WHERE {KST_DAY.format(col='r.requested_at')})'''
-    base_params = [*pop_params, *grad_params, *rng, *rng, *rng]
+    base_params = [*pop_params, *rng, *rng, *rng]
 
     row = conn.execute(base + '''
-      SELECT (SELECT count(*) FROM pop) AS enrolled,(SELECT count(*) FROM grads) AS graduated,
+      SELECT (SELECT count(*) FROM pop) AS enrolled,
         (SELECT count(*) FROM pop p JOIN diag USING(student_uid)) AS diagnosed,
-        (SELECT count(*) FROM grads g JOIN diag USING(student_uid)) AS diagnosed_grads,
         (SELECT count(*) FROM pop p JOIN diag USING(student_uid) JOIN linked USING(student_uid)) AS linked,
         (SELECT count(*) FROM pop p JOIN diag USING(student_uid) JOIN counseled USING(student_uid)) AS counseled_diag,
         (SELECT count(*) FROM pop p JOIN counseled USING(student_uid)) AS counseled,
@@ -140,8 +142,10 @@ def kpi(response: Response, dateFrom: date | None = Query(None, alias='from'), d
       count(*) FILTER(WHERE a.outcome_code IN ('NOT_COMPLETED','ATTENDED')) AS not_completed
       FROM dc.program_apply a JOIN pop p ON p.student_uid=a.student_uid
       WHERE a.cancelled_at IS NULL AND {KST_DAY.format(col='a.applied_at')}''', [*pop_params, *rng]).fetchone()
-    glocal = conn.execute('''SELECT count(*) AS total,count(*) FILTER(WHERE middle_category_code='GLOCAL') AS glocal
-      FROM dc.program g WHERE g.run_start BETWEEN %s AND %s''', rng).fetchone()
+    # 추천채용 — 지원 1행 = 공고 1건의 지원자 1명(재지원은 같은 행을 되살린다). 합격률은 공고별 합격자 합 / 지원자 합(사용자 확정).
+    recommend = conn.execute(f'''SELECT count(*) AS applied,count(*) FILTER(WHERE j.status='PASSED') AS passed
+      FROM dc.job_application j JOIN dc.job_posting g ON g.id=j.posting_id
+      WHERE g.recruit_type='RECOMMENDATION' AND j.status<>'CANCELED' AND {KST_DAY.format(col='j.applied_at')}''', rng).fetchone()
     satisfaction = conn.execute(f'''WITH pop AS ({pop_sql}) SELECT round(avg(a.value)*20,1) AS score FROM dc.survey_response r
       JOIN pop p ON p.student_uid=r.student_uid JOIN dc.survey_answer a ON a.response_id=r.id
       WHERE r.phase='SATISFACTION' AND a.value IS NOT NULL AND {KST_DAY.format(col='r.submitted_at')}''', [*pop_params, *rng]).fetchone()
@@ -154,7 +158,6 @@ def kpi(response: Response, dateFrom: date | None = Query(None, alias='from'), d
       SELECT pre.area,round(avg((post.mean-pre.mean)/pre.mean*100)::numeric,1) AS growth
       FROM score pre JOIN score post ON post.program_id=pre.program_id AND post.student_uid=pre.student_uid AND post.area=pre.area
       WHERE pre.phase='PRE' AND post.phase='POST' AND pre.mean>0 GROUP BY 1''', [*pop_params, *rng]).fetchall()}
-    companies = conn.execute('SELECT count(*) AS n FROM dc.company WHERE deleted_at IS NULL').fetchone()['n']
 
     funnel_row = conn.execute(f'''WITH pop AS ({pop_sql}) SELECT
       count(*) FILTER(WHERE EXISTS(SELECT 1 FROM dc.diagnosis_attempt d WHERE d.student_uid=p.student_uid AND d.status_code='DONE')) AS diagnosis,
@@ -168,8 +171,6 @@ def kpi(response: Response, dateFrom: date | None = Query(None, alias='from'), d
 
     values = {
         'participation': pct(row['diagnosed'], row['enrolled']),
-        'participation_grad': pct(row['diagnosed_grads'], row['graduated']),
-        'participation_enrolled': pct(row['diagnosed'], row['enrolled']),
         'counsel_link': pct(row['linked'], row['diagnosed']),
         'counsel_done': pct(row['counseled_diag'], row['diagnosed']),
         'iap_link': pct(row['iap_linked'], row['counseled']),
@@ -178,10 +179,9 @@ def kpi(response: Response, dateFrom: date | None = Query(None, alias='from'), d
         'growth_career': growth.get('CAREER'), 'growth_employ': growth.get('EMPLOY'), 'growth_job': growth.get('JOB'),
         'program_satisfaction': float(satisfaction['score']) if satisfaction['score'] is not None else None,
         'program_completion': pct(programs['completed'], programs['completed'] + programs['not_completed']),
-        'glocal_ratio': pct(glocal['glocal'], glocal['total']),
-        'platform_companies': int(companies),
+        'recommend_applied': int(recommend['applied']),
+        'recommend_pass_rate': pct(recommend['passed'], recommend['applied']),
     }
-    notes = {'participation_grad': '졸업예정자는 학사 연동 후 분모에 더한다 — 지금은 졸업자만 센다.'}
     groups = []
     for key, label, items in INDICATORS:
         rows = []
@@ -189,11 +189,12 @@ def kpi(response: Response, dateFrom: date | None = Query(None, alias='from'), d
             value = values.get(ikey)
             rows.append({'key': ikey, 'name': name, 'formula': formula, 'target': target, 'unit': unit, 'value': value,
                          'rate': None if value is None or target is None else pct(value, target),
-                         'status': status_of(value, target), 'note': notes.get(ikey)})
+                         'status': 'PLANNED' if ikey in PLANNED else status_of(value, target),
+                         'planned': PLANNED.get(ikey), 'note': None})
         groups.append({'key': key, 'label': label, 'indicators': rows})
     funnel = [{'key': k, 'label': l, 'count': None if k == 'aftercare' else int(funnel_row[k])} for k, l in FUNNEL]
     return {'refDate': day, 'filters': {'from': frm, 'to': to, 'college': college, 'dept': dept, 'grade': grade, 'type': type},
-            'enrolled': int(row['enrolled']), 'graduated': int(row['graduated']),
+            'enrolled': int(row['enrolled']),
             'funnel': funnel, 'diagnosis': weakest_transition(funnel), 'groups': groups}
 
 

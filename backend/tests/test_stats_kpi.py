@@ -16,9 +16,18 @@ def test_kpi_shape_and_na_rows(client):
     assert 'participation_univ_plus' not in by_key  # 대플 행은 사용자 지시로 뺐다
     assert by_key['coss']['value'] is None and by_key['coss']['status'] == 'NA'
     assert by_key['counsel_done']['target'] is None and by_key['counsel_done']['status'] == 'NONE'
-    assert by_key['platform_companies']['unit'] == '개사' and by_key['platform_companies']['target'] == 50
+    # 2026-12-22 사용자 지시 — 졸특·재맞고·지역특화 행 삭제, 기업연계·사후관리 「추후 구축예정」, 취업지원은 추천채용 2행 외 「추후지원」
+    assert not {'participation_grad', 'participation_enrolled', 'glocal_ratio', 'matching_rate'} & set(by_key)
+    assert 'graduated' not in body
+    groups = {g['key']: g['indicators'] for g in body['groups']}
+    for i in groups['company'] + groups['aftercare']:
+        assert i['status'] == 'PLANNED' and i['planned'] == '추후 구축예정' and i['value'] is None
+    assert [i['key'] for i in groups['employment'] if i['status'] != 'PLANNED'] == ['recommend_applied', 'recommend_pass_rate']
+    assert all(i['planned'] == '추후지원' for i in groups['employment'] if i['status'] == 'PLANNED')
+    assert by_key['recommend_applied']['unit'] == '건' and isinstance(by_key['recommend_applied']['value'], int)
+    assert 0 <= by_key['recommend_pass_rate']['value'] <= 100
     for i in by_key.values():
-        assert i['status'] in ('OK', 'WARN', 'ALERT', 'NONE', 'NA')
+        assert i['status'] in ('OK', 'WARN', 'ALERT', 'NONE', 'NA', 'PLANNED')
         if i['value'] is not None and i['target']:
             assert i['rate'] == round(i['value'] * 1000 / i['target']) / 10
 
