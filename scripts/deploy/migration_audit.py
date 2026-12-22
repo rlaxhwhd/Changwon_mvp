@@ -10,7 +10,7 @@ from app.settings import settings
 
 
 def snapshot(profile='legacy211-214'):
-    if profile not in ('legacy211-214', 'portal215-217'):
+    if profile not in ('legacy211-214', 'portal215-217', 'qualification218-220'):
         raise ValueError('Unreviewed data audit profile')
     out = {}
     with psycopg.connect(**settings.connection_kwargs()) as conn:

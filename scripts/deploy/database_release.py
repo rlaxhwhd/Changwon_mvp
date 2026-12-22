@@ -42,9 +42,26 @@ def data_contract(plan):
     if versions == {211, 212, 213, 214}:
         return ('legacy211-214', {'dc.menu', 'dc.menu_auth', 'dc.metadata_revision', 'dc.schema_migration'},
                 {'dc.access_log', 'dc.work_access_log', 'dc.admin_ip_allow'})
-    require(versions == {215, 216, 217}, 'Unreviewed migration data contract')
-    return ('portal215-217', {'dc.schema_migration'},
-            {'dc.main_banner', 'dc.portal_post', 'dc.portal_content_event'})
+    if versions == {215, 216, 217}:
+        return ('portal215-217', {'dc.schema_migration'},
+                {'dc.main_banner', 'dc.portal_post', 'dc.portal_content_event'})
+    require(versions == {218, 219, 220}, 'Unreviewed migration data contract')
+    return ('qualification218-220', {'dc.schema_migration', 'dc.menu', 'dc.menu_auth', 'dc.auth_role', 'dc.metadata_revision'},
+            {'dc.qualification', 'dc.qualification_source', 'dc.qualification_request', 'dc.qualification_event'})
+
+
+# Reviewed catalog seeds: (new tables allowed to hold rows, exact row-count delta of changed tables,
+# queries that must each return 0). Every other new table must stay empty.
+LANGUAGE_SEED = "SELECT code,label,is_active FROM dc.code_item WHERE group_code='GROWTH_LANGUAGE_OPTION'"
+LANGUAGE_ROWS = "SELECT id,label,active FROM dc.qualification WHERE source_row IS NULL AND kind='LANGUAGE'"
+SEEDS = {'qualification218-220': ({'dc.qualification', 'dc.qualification_source'},
+    {'dc.menu': 1, 'dc.menu_auth': 1, 'dc.auth_role': 0}, [
+    'SELECT count(*)-167 FROM dc.qualification_source',
+    'SELECT count(*)-220 FROM dc.qualification WHERE source_row IS NOT NULL',
+    "SELECT count(*) FROM dc.qualification WHERE source_row IS NULL AND kind<>'LANGUAGE'",
+    f'SELECT count(*) FROM (({LANGUAGE_ROWS} EXCEPT {LANGUAGE_SEED}) UNION ALL ({LANGUAGE_SEED} EXCEPT {LANGUAGE_ROWS})) d',
+    "SELECT 1-count(*) FROM dc.menu WHERE menu_code='system.qualifications' AND route='/system/qualifications'",
+    "SELECT 1-count(*) FROM dc.menu_auth WHERE menu_code='system.qualifications' AND role_code='AUTH0006'"])}
 
 
 def migrate(server):
@@ -95,7 +112,11 @@ def migrate(server):
         require(fingerprint(candidate, db, 'data-replay.json') == expected, 'Migration replay changed data')
         require(all(expected[k] == v for k, v in original.items() if k not in allowed), 'Unexpected business data mutation in rehearsal')
         require(set(expected) - set(original) == new_tables and set(original) <= set(expected), 'Unexpected table delta')
-        require(all(expected[k]['count'] == 0 for k in set(expected) - set(original)), 'New tables unexpectedly contain data')
+        seeded, deltas, seed_checks = SEEDS.get(profile, (set(), {}, []))
+        require(all(expected[k]['count'] == 0 for k in set(expected) - set(original) - seeded), 'New tables unexpectedly contain data')
+        require(all(expected[k]['count'] - original[k]['count'] == d for k, d in deltas.items()), 'Unexpected catalog row delta')
+        for query in seed_checks:
+            require(sql(db, query).strip() == '0', 'Seed contract rehearsal failed')
         null_checks = []
         if profile == 'legacy211-214':
             null_checks = ['SELECT count(*) FROM dc.auth_user_event WHERE ip IS NOT NULL']
@@ -121,6 +142,8 @@ def migrate(server):
         require(fingerprint(candidate, 'dreamcatch', 'data-after.json') == expected, 'Production differs from rehearsed data')
         for query in null_checks:
             require(sql('dreamcatch', query).strip() == '0', 'Production address redaction failed')
+        for query in seed_checks:
+            require(sql('dreamcatch', query).strip() == '0', 'Production seed contract failed')
         after = server.audit('db-after.json', candidate=True)
         require(after['schema_hash'] == read(server.path / 'local-structure.json')['schema_hash'], 'Migrated local/server schema mismatch')
         write(server.path / 'database-result.json', {'backupSha256': backup_sha, 'rehearsalDatabase': db,

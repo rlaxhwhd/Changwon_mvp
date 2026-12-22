@@ -53,6 +53,13 @@ class ReleaseSafety(unittest.TestCase):
         self.assertEqual(allowed,{'dc.schema_migration'})
         self.assertEqual(tables,{'dc.main_banner','dc.portal_post','dc.portal_content_event'})
         self.assertEqual(database_release.data_contract(plan(range(211,215)))[0],'legacy211-214')
+        profile, allowed, tables = database_release.data_contract(plan(range(218,221)))
+        self.assertEqual(profile,'qualification218-220')
+        self.assertNotIn('dc.student_cert',allowed)
+        seeded, deltas, checks = database_release.SEEDS[profile]
+        self.assertLess(seeded,tables)
+        self.assertEqual(tables-seeded,{'dc.qualification_request','dc.qualification_event'})
+        self.assertTrue(set(deltas) <= allowed and checks)
         for versions in ([215],[216,217],[211,212,213,214,215],[215,216,217,218]):
             with self.assertRaisesRegex(RuntimeError,'Unreviewed migration data contract'):
                 database_release.data_contract(plan(versions))
