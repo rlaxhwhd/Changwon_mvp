@@ -71,7 +71,7 @@ export default function CounselHistory() {
           psychJournal={context.record.psychJournal ?? emptyPsychJournal(detail.method, detail.date, detail.time, null, context.record.summary)}
           setPsychJournal={() => {}} comment={context.record.comment}
           diagnosisType={context.diagnosisType} typeLocked={context.typeLocked}
-          setTemplate={() => {}} setComment={() => {}} readOnly />
+          setTemplate={() => {}} setComment={() => {}} readOnly attachments={detail.type !== '교수'} />
       </> : <p role="status">작성된 상담일지가 없습니다.</p>}</CounselRecordContext>
       {cancelling && <label className="admin-field"><span>취소 사유 <em className="counsel-required">필수</em></span>
         <textarea rows={2} value={cancelReason} onChange={e => setCancelReason(e.target.value)} placeholder="취소 사유를 입력하세요. 처리 이력에 기록됩니다." /></label>}

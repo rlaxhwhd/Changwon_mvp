@@ -7,7 +7,7 @@
 // ─────────────────────────────────────────────────────────────────────────
 import type { CounselRecord, RecordStatus } from './schema/counselRecord'
 import type { CounselMethod, CounselRequestType } from './schema/counselRequest'
-import { api } from '../../shared/api'
+import { api, queryString } from '../../shared/api'
 import { counselRecords, storeCounselRecord } from '../../shared/counselStore'
 import type { CounselTemplate } from './schema/counselTemplate'
 import type { PsychJournal } from './schema/psychJournal'
@@ -95,3 +95,21 @@ export function buildRecord(
 }
 
 export type { CounselRecord }
+
+// ── 상담일지 첨부파일 ──────────────────────────────────────────────────────
+// 올리는 즉시 상담 신청에 붙고, 지우면 서버가 논리삭제한다 — 일지 저장과 따로 움직인다.
+// 학생 화면에는 경로가 없다(교직원 전용 API).
+export interface CounselJournalAttachment { id: string; name: string; size: number; downloadUrl: string }
+
+export async function fetchCounselAttachments(requestId: string): Promise<CounselJournalAttachment[]> {
+  return (await api<{ items: CounselJournalAttachment[] }>(`/counsel-requests/${encodeURIComponent(requestId)}/attachments`)).items
+}
+
+export function uploadCounselAttachment(requestId: string, file: File): Promise<CounselJournalAttachment> {
+  return api<CounselJournalAttachment>(`/counsel-files?${queryString({ requestId, name: file.name })}`,
+    { method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body: file })
+}
+
+export async function removeCounselAttachment(requestId: string, fileId: string): Promise<void> {
+  await api(`/counsel-requests/${encodeURIComponent(requestId)}/attachments/${encodeURIComponent(fileId)}`, { method: 'DELETE' })
+}

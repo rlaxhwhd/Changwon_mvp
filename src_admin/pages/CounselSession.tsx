@@ -23,6 +23,7 @@ import StudentDetailView, { type TabKey } from '../components/StudentDetailView'
 import CounselRecordFields from '../components/CounselRecordFields'
 import PsychJournalFields from '../components/PsychJournalFields'
 import CounselRecordPreview from '../components/CounselRecordPreview'
+import CounselAttachments from '../components/CounselAttachments'
 import CounselRecordContext, { type RecordContext } from '../components/CounselRecordContext'
 import { StudentNotePanel } from '../components/StudentNotes'
 import { counselContent, counselTemplateErrors, emptyCounselTemplate } from '../data/schema/counselTemplate'
@@ -148,6 +149,9 @@ function RecordForm({
           people={{ counselor: counselor.name, client: student.name, studentNo: student.studentNo ?? '' }} disabled={saving} />
         {formErrors.length > 0 && <p className="admin-form-hint">{formErrors.join(' ')}</p>}
       </>}
+
+      {/* 일지 첨부 — 상담일지 대장과 같은 첨부를 본다. 올리면 바로 저장되고 학생에게는 보이지 않는다. */}
+      <CounselAttachments requestId={request.id} disabled={saving} />
 
       {/* 특이사항 메모(206) — 상담 기록과 따로 저장된다. 학생에게 보이지 않고 기록 완료와 무관하다. */}
       <section className="student-note-inline" aria-label="특이사항 메모">

@@ -1,5 +1,7 @@
 import { topicLabel, typeLabel } from '../../src_v2/data/careerProcess'
 import { QUALITATIVE_ITEMS, type CounselTemplate } from '../data/schema/counselTemplate'
+// 요약 스타일(.counsel-template-summary)이 이 파일에 있다 — 학생 SPA(상담 현황 상세)에서도 같은 모양을 받게 직접 가져온다.
+import './CounselRecordFields.css'
 
 /** Read-only assessment reused by preview, journal detail and printing. */
 export default function CounselTemplateSummary({ template }: { template?: CounselTemplate | null }) {

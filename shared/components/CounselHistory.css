@@ -114,6 +114,19 @@
 .cs-public-comment { width: 100%; padding: 20px; border: 1px solid var(--border); background: var(--muted); border-radius: var(--radius-sm); }
 .cs-public-comment h4 { font-size: 14px; margin-bottom: 10px; }
 .cs-public-comment p { font-size: 14px; line-height: 1.8; white-space: pre-wrap; overflow-wrap: anywhere; }
+/* 상담일지 본문(학생 상세) — 상담사 대장과 같은 CounselJournalBody 를 학생 모달 폭에 맞춘다.
+   .cs-detail dl 규칙이 요약 표에 새지 않게 .cs-journal-body 로 한 단계 높여 덮는다. */
+.cs-journal { width: 100%; display: grid; gap: 10px; }
+.cs-journal h4 { font-size: 14px; }
+.cs-journal-body { display: grid; gap: 14px; }
+.cs-journal-body .counsel-template-summary dl { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 20px; }
+.cs-journal-body .counsel-template-summary .counsel-template-topics { grid-template-columns: 1fr; }
+.cs-journal-body .counsel-template-summary dt { margin: 0; font-size: 13px; }
+.cs-journal-body .counsel-template-summary dd { font-size: 13px; white-space: normal; }
+.cs-journal-body .counsel-template-summary .counsel-template-topics dd { white-space: pre-wrap; }
+.cs-journal-body .admin-record-label { display: block; margin-bottom: 6px; font-size: 12px; font-weight: 700; color: var(--muted-foreground); }
+.cs-journal-body .admin-record-item-summary p,
+.cs-journal-body .admin-record-item-followup p { font-size: 14px; line-height: 1.8; white-space: pre-wrap; overflow-wrap: anywhere; }
 .cs-cancel-form { display: grid; gap: 12px; width: 100%; font-size: 13px; }
 .cs-cancel-form textarea { width: 100%; border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 12px; font: inherit; resize: vertical; }
 .cs-cancel-form > div { display: flex; justify-content: flex-end; gap: 8px; }
@@ -130,6 +143,7 @@
 }
 @media (max-width: 600px) {
   .cs-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .cs-journal-body .counsel-template-summary dl { grid-template-columns: 1fr; }
   .cs-history { padding: 0 12px; }
   .cs-tabs { gap: 20px; overflow-x: auto; }
   .cs-tabs button { font-size: 13px; }

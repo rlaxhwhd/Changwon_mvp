@@ -1253,6 +1253,15 @@ input, textarea, select { font-family: var(--font); }
   font-size: 13px; font-weight: 600; color: var(--color-text-secondary);
 }
 .admin-journal-attach button { margin-left: auto; }
+.admin-journal-files { display: grid; gap: 6px; margin: 8px 0 0; padding: 0; list-style: none; }
+.admin-journal-files li {
+  display: flex; align-items: center; gap: 10px;
+  padding: 8px 12px; border: 1px solid var(--color-divider); border-radius: var(--radius-sm);
+  font-size: 13px;
+}
+.admin-journal-files .admin-inline-link { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; }
+.admin-journal-files small { color: var(--color-text-secondary); font-variant-numeric: tabular-nums; }
+.admin-journal-files li > .admin-btn { margin-left: auto; }
 
 /* ─── 상담 기록 본문 (일지 펼침 · 집단상담 · 진단 코멘트가 공유) ─────── */
 .admin-record-label { display: block; font-size: 12px; font-weight: 800; color: var(--color-text-secondary); margin-bottom: 4px; }

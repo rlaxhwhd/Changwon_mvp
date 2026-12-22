@@ -38,9 +38,11 @@ def test_template_draft_conflict_and_student_privacy(client, db, draft):
     student=db.execute('SELECT p.alias FROM dc.counsel_request r JOIN dc.person p ON p.intg_uid=r.student_uid WHERE r.id=%s',(request_id,)).fetchone()['alias']
     public=client.get('/api/v1/counsel-records',headers=headers(student)).json()
     shown=next(r for r in public['items'] if r['requestId']==request_id)
-    assert shown['summary']=='' and shown['template'] is None and shown['followUp']==''
+    # 2026-12-22: 학생도 상담일지를 본다 — AI 상담일지만 학생 비공개다.
+    assert 'PRIVATE PROGRAM NOTES' in shown['summary'] and shown['template']['program']['content']=='PRIVATE PROGRAM NOTES'
+    assert 'aiJournal' not in shown['template'] and 'aiJournalRunId' not in shown['template']
     assert shown['comment']=='PUBLIC COMMENT'
-    assert 'PRIVATE PROGRAM NOTES' not in str(public)
+    assert 'Synthetic reviewed counseling journal' not in str(public)
     events=client.get('/api/v1/counsel-events',params={'requestId':request_id},headers=headers(student))
     assert 'PRIVATE PROGRAM NOTES' not in events.text
     assert client.get(f'/api/v1/counsel-requests/{request_id}/record-context',headers=headers(student)).status_code==403
@@ -156,3 +158,30 @@ def test_topic_notes_keep_answered_topics_only(client, draft):
     saved = client.put(path, headers=headers('career_kim'), json=body)
     assert saved.status_code == 200, saved.text
     assert saved.json()['template']['topicNotes'] == {'A05': '목표 진로 두 가지를 비교함'}
+
+
+def test_journal_attachments_are_staff_only(client, db, draft):
+    from security_fixtures import pdf_bytes
+    from app import files
+    request_id, _ = draft
+    path=f'/api/v1/counsel-requests/{request_id}/attachments'
+    student=db.execute('SELECT p.alias FROM dc.counsel_request r JOIN dc.person p ON p.intg_uid=r.student_uid WHERE r.id=%s',(request_id,)).fetchone()['alias']
+    upload=client.post(f'/api/v1/counsel-files?requestId={request_id}&name=journal.pdf',headers={**headers('career_kim'),'Content-Type':'application/octet-stream'},content=pdf_bytes())
+    assert upload.status_code==201,upload.text
+    file_id=upload.json()['id']
+    try:
+        assert upload.json()['downloadUrl']=='/api/v1/counsel-files/'+file_id
+        assert [f['id'] for f in client.get(path,headers=headers('career_kim')).json()['items']]==[file_id]
+        assert client.get('/api/v1/counsel-files/'+file_id,headers=headers('career_kim')).status_code==200
+        # 학생은 첨부 목록·본문·업로드 모두 막힌다.
+        assert client.get(path,headers=headers(student)).status_code==403
+        assert client.get('/api/v1/counsel-files/'+file_id,headers=headers(student)).status_code==403
+        assert client.post(f'/api/v1/counsel-files?requestId={request_id}&name=x.pdf',headers={**headers(student),'Content-Type':'application/octet-stream'},content=pdf_bytes()).status_code==403
+        # 교수 상담보고서 경로로는 진로취업 상담 첨부를 받지 못한다.
+        assert client.get('/api/v1/professor-counsel-files/'+file_id,headers=headers('cse-1')).status_code in (403,404)
+        assert 'journal.pdf' not in client.get('/api/v1/counsel-events',params={'requestId':request_id},headers=headers(student)).text
+        assert client.delete(f'{path}/{file_id}',headers=headers('career_kim')).status_code==204
+        assert client.get(path,headers=headers('career_kim')).json()['items']==[]
+        assert client.get('/api/v1/counsel-files/'+file_id,headers=headers('career_kim')).status_code==404
+    finally:
+        files.location(file_id).unlink(missing_ok=True)

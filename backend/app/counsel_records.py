@@ -2,12 +2,14 @@ from uuid import uuid4
 
 from datetime import date, time
 
-from fastapi import APIRouter, Depends, Header, HTTPException, Query
+from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request, Response
+from fastapi.concurrency import run_in_threadpool
 from fastapi.encoders import jsonable_encoder
 from psycopg.types.json import Jsonb
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 from typing import Literal
 
+from . import files
 from .auth import principal, require_staff
 from .counsel import get_request, visibility
 from .db import connection
@@ -18,17 +20,27 @@ from .student_login import ensure_student
 router=APIRouter()
 
 
+def student_template(template):
+    """학생에게도 상담일지를 보여 준다(2026-12-22 사용자 확정). AI 상담일지만 학생 비공개로 남긴다."""
+    if not template:
+        return None
+    return {k:v for k,v in template.items() if k not in ('aiJournal','aiJournalRunId')}
+
+
 def record_dto(row,student=False):
+    # 학생 공개는 상담일지 대장(/admin/counsel/journals)의 진로취업 일지만이다. 교수 대면 보고서 본문은 계속 비공개다.
+    hidden=student and row['legacy_type']!='진로취업'
     return {'id':row['id'],'requestId':row['request_id'],'studentId':row['student_alias'],
             'studentName':row['snapshot'].get('studentName',row['student_name']),
             'studentMajor':row['snapshot'].get('studentMajor',row['major_label']),
             'type':row['legacy_type'],'method':'비대면' if row['method_code']=='ONLINE' else '대면',
             'topic':row['topic'],'date':row['slot_date'] or row['created_at'].date(),
             'counselorId':row['counselor_alias'],'counselorName':row['counselor_name'],
-            'summary':'' if student else row['summary'],'comment':row['comment'],
-            'template':None if student else row.get('template'),
+            'summary':'' if hidden else row['summary'],'comment':row['comment'],
+            'template':None if hidden else student_template(row.get('template')) if student else row.get('template'),
+            # 학생은 심리 행을 받지 않는다(visibility) — 심리 일지 양식은 계속 교직원 전용이다.
             'psychJournal':None if student else row.get('psych_journal'),
-            'followUp':'' if student else row['follow_up'],'status':'완료' if row['status_code']=='DONE' else '작성중',
+            'followUp':'' if hidden else row['follow_up'],'status':'완료' if row['status_code']=='DONE' else '작성중',
             'createdAt':row['created_at'],'updatedAt':row['updated_at'],'version':row['version'],
             # 교수상담 분류(PROF_COUNSEL_TYPE)는 신청의 topic_code 다. 학생 발의 건은 없을 수 있다.
             'categoryCode':row['topic_code'],'origin':(row['source_payload'] or {}).get('origin','STUDENT'),
@@ -262,3 +274,76 @@ def save_record(request_id:str,body:RecordWrite,user=Depends(principal,scope='fu
     if body.status=='완료':
         enqueue_refresh(conn, request, user)
     return record_dto(conn.execute(SELECT+' WHERE c.request_id=%s',(request_id,)).fetchone())
+
+
+# ── 상담일지 첨부파일 ──────────────────────────────────────────────────────────
+# 교수 상담보고서와 같은 보관소(dc.file_object, owner_kind=COUNSEL_REQUEST, slot=COUNSEL_ATTACHMENT)를 쓴다.
+# 올리는 즉시 상담 신청에 붙이고 지우면 논리삭제한다 — 일지 저장·완료 요청과 따로 움직여 버전 충돌을 만들지 않는다.
+# 학생은 첨부를 보지 않는다(2026-12-22 사용자 확정) — 네 경로 모두 교직원 전용이다.
+ATTACHMENT_LIMIT=10
+FILE_PREFIX='/api/v1/counsel-files/'
+
+
+def journal_request(conn,user,request_id,lock=False,write=False):
+    require_staff(user)
+    request=get_request(conn,user,request_id,lock=lock)
+    # 교수 상담은 교수 상담보고서 경로(/professor-counsel-files)가 첨부를 소유한다.
+    if request['legacy_type'] not in ('진로취업','심리'):
+        raise HTTPException(404,'상담 신청을 찾을 수 없습니다.')
+    if write and user['profile'].get('role') not in ('career','psych') and request['counselor_uid']!=user['intg_uid']:
+        raise HTTPException(403,'담당자만 첨부파일을 관리할 수 있습니다.')
+    return request
+
+
+def attachment_rows(conn,request_id):
+    return conn.execute("""SELECT * FROM dc.file_object WHERE owner_kind='COUNSEL_REQUEST' AND slot='COUNSEL_ATTACHMENT'
+      AND owner_id=%s AND state='READY' ORDER BY uploaded_at,id""",(request_id,)).fetchall()
+
+
+@router.get('/counsel-requests/{request_id}/attachments')
+def attachments(request_id:str,user=Depends(principal,scope='function'),conn=Depends(connection,scope='function')):
+    journal_request(conn,user,request_id)
+    return {'items':[files.file_dto(row,FILE_PREFIX) for row in attachment_rows(conn,request_id)]}
+
+
+# POST /counsel-requests/{id}/{action} 이 먼저 등록돼 있어 같은 모양의 경로를 못 쓴다 — 업로드만 /counsel-files 로 받는다.
+@router.post('/counsel-files',status_code=201)
+async def upload_attachment(request:Request,requestId:str=Query(min_length=1,max_length=100),name:str=Query(min_length=1,max_length=300),
+                            user=Depends(principal,scope='function'),conn=Depends(connection,scope='function')):
+    request_id=requestId
+    # 본문만 비동기로 받고 DB·파일 쓰기는 스레드에서 한다 — 이벤트 루프를 막지 않는다.
+    return await run_in_threadpool(store_attachment,conn,user,request_id,name,await files.read_body(request))
+
+
+def store_attachment(conn,user,request_id,name,data):
+    # 신청 행을 잠가 동시 업로드가 개수 한도를 함께 넘지 못하게 한다.
+    journal_request(conn,user,request_id,lock=True,write=True)
+    if len(attachment_rows(conn,request_id))>=ATTACHMENT_LIMIT:
+        raise HTTPException(422,f'첨부파일은 최대 {ATTACHMENT_LIMIT}개입니다.')
+    row=files.store(conn,user,'COUNSEL_ATTACHMENT',name,data)
+    files.claim(conn,user,row['id'],'COUNSEL_REQUEST',request_id,'COUNSEL_ATTACHMENT')
+    conn.execute('INSERT INTO dc.counsel_event(request_id,actor_uid,kind,payload) VALUES (%s,%s,%s,%s)',
+                 (request_id,user['intg_uid'],'ATTACHMENT_ADDED',Jsonb({'fileId':row['id'],'name':row['original_name']})))
+    return files.file_dto(row,FILE_PREFIX)
+
+
+@router.delete('/counsel-requests/{request_id}/attachments/{file_id}',status_code=204)
+def remove_attachment(request_id:str,file_id:str,user=Depends(principal,scope='function'),conn=Depends(connection,scope='function')):
+    journal_request(conn,user,request_id,lock=True,write=True)
+    row=files.get_file(conn,file_id,lock=True)
+    if row['owner_kind']!='COUNSEL_REQUEST' or row['slot']!='COUNSEL_ATTACHMENT' or row['owner_id']!=request_id:
+        raise HTTPException(404,'파일을 찾을 수 없습니다.')
+    files.discard(conn,user,file_id)
+    conn.execute('INSERT INTO dc.counsel_event(request_id,actor_uid,kind,payload) VALUES (%s,%s,%s,%s)',
+                 (request_id,user['intg_uid'],'ATTACHMENT_REMOVED',Jsonb({'fileId':file_id,'name':row['original_name']})))
+    return Response(status_code=204)
+
+
+@router.get('/counsel-files/{file_id}')
+def download_attachment(file_id:str,user=Depends(principal,scope='function'),conn=Depends(connection,scope='function')):
+    require_staff(user)
+    row=files.get_file(conn,file_id)
+    if row['owner_kind']!='COUNSEL_REQUEST' or row['slot']!='COUNSEL_ATTACHMENT' or not row['owner_id']:
+        raise HTTPException(404,'파일을 찾을 수 없습니다.')
+    journal_request(conn,user,row['owner_id'])
+    return files.stream(row)

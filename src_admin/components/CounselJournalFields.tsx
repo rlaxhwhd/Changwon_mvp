@@ -1,4 +1,4 @@
-import { LuPaperclip } from 'react-icons/lu'
+import CounselAttachments from './CounselAttachments'
 import CounselRecordFields from './CounselRecordFields'
 import PsychJournalFields from './PsychJournalFields'
 import type { PsychJournal } from '../data/schema/psychJournal'
@@ -23,13 +23,16 @@ interface Props {
   psychJournal: PsychJournal
   setPsychJournal: (value: PsychJournal) => void
   people?: { counselor: string; client: string; studentNo: string }
+  /** 진로취업·심리 상담만 일지 첨부를 갖는다 — 교수 상담은 상담보고서 경로가 첨부를 소유한다 */
+  attachments?: boolean
 }
 
 /** Shared journal layout for viewing and editing; persistence belongs to the caller. */
 export default function CounselJournalFields({ record, requestId, career, care7, template, setTemplate,
   comment, setComment, psychJournal, setPsychJournal, people,
-  diagnosisType, typeLocked, saving = false, readOnly = false }: Props) {
-  return <fieldset className="counsel-journal-fields" disabled={readOnly || saving} aria-label="상담일지">
+  diagnosisType, typeLocked, saving = false, readOnly = false, attachments = true }: Props) {
+  const attachmentRequest = attachments ? requestId ?? record?.requestId : undefined
+  return <><fieldset className="counsel-journal-fields" disabled={readOnly || saving} aria-label="상담일지">
       {career ? <>
         {record?.summary && !record.template && <details className="admin-editor-hint"><summary>기존 상담내용 확인</summary><p style={{ whiteSpace: 'pre-wrap' }}>{record.summary}</p><p>기존 기록을 참고해 아래 항목으로 나누어 작성해 주세요.</p></details>}
         <CounselRecordFields value={template} onChange={setTemplate} comment={comment} onCommentChange={setComment}
@@ -40,15 +43,8 @@ export default function CounselJournalFields({ record, requestId, career, care7,
         <PsychJournalFields value={psychJournal} onChange={setPsychJournal} comment={comment} onCommentChange={setComment}
           people={people} disabled={saving} />
       </>}
-
-      <div className="admin-field">
-        <span>첨부파일</span>
-        <div className="admin-journal-attach">
-          <LuPaperclip />
-          <span>진단 결과지·이력서 등 상담 근거 자료를 첨부합니다.</span>
-          <button type="button" className="admin-btn admin-btn-ghost sm" disabled>파일 선택</button>
-        </div>
-      </div>
-
   </fieldset>
+  {/* 첨부는 fieldset 밖에 둔다 — 읽기 전용이어도 내려받기는 돼야 한다. 업로드·삭제만 막는다. */}
+  {attachmentRequest && <CounselAttachments requestId={attachmentRequest} disabled={readOnly || saving} />}
+  </>
 }
