@@ -36,7 +36,12 @@ export function PopupCard({ item, move, close, visit, dismiss }: {
     {visit ? <button className="dc-popup-link" type="button" onClick={visit}>
       <img draggable={false} src={item.image} alt={item.title} />
     </button> : <img draggable={false} src={item.image} alt={item.title} />}
-    <button type="button" disabled={!dismiss} onClick={dismiss}>오늘 하루 보지 않기</button>
-    <button type="button" disabled={!close} onClick={close}>닫기 ×</button>
+    <div className="dc-popup-foot">
+      <button type="button" disabled={!dismiss} onClick={dismiss}>
+        <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="9" /><path d="M6 10.2l2.7 2.6L14 7.6" /></svg>
+        오늘 하루 보지 않기
+      </button>
+      <button type="button" disabled={!close} onClick={close}>닫기</button>
+    </div>
   </div>
 }
