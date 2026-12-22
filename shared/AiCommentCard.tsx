@@ -12,6 +12,8 @@ type Props = {
   readOnly?: boolean
   /** 본문을 이 줄 수까지만 보여 주고 나머지는 「더보기」로 편다(교직원 학생상세처럼 좁은 자리). */
   clampLines?: number
+  /** 저장된 코멘트가 없거나 오래됐으면 열자마자 생성해 이어 쓰기로 보여 준다(학생 진단 결과 상세). */
+  autoGenerate?: boolean
 }
 const labels = { diagnosis: '진단 결과 AI 코멘트', counsel: '상담현황 AI 코멘트', comprehensive: '종합 AI 코멘트', roadmap: '로드맵 AI 검토' }
 
@@ -20,7 +22,7 @@ export default function AiCommentCard(props: Props) {
 }
 
 function Comment(props: Props) {
-  const { readOnly, clampLines, ...request } = props
+  const { readOnly, clampLines, autoGenerate, ...request } = props
   const [canGenerate, setCanGenerate] = useState(false)
   // 서버가 정한다 — 상담사는 종합 코멘트를 조회만 한다(생성 버튼은 보이되 비활성).
   const [viewOnly, setViewOnly] = useState(false)
@@ -43,6 +45,7 @@ function Comment(props: Props) {
       .then(result => { if (!abort.signal.aborted) {
         setError(''); setReply(result.comment); setStudentReply(result.studentComment); setCanGenerate(result.canGenerate); setViewOnly(!!result.viewOnly); setRefreshPending(result.refreshPending)
         if (result.refreshPending) timer = setTimeout(load, 10000)
+        if (autoGenerate && result.canGenerate && (!result.comment || result.comment.stale)) void generate()
       } })
       .catch(e => { if (!abort.signal.aborted) setError(e instanceof Error ? e.message : '저장된 코멘트를 불러오지 못했습니다.') })
       .finally(() => { if (!abort.signal.aborted) setLoading(false) })
@@ -75,7 +78,10 @@ function Comment(props: Props) {
     {refreshPending && <p role="status">저장된 상담일지로 전체 상담현황 분석을 갱신하고 있습니다.</p>}
     {(pending || loading) && <div className="dc-ai-comment-loading" role="status" aria-live="polite">
       <div className="dc-ai-comment-progress"><span className="dc-ai-spinner" aria-hidden="true" /><span>{pending ? progress : '저장된 코멘트를 불러오고 있어요.'}</span></div>
-      {!drafting && <div className="dc-ai-comment-skeleton" aria-hidden="true"><span /><span /><span /></div>}
+      {!drafting && <>
+        <div className="dc-ai-comment-bar" aria-hidden="true"><span /></div>
+        <div className="dc-ai-comment-skeleton" aria-hidden="true"><span /><span /><span /></div>
+      </>}
     </div>}
     {drafting && <div className="dc-ai-comment-result" aria-busy="true">
       <div className="dc-ai-comment-text">{formatted(draft)}<span className="dc-ai-comment-caret" aria-hidden="true" /></div>

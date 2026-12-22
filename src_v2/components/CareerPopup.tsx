@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Icon } from './Icon'
 import { getMainPopups, dismissed, dismissPopupToday } from '../data/popups'
 import { PopupCard } from '../../shared/PopupStage'
 import './CareerPopup.css'
@@ -37,10 +36,5 @@ export default function CareerPopup({ automatic = false }) {
         <button onClick={() => toggle(false)}>모두 닫기</button>
       </div>
     </dialog>
-    <div className="floating-control-stack">
-      <button className="button popup-float-button" type="button" onClick={() => { hide([]); toggle(true) }}>
-        <Icon name="layout" />팝업 보기
-      </button>
-    </div>
   </>
 }

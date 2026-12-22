@@ -186,31 +186,7 @@ body.popup-open { overflow: hidden; }
   height: 18px;
 }
 
-/* ── 「팝업 보기」 떠 있는 버튼 ─────────────────────────────────────── */
-.floating-control-stack {
-  position: fixed;
-  right: max(24px, env(safe-area-inset-right));
-  bottom: calc(max(24px, env(safe-area-inset-bottom)) + 74px);
-  z-index: 45;
-  max-width: calc(100vw - 24px);
-  display: flex;
-  flex-direction: column;
-  align-items: flex-end;
-  gap: 8px;
-}
-
-.popup-float-button {
-  min-height: 40px;
-  background: color-mix(in srgb, var(--card) 94%, transparent);
-  box-shadow: 0 8px 28px rgba(24, 28, 37, .14);
-  backdrop-filter: blur(16px);
-}
-
 @media (max-width: 768px) {
-  .floating-control-stack {
-    right: 16px;
-  }
-
   .career-popup {
     padding: 24px 16px 20px;
     gap: 16px;

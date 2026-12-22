@@ -8,8 +8,6 @@ import { getModuleByTestId } from '../../data/careerProcess'
 import { getDiagnosisResult, getResultsByStudent, getResultRows, type FactorLevel } from '../../data/diagnosisResults'
 import { loadStudentDiagnoses } from '../../../shared/diagnosisStore'
 import { importDiagnosis } from '../../data/pipeline'
-import { ensureDiagnosisComment } from '../../../shared/diagnosisComment'
-import AiProgressModal from '../../../shared/AiProgressModal'
 import './DiagnosisResultDetail.css'
 import { usePageHead } from '../../components/PageCrumb'
 
@@ -158,18 +156,13 @@ function DiagnosisResultDetailView({ studentId, testId }: { studentId: string; t
   const [attemptNo, setAttemptNo] = useState<number>()
   const [refreshing, setRefreshing] = useState(false)
   const [notice, setNotice] = useState('')
-  const [aiProgress, setAiProgress] = useState('')
-  const [aiDraft, setAiDraft] = useState('')
-  const onAiDelta = (text: string | null) => setAiDraft(current => text === null ? '' : current + text)
   const refreshGuard = useRef(false)
   const refresh = async () => {
     if (refreshGuard.current) return
     refreshGuard.current = true
-    setRefreshing(true); setError(''); setNotice(''); setAiDraft('')
+    setRefreshing(true); setError(''); setNotice('')
     try {
       const response = await importDiagnosis(getActiveStudent(), testId)
-      const next = getResultsByStudent(studentId).find(r => r.testId === testId && r.isCurrent !== false)
-      if (next && !next.needsReview) await ensureDiagnosisComment(studentId, testId, next.attemptNo, setAiProgress, onAiDelta)
       setAttemptNo(undefined)
       setNotice(response.incomplete ? response.message : response.imported
         ? `${response.imported}개의 새 응시 결과를 저장했습니다.`
@@ -183,11 +176,7 @@ function DiagnosisResultDetailView({ studentId, testId }: { studentId: string; t
     let cancelled = false
     initialRequest.current ??= (external
       ? importDiagnosis(getActiveStudent(), testId, true)
-      : loadStudentDiagnoses(studentId)).then(async () => {
-        const next = getResultsByStudent(studentId).find(r => r.testId === testId && r.isCurrent !== false && (!external || r.source === 'hrtest'))
-        if (next && !next.needsReview) await ensureDiagnosisComment(studentId, testId, next.attemptNo, setAiProgress,
-          text => setAiDraft(current => text === null ? '' : current + text))
-      })
+      : loadStudentDiagnoses(studentId))
     initialRequest.current.then(() => {
       if (cancelled) return
       const history = getResultsByStudent(studentId).filter(r => r.testId === testId && (!external || r.source === 'hrtest'))
@@ -202,15 +191,11 @@ function DiagnosisResultDetailView({ studentId, testId }: { studentId: string; t
   }, [studentId, testId, external, navigate])
   const module = getModuleByTestId(testId)
   const testName = module?.name ?? '진단 검사'
-  async function selectAttempt(number: number) {
-    const selected = getDiagnosisResult(studentId, testId, number)
-    if (!selected || refreshing) return
-    setRefreshing(true); setError(''); setAiDraft('')
-    try {
-      if (!selected.needsReview) await ensureDiagnosisComment(studentId, testId, number, setAiProgress, onAiDelta)
-      setAttemptNo(number)
-    } catch (e) { setError(e instanceof Error ? e.message : '진단 코멘트를 저장하지 못했습니다.') }
-    finally { setRefreshing(false) }
+  // 회차를 바꾸면 점수를 바로 그리고, 그 회차의 AI 코멘트는 결과표 아래에서 불러오거나 이어 쓴다.
+  function selectAttempt(number: number) {
+    if (!getDiagnosisResult(studentId, testId, number) || refreshing) return
+    setError('')
+    setAttemptNo(number)
   }
 
   const history = getResultsByStudent(studentId).filter(r => r.testId === testId && (!external || r.source === 'hrtest'))
@@ -236,14 +221,13 @@ function DiagnosisResultDetailView({ studentId, testId }: { studentId: string; t
 
   return (
     <div className="dr-wrap">
-      <AiProgressModal open={(!loaded && !error) || refreshing} title="AI가 진단 결과를 평가 중입니다" progress={aiProgress} draft={aiDraft} />
       <div className="dr-header">
         <button className="dr-back-btn" onClick={() => navigate('/diagnosis/employment')} aria-label="뒤로 가기">
           <i className="fa-solid fa-arrow-left" />
         </button>
         {loaded && history.length > 0 && <label className="dr-attempt-picker">
           진단 이력
-          <DiagnosisAttemptSelect attempts={history} value={result?.attemptNo} disabled={refreshing} onChange={number => void selectAttempt(number)} />
+          <DiagnosisAttemptSelect attempts={history} value={result?.attemptNo} disabled={refreshing} onChange={selectAttempt} />
         </label>}
         {external && loaded && <button className="dr-history-btn" disabled={refreshing} aria-busy={refreshing} onClick={() => void refresh()}>
           {refreshing ? '새 결과 확인 중…' : '새 응시 결과 확인'}
@@ -258,7 +242,7 @@ function DiagnosisResultDetailView({ studentId, testId }: { studentId: string; t
         {error && <button className="dr-history-btn" onClick={() => window.location.reload()}>다시 시도</button>}
       </div> : rows.length === 0 || result?.source === 'hrtest' ? (
         <div className="dr-card">
-          <DiagnosisResultReport result={result} showChart />
+          <DiagnosisResultReport result={result} showChart autoComment />
         </div>
       ) : (
         <div className="dr-grid">
@@ -326,7 +310,7 @@ function DiagnosisResultDetailView({ studentId, testId }: { studentId: string; t
             </div>
 
             {/* 표·코멘트는 상담사 포털과 공유하는 단일 컴포넌트가 그린다 — 점수를 여기 박지 않는다. */}
-            <DiagnosisResultReport result={result} showFactorDesc />
+            <DiagnosisResultReport result={result} showFactorDesc autoComment />
           </div>
         </div>
       )}

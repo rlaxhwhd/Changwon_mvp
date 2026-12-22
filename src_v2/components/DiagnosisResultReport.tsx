@@ -59,6 +59,8 @@ export interface DiagnosisResultReportProps {
   namedChartAxes?: boolean
   /** 회차 헤더가 있는 전체 이력에서는 중복 결과 배너를 생략한다. */
   showBanner?: boolean
+  /** 학생 결과 상세 — 저장된 AI 코멘트가 없으면 점수를 먼저 보여 준 채 그 자리에서 생성한다. */
+  autoComment?: boolean
 }
 
 export default function DiagnosisResultReport({
@@ -74,6 +76,7 @@ export default function DiagnosisResultReport({
   collapseComments = false,
   namedChartAxes = false,
   showBanner = true,
+  autoComment = false,
 }: DiagnosisResultReportProps) {
   const [loaded, setLoaded] = useState<{ studentId: string; error?: string } | null>(null)
   const loading = !result && !!studentId && loaded?.studentId !== studentId
@@ -152,7 +155,7 @@ export default function DiagnosisResultReport({
           </div>
         </aside>
       )}
-      {!found.needsReview && <AiCommentCard studentId={studentId ?? found.studentId} kind="diagnosis" testId={found.testId} attemptNo={found.attemptNo} />}
+      {!found.needsReview && <AiCommentCard studentId={studentId ?? found.studentId} kind="diagnosis" testId={found.testId} attemptNo={found.attemptNo} autoGenerate={autoComment} />}
       {found.needsReview && <p className="drr-table-note">유형 확인 후 AI 코멘트를 확인할 수 있습니다.</p>}
       </ResultComments>
     </div>

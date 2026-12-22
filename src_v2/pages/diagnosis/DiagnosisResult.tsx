@@ -11,7 +11,6 @@ import {
 } from '../../data/careerProcess'
 import { getModuleStatusFor, getStudentType, importDiagnosis } from '../../data/pipeline'
 import { getResultsByStudent } from '../../data/diagnosisResults'
-import { ensureDiagnosisComment } from '../../../shared/diagnosisComment'
 import AiProgressModal from '../../../shared/AiProgressModal'
 import { externalDiagnosisLinks, diagnosisAttempts, diagnosisRetakes, loadStudentDiagnoses } from '../../../shared/diagnosisStore'
 import { api } from '../../../shared/api'
@@ -79,7 +78,6 @@ export default function DiagnosisResult() {
   const [isGuideOpen, setIsGuideOpen] = useState(false)
   const [evaluating, setEvaluating] = useState(false)
   const [aiProgress, setAiProgress] = useState('')
-  const [aiDraft, setAiDraft] = useState('')
   const [aiError, setAiError] = useState('')
 
   const student = getActiveStudent()
@@ -115,19 +113,10 @@ export default function DiagnosisResult() {
     } catch (e) { popup?.close(); setAiError(e instanceof Error ? e.message : '검사를 열지 못했습니다.') }
     finally { setEvaluating(false) }
   }
-  async function viewResult(testId: string) {
+  // 결과 유무는 목록이 미리 확인했다(checks) — 결과 페이지가 점수를 먼저 그리고 AI 코멘트는 그 아래에서 이어 쓴다.
+  function viewResult(testId: string) {
     if (evaluating) return
-    setEvaluating(true); setAiError(''); setAiDraft(''); setAiProgress('진단 결과를 확인하고 있습니다.')
-    try {
-      if (EXTERNAL_TESTS.includes(testId)) await importDiagnosis(student, testId, true)
-      else await loadStudentDiagnoses(student.id)
-      const result = getResultsByStudent(student.id).find(r => r.testId === testId && r.isCurrent !== false)
-      if (!result || result.needsReview) throw new Error('완료된 진단 결과를 확인할 수 없습니다. 검사 응시 상태를 확인해 주세요.')
-      await ensureDiagnosisComment(student.id, testId, result.attemptNo, setAiProgress,
-        text => setAiDraft(current => text === null ? '' : current + text))
-      navigate(`/diagnosis/employment/${testId}`)
-    } catch (e) { setAiError(e instanceof Error ? e.message : '진단 코멘트를 저장하지 못했습니다.') }
-    finally { setEvaluating(false) }
+    navigate(`/diagnosis/employment/${testId}`)
   }
   // 유형은 시드가 아니라 파이프라인이 준다 — C-CORE 를 마치며 주입된 값이 여기로 들어온다.
   const studentType = getStudentType(student)
@@ -184,7 +173,7 @@ export default function DiagnosisResult() {
 
   return (
     <div className="de-wrap">
-      <AiProgressModal open={evaluating} title="AI가 진단 결과를 평가 중입니다" progress={aiProgress} draft={aiDraft} />
+      <AiProgressModal open={evaluating} title="AI가 진단 결과를 평가 중입니다" progress={aiProgress} />
       {aiError && <p role="alert">{aiError}</p>}
       {requestNotice && <p role="status">{requestNotice}</p>}
       {/* 진단이 남은 학생에게는 여기서도 다음 걸음을 짚어 준다(끝난 학생에겐 안 뜬다). */}
@@ -305,7 +294,7 @@ export default function DiagnosisResult() {
                 className={`de-start-btn${checks[checkKey(result.testId)]?.state === 'missing' || !result.historyOnly && result.status === 'locked' ? ' de-result-locked' : ''}`}
                 disabled={evaluating || !result.historyOnly && result.status === 'locked' || !checks[checkKey(result.testId)] || checks[checkKey(result.testId)].state === 'missing'}
                 aria-describedby={`result-state-${result.testId}`}
-                onClick={() => void (checks[checkKey(result.testId)]?.state === 'error' ? retryResult(result.testId) : viewResult(result.testId))}>
+                onClick={() => checks[checkKey(result.testId)]?.state === 'error' ? void retryResult(result.testId) : viewResult(result.testId)}>
                 <span className="de-result-label">결과보기</span>
                 <i className={`fa-solid ${checks[checkKey(result.testId)]?.state === 'missing' || !result.historyOnly && result.status === 'locked' ? 'fa-lock' : 'fa-arrow-right'}`} />
               </button>
