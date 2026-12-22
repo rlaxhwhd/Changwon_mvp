@@ -1,5 +1,18 @@
 # 로컬 개발과 CentOS 배포
 
+## 2026-12-22 검사 현황 결과 팝업 통합 웹 배포
+
+- 원격 `dev`의 `2f5c9fa`를 고정해 `dreamcatch-web:diagnosis-status-20261222`로 배포했다.
+  검사 현황 결과 버튼의 진단관리 팝업 재사용·지정 회차 바로 열기, 개별 홀로그램 레이더 점수 hover를 포함한다.
+  API `portal-followup-v2-20261222`·DB217·RAG·수집기·환경별 비밀은 유지한다.
+- 공통 도구로 웹 빌드·로컬 API95파일/SQL217개 점검 후 사전 점검·전송·전환·최종 검증을 통과했다.
+  로컬은 이전 웹을 before 태그로 보존하고 빌드 이미지를 적용해 `npm run docker:up -- --no-build`를 완료했다.
+  DB 백업 `local-before-migrate-20261222040828648.dump`·217 no-op·전체 정상 기동 및 보관 정리 성공.
+- 서버 API/SQL/원장/로컬 구조 일치, 서비스 health, nginx·실제 Plus 경로/HTML·crond·기존 설정 보존을 확인했다.
+  브라우저/기능 회귀는 반복하지 않았다. 서버 증거/복구 compose는 `/opt/dreamcatch/ai/diagnosis-status-20261222/`에 있다.
+  웹 복구 태그는 `diagnosis-hover-20261222`이며 DB·업무 데이터는 유지한다.
+  Atlas 도구 미제공으로 공유 기억 조회·저장은 미수행이다.
+
 ## 2026-12-22 진단 결과·AI 코멘트 표시 및 팝업 디자인 웹 배포
 
 - 후속 커밋 `7a787ef`(진단 그래프 hover/키보드 포커스 시 축 점수 표시)가 작업 도중 푸시되어 추가 반영했다.
