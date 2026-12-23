@@ -380,6 +380,17 @@ def mmdd(value):
     return value.strftime('%m-%d') if hasattr(value, 'strftime') else '?'
 
 
+def _clip(value, limit):
+    """Shorten nested evidence text while retaining JSON types and the original snapshot."""
+    if isinstance(value, str):
+        return value[:limit]
+    if isinstance(value, dict):
+        return {key: _clip(item, limit) for key, item in value.items()}
+    if isinstance(value, list):
+        return [_clip(item, limit) for item in value]
+    return value
+
+
 def student_section(snapshot):
     """기존 projection + 학사 수강 이력. 4,000자를 넘으면 오래된 수강 이력부터 덜어 낸다."""
     projection = {key: snapshot[key] for key in ('student', 'targetRole', 'targetCompany', 'typeContext', 'counsel',
