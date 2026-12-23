@@ -23,6 +23,14 @@
 
 ## 실행 예시 (PowerShell)
 
+서버 원천이 달랐던21과목의 증분 보완은 별도 `repair-courses` 단계로 수행한다.
+새 SQL 없이 `prepare → build → local-audit → probe → transfer → repair-courses → deploy → verify`를 사용한다.
+`course-repair.json`은 서버 강의 원문/해시·이전 원문/해시·추출 방식·결과를 보존하고,
+`course-repair-approval.json`에 Astra 판정·고정 커밋·정확한 대상 ID·자료/worker SHA·검토된 복원 DB를 명시한다.
+기존6136과목/17860연결을 보존하고, 이미 존재하는 대상은 덮어쓰지 않는다. 추출은 적재 전에 수행한다.
+적재 단계는 야간 잠금·API 중지·강의 두 표 백업·복원 DB 검증·운영 적용 후 기존 API 정상 복구 순서다.
+모델을 호출하지 않으며 새 근거의20과목과 줄바꿈만 달라 기존 근거를 재사용하는1과목을 구분한다.
+
 DB221~227은 `knowledge221-227` Astra 승인 계획과 기존220 원장을 고정한다.
 전체 업무 데이터 및 새 `job_kg` 스키마를 같은 parity helper로 검사한다. 새 표10개 중
 지정 시드 표7개의 정확한 건수와 draft 상태를 확인하고 나머지는 비어 있어야 한다.

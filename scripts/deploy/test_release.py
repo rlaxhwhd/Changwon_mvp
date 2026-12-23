@@ -273,3 +273,34 @@ class AuditHelperRootTests(unittest.TestCase):
         override = source.index('rp.ROOT =')
         self.assertLess(loader, override)
         self.assertLess(override, source.index('rp.snapshot('))
+
+
+class CourseRepairTests(unittest.TestCase):
+    def fixture(self):
+        import hashlib
+        from course_repair import TARGETS
+        rows=[]
+        for code in sorted(TARGETS):
+            prior='Goal'
+            goal=' Goal ' if code=='ESA1150' else 'New goal'
+            rows.append(dict(curi_num=code,name='Course',hash=hashlib.sha256(('Course\n'+goal).encode()).hexdigest(),skills=[],
+                mode='whitespace-reuse' if code=='ESA1150' else 'reextracted',goal=goal,prior_goal=prior,prior_hash=hashlib.sha256(('Course\n'+prior).encode()).hexdigest()))
+        return dict(model='qwen3.8-27b-chat',revision='course-skill-v2',rows=rows)
+
+    def test_exact_repair_source_and_model(self):
+        from course_repair import validate
+        data=self.fixture()
+        self.assertEqual(len(validate(data)),21)
+        for bad in ({**data,'model':'other'}, {**data,'rows':data['rows'][:-1]}, {**data,'rows':data['rows']+[data['rows'][0]]}):
+            with self.assertRaises(RuntimeError): validate(bad)
+        data['rows'][0]['goal']='changed'
+        with self.assertRaisesRegex(RuntimeError,'hash'): validate(data)
+
+    def test_repair_activation_gate(self):
+        with tempfile.TemporaryDirectory() as directory:
+            server=object.__new__(release.Server)
+            server.path=Path(directory)
+            (server.path/'course-repair-approval.json').write_text('{}')
+            server.m={'stages':[]}
+            with self.assertRaisesRegex(RuntimeError,'course repair'):
+                server.deploy()

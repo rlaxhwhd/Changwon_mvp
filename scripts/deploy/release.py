@@ -316,6 +316,10 @@ def local_audit(path, args):
 
 
 class Server:
+    def repair_courses(self):
+        from course_repair import repair_courses
+        repair_courses(self)
+
     def load_courses(self):
         from course_data_release import load_courses
         load_courses(self)
@@ -515,6 +519,8 @@ class Server:
         return flat
 
     def deploy(self):
+        if (self.path / 'course-repair-approval.json').exists():
+            require('repair-courses' in self.m['stages'], 'Approved course repair must complete before service activation')
         if (self.path / 'course-approval.json').exists():
             require('load-courses' in self.m['stages'], 'Approved course load must complete before service activation')
         if (self.path / 'database-approval.json').exists():
@@ -598,7 +604,7 @@ class Server:
 
 def main():
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument('stage', choices=('prepare', 'build', 'local-audit', 'configure-job-reco', 'probe', 'fetch-bases', 'image-plan', 'image-cleanup', 'transfer', 'sync-deploy', 'migrate', 'load-courses', 'deploy', 'verify'))
+    p.add_argument('stage', choices=('prepare', 'build', 'local-audit', 'configure-job-reco', 'probe', 'fetch-bases', 'image-plan', 'image-cleanup', 'transfer', 'sync-deploy', 'migrate', 'load-courses', 'repair-courses', 'deploy', 'verify'))
     p.add_argument('--name', required=True)
     p.add_argument('--ref', default='origin/dev')
     p.add_argument('--components', choices=COMPONENTS, default='web')
@@ -627,7 +633,7 @@ def main():
                 manifest['base'][kind].startswith('dreamcatch-' + kind + ':'), 'Invalid base image.')
     require(all(sha(TOOLS / n) == h for n, h in manifest['tools'].items()), 'Shared tool changed since prepare; use a new bundle.')
     require(manifest.get('parityHelperSha256') == sha(ROOT / 'backend/scripts/release_parity.py'), 'Reviewed parity helper changed; use a new bundle.')
-    prerequisites = {'fetch-bases': 'probe', 'image-plan': 'probe', 'image-cleanup': 'image-plan', 'transfer': 'probe', 'sync-deploy':'transfer', 'migrate':'transfer', 'load-courses':'migrate', 'deploy': 'transfer', 'verify': 'deploy'}
+    prerequisites = {'fetch-bases': 'probe', 'image-plan': 'probe', 'image-cleanup': 'image-plan', 'transfer': 'probe', 'sync-deploy':'transfer', 'migrate':'transfer', 'load-courses':'migrate', 'repair-courses':'probe', 'deploy': 'transfer', 'verify': 'deploy'}
     if args.stage in prerequisites:
         require(prerequisites[args.stage] in manifest['stages'], 'Previous stage incomplete.')
     if args.stage in ('transfer', 'deploy'):
