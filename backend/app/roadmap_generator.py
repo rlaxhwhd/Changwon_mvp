@@ -38,6 +38,12 @@ RETRY_DEADLINE, RETRY_MIN_SECONDS = 195, 45
 # 한도 초과·후보 밖 칸은 버리므로(사용자 확정) 재요청은 형식이 깨졌거나 성장활동이 0칸인 경우에만 일어난다.
 RETRY_NOTE = ('\n\n[재요청] 직전 응답이 형식 규칙을 어겨 거부됐다(위반: {rule}). 다시 출력하라. '
               'JSON 스키마의 키·길이 제한을 지키고, 목표 직무는 입력 그대로, 성장활동은 1~5칸 쓴다.')
+# 웹 검색이 모두 막히면 자체 LLM 만으로 만든다(2026-12-23 사용자 확정). 모델이 없는 시험을 지어낼 수 있어 확인 표시를 남긴다.
+NO_WEB_NOTE = ('\n\n[웹조사 없음] 이번에는 웹 검색 결과가 없다. 자격증·시험은 실제로 있다고 확실한 것만 정확한 명칭으로 쓰고 '
+               '제목에 「자격증」이나 「시험」을 넣는다. 시험 차수·일정·응시 조건은 쓰지 않는다. 확실하지 않으면 프로젝트·실습으로 채운다.')
+NO_WEB_HEADLINE = '웹 검색 없이 작성 — 자격증·시험은 공식 사이트에서 확인하세요. '
+NO_WEB_MARK = '[확인 필요] '
+CREDENTIAL = re.compile('자격|시험|면허|기사|기능사|기술사|어학|토익|TOEIC|OPIc|점 이상|[0-9]급', re.I)
 MAX_TOKENS = 3000
 HEADLINE_MAX, RATIONALE_MAX, WHY_MAX, GROWTH_TITLE_MAX = 60, 150, 120, 40
 # 부족 역량을 가르치는 강의가 있으면 이만큼은 고르게 한다(후보·관리자 최대 안에서). 계획 전체의 P0 상한.
@@ -138,8 +144,9 @@ def unavailable():
                               'message': '로드맵 생성 서비스 설정이 필요합니다.'})
 
 
-def failed(message='유효한 로드맵을 생성하지 못했습니다. 기존 로드맵은 변경되지 않았습니다.', code='ROADMAP_GENERATOR_FAILED'):
-    raise HTTPException(502, {'code': code, 'message': message})
+def failed():
+    raise HTTPException(502, {'code': 'ROADMAP_GENERATOR_FAILED',
+                              'message': '유효한 로드맵을 생성하지 못했습니다. 기존 로드맵은 변경되지 않았습니다.'})
 
 
 def provider_client():
@@ -297,6 +304,15 @@ def course_reason(link):
     excerpt = next((t['excerpt'] for t in shown if t['excerpt']), None)
     room = WHY_MAX - len(text) - len(' 강의계획서: ')
     return text + (f' 강의계획서: {excerpt[:room]}' if excerpt and room >= 15 else '')
+
+
+def mark_unverified(outcome):
+    """웹 근거 없이 쓴 성장활동 — 화면에 보이는 축 제목에 알리고 자격증·시험 칸의 이유 앞에 「확인 필요」를 붙인다."""
+    growth = next(axis for axis in outcome['axes'] if axis['axis'] == 'GROWTH')
+    growth['headline'] = NO_WEB_HEADLINE + growth['headline']
+    for cell in growth['cells']:
+        if CREDENTIAL.search(cell['title'] + ' ' + cell['why']):
+            cell['why'] = NO_WEB_MARK + cell['why']
 
 
 def settle(outcome):
@@ -819,8 +835,8 @@ def generate_outcome(conn, student, counsel, target_role, target_company=None, b
                                              snapshot['student']['grade'], now.year)
         web_ms = round((clock.monotonic() - mark) * 1000)
     except roadmap_web.WebResearchFailed:
-        failed('직무 웹조사 결과를 확보하지 못해 로드맵을 만들지 못했습니다. 기존 로드맵은 변경되지 않았습니다.',
-               'ROADMAP_WEB_RESEARCH_FAILED')
+        web_ms = round((clock.monotonic() - mark) * 1000)
+        research = {'queries': 0, 'failedQueries': 0, 'items': [], 'page': None}
     try:
         evidence = []
         if provider == 'local-rag':
@@ -828,6 +844,8 @@ def generate_outcome(conn, student, counsel, target_role, target_company=None, b
             if not evidence:
                 raise ValueError('No retrieval evidence')
         content, issued, web_keys, sizing = build_input(snapshot, candidates, research, evidence, asked, focus)
+        if not research['items']:
+            content += NO_WEB_NOTE
         schema = output_schema(issued, web_keys, snapshot['targetRole'], asked)
         mark = clock.monotonic()
         data, usage = call_model(provider, content, schema)
@@ -856,6 +874,8 @@ def generate_outcome(conn, student, counsel, target_role, target_company=None, b
                     if outcome is None:
                         raise
         settle(outcome)
+        if not research['items']:
+            mark_unverified(outcome)
         llm_ms = round((clock.monotonic() - mark) * 1000)
     except httpx.TimeoutException:
         raise HTTPException(504, {'code': 'ROADMAP_GENERATOR_TIMEOUT',
@@ -872,7 +892,7 @@ def generate_outcome(conn, student, counsel, target_role, target_company=None, b
             '_model': settings.chatbot_model if provider == 'local-rag' else settings.roadmap_model,
             # 건수·토큰·ms 만 — 학생 값·검색어·URL 은 넣지 않는다(조건 9).
             '_source': {'kind': 'LLM', 'provider': provider, 'promptVersion': PROMPT_VERSION,
-                        'ragUsed': bool(evidence), 'webUsed': True, 'llmUsed': True,
+                        'ragUsed': bool(evidence), 'webUsed': bool(research['items']), 'llmUsed': True,
                         'candidates': counts, 'issued': {kind: sum(k.startswith(kind) for k in issued) for kind in 'PCE'},
                         'web': {'queries': research['queries'], 'failedQueries': research['failedQueries'],
                                 'results': len(research['items']), 'page': bool(research.get('page'))},

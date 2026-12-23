@@ -2,7 +2,7 @@
 
 rag.retrieve_sync 와 같은 자리(생성 트랜잭션 밖, before_network 뒤)에서 부른다. 전체 벽시계는 WALL_SECONDS 다.
 검색어는 템플릿 + 목표 직무·희망 기업·학과명만 쓰고 모두 safe_search_query 를 통과한다(학번·전화·이메일 거부).
-학생 이름·학번·성적은 검색어에 넣지 않는다. 개별 질의 0건은 허용하고, **모든 질의가 실패하면** WebResearchFailed.
+학생 이름·학번·성적은 검색어에 넣지 않는다. 개별 질의 0건은 허용하고, **모든 질의가 실패하면** WebResearchFailed — 생성은 웹 근거 없이 계속한다(2026-12-23).
 """
 import asyncio
 import re

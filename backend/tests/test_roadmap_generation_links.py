@@ -484,7 +484,7 @@ def test_repeated_reasons_are_asked_again_and_a_broken_retry_keeps_the_first(db,
     assert len(calls) == 2 and {c['why'] for c in growth['cells']} == whys
 
 
-def test_web_failure_is_a_whole_generation_failure(db, monkeypatch):
+def test_blocked_web_search_still_makes_a_marked_roadmap(db, monkeypatch):
     uid = academic_student(db, grade='3')
     person = db.execute('''SELECT s.*,p.alias,p.name FROM dc.student s JOIN dc.person p USING(intg_uid)
       WHERE s.intg_uid=%s''', (uid,)).fetchone()
@@ -494,10 +494,19 @@ def test_web_failure_is_a_whole_generation_failure(db, monkeypatch):
     def broken(*args):
         raise roadmap_web.WebResearchFailed('all queries failed')
     monkeypatch.setattr(generator.roadmap_web, 'research_sync', broken)
-    monkeypatch.setattr(generator, 'call_model', lambda *a: pytest.fail('모델을 부르면 안 된다'))
-    with pytest.raises(HTTPException) as error:
-        generator.generate_outcome(db, person, {'id': 'no-counsel', 'topic': '상담'}, '백엔드 개발자')
-    assert error.value.status_code == 502 and error.value.detail['code'] == 'ROADMAP_WEB_RESEARCH_FAILED'
+    asked = []
+
+    def model(provider, content, schema, timeout=None):
+        asked.append(content)
+        data, usage = growth_only(2, '이유 {n}')
+        data['growth']['cells'][0]['title'] = '정보처리기사 자격증'
+        return data, usage
+    monkeypatch.setattr(generator, 'call_model', model)
+    out = generator.generate_outcome(db, person, {'id': 'no-counsel', 'topic': '상담'}, '백엔드 개발자')
+    growth = next(a for a in out['axes'] if a['axis'] == 'GROWTH')
+    assert '[웹조사 없음]' in asked[0] and out['_source']['webUsed'] is False and out['_input']['webSources'] == []
+    assert growth['headline'].startswith('웹 검색 없이 작성')
+    assert [c['why'] for c in growth['cells']] == ['[확인 필요] 이유 0', '이유 1'] and all(c['sources'] == [] for c in growth['cells'])
 
 
 # ── 잠금 순서: 신청이 program 행을 쥐고 있으면 생성은 기다렸다가 보류를 반영한다 ────────────

@@ -238,17 +238,18 @@ def test_provider_failure_preserves_existing_plan(client, provider, open_program
         assert '[재요청]' in calls[1]['messages'][1]['content']
 
 
-def test_all_web_queries_failing_is_a_whole_failure(client, provider, monkeypatch, open_program):
+def test_all_web_queries_failing_still_saves_a_marked_plan(client, provider, monkeypatch, open_program):
     calls, _ = provider
 
     def broken(*args):
         raise roadmap_web.WebResearchFailed('all queries failed')
     monkeypatch.setattr(generator.roadmap_web, 'research_sync', broken)
-    before = client.get('/api/v1/students/chaewon/roadmap', headers=headers('career_kim')).json()['roadmap']
     response = generate(client, 'chaewon', 'Backend engineer')
-    assert response.status_code == 502 and response.json()['detail']['code'] == 'ROADMAP_WEB_RESEARCH_FAILED'
-    after = client.get('/api/v1/students/chaewon/roadmap', headers=headers('career_kim')).json()['roadmap']
-    assert (after or {}).get('axes') == (before or {}).get('axes') and calls == []
+    assert response.status_code in (200, 201), response.text
+    saved = client.get('/api/v1/students/chaewon/roadmap', headers=headers('career_kim')).json()['roadmap']
+    growth = next(a for a in saved['axes'] if a['axis'] == 'GROWTH')
+    assert len(calls) == 1 and growth['headline'].startswith('웹 검색 없이 작성')
+    assert growth['cells'][0]['why'] == '[확인 필요] 직무 필수 자격'
 
 
 def test_web_queries_carry_role_and_company_only(client, provider, web, open_program):
