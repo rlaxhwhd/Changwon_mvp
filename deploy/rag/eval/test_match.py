@@ -28,6 +28,12 @@ class MatchTests(unittest.TestCase):
         self.assertEqual(set(service.label_vectors), {'SQL', 'far'})
         self.assertFalse(any('q1' in text for _, text in service.query_cache))
 
+    def test_labels_of_other_departments_stay_cached(self):
+        vectors = {'SQL': [1, 0], 'far': [0, 1], 'q1': [1, 0], 'q2': [1, 0]}
+        self.run_match(vectors, labels=('SQL',))
+        self.run_match(vectors, labels=('far',))
+        self.assertEqual(set(service.label_vectors), {'SQL', 'far'})
+
     def test_bad_vectors_are_503_and_never_cached(self):
         good = {'SQL': [1, 0], 'far': [0, 1], 'q1': [1, 0], 'q2': [1, 0]}
         for name, bad in (('SQL', [0, 0]), ('SQL', [math.nan, 1]), ('SQL', [math.inf, 1]), ('SQL', [1, 0, 0]),

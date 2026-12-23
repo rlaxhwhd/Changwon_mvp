@@ -132,7 +132,9 @@ export async function generateRoadmap(studentId: string, counselRequestId: strin
 export interface JobRecommendation {
   title: string; fit: number | null; basis: 'EVIDENCE' | 'MAJOR'
   reasons: string[]
-  /** 아직 근거를 확인하지 못한 필수 역량. 「없다」는 뜻이 아니다. */
+  /** 확인된 역량과 그 근거 과목·활동. excerpt = 근거가 된 강의계획서 문장(과목명만으로 판단했으면 null). */
+  matched: { skill: string; source: string; excerpt: string | null }[]
+  /** 아직 근거를 확인하지 못한 요구 역량(필수 먼저). 「없다」는 뜻이 아니다. */
   gaps: string[]
 }
 /** draft = 담당자 검토 전 초안 그래프로 계산했다. */

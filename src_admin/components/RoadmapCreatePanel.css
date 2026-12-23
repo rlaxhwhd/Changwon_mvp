@@ -292,3 +292,8 @@
 .rcp .rcp-job-fit { font-size: 12px; font-weight: 800; color: var(--violet); white-space: nowrap; }
 .rcp .rcp-job-reason { font-size: 12px; font-weight: 500; line-height: 1.5; color: var(--muted-foreground); }
 .rcp .rcp-job-reason::before { content: '· '; }
+.rcp .rcp-job-nodes { display: flex; flex-wrap: wrap; gap: 4px 12px; }
+.rcp .rcp-job-node { font-size: 12px; font-weight: 500; line-height: 1.5; color: var(--muted-foreground); }
+.rcp .rcp-job-node::before { content: '○ '; }
+.rcp .rcp-job-node.is-on { font-weight: 700; color: var(--foreground); }
+.rcp .rcp-job-node.is-on::before { content: '● '; color: var(--violet); }

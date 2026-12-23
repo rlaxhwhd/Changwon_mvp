@@ -278,7 +278,7 @@ export default function RoadmapCreatePanel({
       <AiProgressModal open={phase === 'generating' || recommending}
         title={recommending ? 'AI가 추천직무를 분석하고 있습니다' : 'AI가 로드맵을 생성하고 있습니다'}
         progress={recommending
-          ? '전공·수강 과목·자격·활동을 직무별 요구 역량과 비교하고 있습니다.'
+          ? '전공·수강 과목의 강의계획서·자격·활동을 직무별 요구 역량과 비교하고 있습니다.'
           : '진단·상담·수강 정보를 분석해 맞춤형 로드맵을 만들고 있습니다.'}
         description={recommending ? '추천이 완료되면 직무 목록을 표시합니다. 잠시 기다려 주세요.' : '로드맵 생성과 저장이 완료되면 결과를 표시합니다. 잠시 기다려 주세요.'} />
       {temporary && <p className="rcp-warn">현재는 <b>개발용 임시 로드맵</b>을 생성합니다. 선택한 직무의 예시이며 RAG·LLM 분석 결과가 아닙니다.</p>}
@@ -461,11 +461,11 @@ export default function RoadmapCreatePanel({
             </div>
             {recommending ? (
               <p className="rcp-job-rec-note" role="status" aria-live="polite">
-                전공·수강 과목·자격·활동을 직무별 요구 역량과 비교하고 있습니다.
+                전공·수강 과목의 강의계획서·자격·활동을 직무별 요구 역량과 비교하고 있습니다.
               </p>
             ) : recommended ? (
               <>
-              {recommended.draft && <p className="rcp-job-rec-note">검토 전 초안 직무 지식그래프 기준입니다. 적합도는 확인된 근거만으로 계산하므로 근거가 적으면 낮게 나옵니다.</p>}
+              {recommended.draft && <p className="rcp-job-rec-note">● 확인된 역량 · ○ 근거 미확인. 검토 전 초안 직무 지식그래프 기준입니다. 적합도는 확인된 근거만으로 계산하므로 근거가 적으면 낮게 나옵니다.</p>}
               {recommended.jobs.length === 0 && <p className="rcp-job-rec-note">추천할 근거가 부족합니다. 목표 직무를 직접 입력해 주세요.</p>}
               <ol className="rcp-job-list">
                 {recommended.jobs.map(job => (
@@ -476,7 +476,20 @@ export default function RoadmapCreatePanel({
                       onClick={() => { setTargetRole(job.title); setGenerateError('') }}>
                       <span className="rcp-job-title">{job.title}<b className="rcp-job-fit">{job.fit === null ? '전공 기준' : `적합도 ${job.fit}%`}</b></span>
                       {job.reasons.map(reason => <span key={reason} className="rcp-job-reason">{reason}</span>)}
-                      {job.gaps.length > 0 && <span className="rcp-job-reason">확인 필요한 필수 역량: {job.gaps.join(', ')}</span>}
+                      <span className="rcp-job-reason">요구 역량 {job.matched.length + job.gaps.length}개 중 {job.matched.length}개 확인</span>
+                      {/* 역량 노드 — ● 확인(올리면 근거가 된 강의계획서 문장), ○ 근거 미확인 */}
+                      <span className="rcp-job-nodes">
+                        {job.matched.map(node => (
+                          <span key={node.skill} className="rcp-job-node is-on"
+                            title={node.excerpt ? `${node.source} 강의계획서: ${node.excerpt}` : node.source}>{node.skill}</span>
+                        ))}
+                        {job.gaps.map(skill => <span key={skill} className="rcp-job-node" title="근거 미확인">{skill}</span>)}
+                      </span>
+                      {[...new Set(job.matched.map(node => node.source))].map(source => (
+                        <span key={source} className="rcp-job-reason">
+                          {source} → {job.matched.filter(node => node.source === source).map(node => node.skill).join(', ')}
+                        </span>
+                      ))}
                     </button>
                   </li>
                 ))}
@@ -485,7 +498,7 @@ export default function RoadmapCreatePanel({
             ) : (
               <>
                 <p className="rcp-job-rec-note">
-                  학생의 전공·수강 과목·자격증·어학·수료 비교과·성장 기록을 직무 지식그래프의 요구 역량과 비교해 직무 5개를 추천합니다.
+                  학생의 전공에 연결된 직무 가운데 수강 과목의 강의계획서·자격증·어학·수료 비교과·성장 기록이 요구 역량과 잘 맞는 순서로 최대 5개를 추천합니다.
                   이름·학번·연락처 등 개인정보는 보내지 않습니다.
                 </p>
                 <button type="button" className="admin-btn admin-btn-primary" disabled={!basisRequest}

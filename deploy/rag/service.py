@@ -26,7 +26,8 @@ QUERY_TASK = 'Given a question from a university student or career counselor, re
 FAQ_TASK = 'Given a question from a university student, retrieve questions that ask the same thing'
 # Job graph: which student evidence (course, certificate, activity titles) is closest to each skill name.
 SKILL_TASK = 'Given a university course, certificate or activity title, retrieve the job skill or knowledge it develops'
-MATCH_THRESHOLD, MATCH_TOP = 0.42, 3
+# Several queries can come from one course (title + syllabus sentences); the caller keeps the best one per course.
+MATCH_THRESHOLD, MATCH_TOP = 0.42, 12
 SCORE_THRESHOLD = float(os.environ.get('SCORE_THRESHOLD', '0.35'))
 CHUNK_CHARS = 600
 CHUNKER = 'sentences-600-v1'
@@ -227,7 +228,7 @@ def search(body: Search):
 
 class Match(BaseModel):
     model_config = ConfigDict(extra='forbid')
-    queries: list[Annotated[str, Field(min_length=1, max_length=100)]] = Field(min_length=1, max_length=150)
+    queries: list[Annotated[str, Field(min_length=1, max_length=230)]] = Field(min_length=1, max_length=600)
     labels: list[Annotated[str, Field(min_length=1, max_length=100)]] = Field(min_length=1, max_length=3000)
 
 
@@ -257,9 +258,10 @@ def match(body: Match):
             with label_lock:
                 missing = [label for label in dict.fromkeys(body.labels) if label not in label_vectors]
                 label_vectors.update(zip(missing, embed_all(missing)))
-                for stale in label_vectors.keys() - set(body.labels):
-                    del label_vectors[stale]
                 labels = {label: label_vectors[label] for label in body.labels}
+                # Each department asks for its own skills, so keep earlier labels; only bound the memory.
+                if len(label_vectors) > 3000:
+                    label_vectors.clear()
             queries = embed_all(['Instruct: ' + SKILL_TASK + '\nQuery: ' + text for text in body.queries])
             if len(queries[0]) != len(next(iter(labels.values()))):
                 raise RuntimeError('Embedding dimension mismatch')

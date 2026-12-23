@@ -14,10 +14,10 @@ PATH = '/api/v1/students/changwon/roadmap/job-recommendations'
 
 
 def nearest(title, *labels):
-    """가짜 임베딩 — 지정한 역량만 그 근거 제목에 가깝다."""
+    """가짜 임베딩 — 지정한 역량(없으면 물어본 첫 역량)만 그 근거 제목에 가깝다."""
     def match(queries, asked):
         assert set(labels) <= set(asked)
-        return {label: [{'query': queries.index(title), 'score': .7}] for label in labels} if title in queries else {}
+        return {label: [{'query': queries.index(title), 'score': .7}] for label in labels or asked[:1]} if title in queries else {}
     return match
 
 
@@ -25,7 +25,7 @@ def nearest(title, *labels):
 def ai(monkeypatch):
     monkeypatch.setattr(settings, 'chatbot_enabled', True)
     monkeypatch.setattr(settings, 'rag_enabled', True)
-    real, calls, reply = httpx.Client, [], {'letter': 'A', 'finish': 'stop'}
+    real, calls, reply = httpx.Client, [], {'letter': 'A3', 'finish': 'stop'}
 
     def handler(request):
         body = json.loads(request.content)
@@ -47,6 +47,13 @@ def student(client):
     yield uid
     with pool.connection() as conn:
         conn.execute("DELETE FROM dc.growth_entry WHERE id='test_job_graph'")
+
+
+@pytest.fixture
+def whole_graph(monkeypatch):
+    """학과·단과대학 연결이 없는 학생 — 전체 직무를 근거로 비교한다."""
+    monkeypatch.setattr(job_graph, 'academic_jobs', lambda conn, student: [])
+    monkeypatch.setattr(job_graph, 'college_jobs', lambda conn, uid: [])
 
 
 def recommend(client, who='career_kim'):
@@ -71,11 +78,43 @@ def test_app_role_reads_only_the_serving_views(client):
                                     ('job_kg.' + table,)).fetchone()['ok']
 
 
-def test_candidates_keep_evidence_jobs_when_majors_fill_the_limit():
-    academic, rough = [f'm{n}' for n in range(24)], [f'e{n}' for n in range(16)]
-    chosen = job_graph.candidates(academic, rough)
-    assert len(chosen) == 16 and set(rough[:8]) <= chosen and set(academic[:8]) <= chosen
-    assert set(academic[:8]) <= job_graph.candidates(academic[:8], rough)
+BUSINESS = {'경영기획 담당자', '사업개발 담당자', '시장조사 분석가', '재무기획 담당자', '마케팅 기획자', '공급망 관리 담당자', '인사 담당자', '제품 매니저'}
+
+
+def special_education(queries, labels):
+    """특수교육 교사의 역량이 전부 근거와 가깝다고 답하는 임베딩 — 추천 범위 밖이면 묻지도 않는다."""
+    return {label: [{'query': 0, 'score': .9}] for label in labels if '특수교육' in label or label in ('교육 평가', '협업')}
+
+
+def test_major_decides_the_jobs_before_any_evidence(client, monkeypatch, ai, student):
+    monkeypatch.setattr(job_graph.rag, 'match_sync', special_education)
+    with pool.connection() as conn, conn.transaction(force_rollback=True):
+        conn.execute("""INSERT INTO dc.department(college_code,dept_code,college_name,dept_name,course)
+          VALUES ('T8','T801','경영대학','경영학과','학부')""")
+        linked = [dict(r) for r in conn.execute("""SELECT job_key,approved FROM job_kg.current_academic_affinity
+          WHERE dept_code='T801' ORDER BY job_key""").fetchall()]
+        monkeypatch.setattr(job_graph, 'academic_jobs', lambda conn, student: linked)
+        jobs = job_graph.recommend_jobs(conn, {'intg_uid': student})['jobs']
+    assert len(jobs) == 5 and {job['title'] for job in jobs} <= BUSINESS
+
+
+def test_unlinked_department_stays_inside_its_college(client, monkeypatch, ai, student):
+    monkeypatch.setattr(job_graph.rag, 'match_sync', special_education)
+    monkeypatch.setattr(job_graph, 'academic_jobs', lambda conn, student: [])
+    monkeypatch.setattr(job_graph, 'student_evidence', lambda conn, uid: {'Unrelated': .7})
+    with pool.connection() as conn, conn.transaction(force_rollback=True):
+        uid = 'test_college_scope'
+        conn.execute("INSERT INTO academic.dc_v_dept_inf(dept_code,col_code,dept_name) VALUES ('T899','T8','연결 없는 학과')")
+        conn.execute("INSERT INTO academic.dc_v_usr_inf(intg_uid,user_ty_cd,hakbu_cd) VALUES (%s,'0001','T899')", (uid,))
+        # 연결이 하나도 없는 단과대학은 전체 직무를 근거로 비교한다.
+        assert '특수교육 교사' in {job['title'] for job in job_graph.recommend_jobs(conn, {'intg_uid': uid})['jobs']}
+        conn.execute("""INSERT INTO dc.department(college_code,dept_code,college_name,dept_name,course)
+          VALUES ('T8','T801','경영대학','경영학과','학부')""")
+        assert len(job_graph.college_jobs(conn, uid)) == 8
+        # 같은 단과대학 직무의 역량으로만 근거를 찾는다.
+        monkeypatch.setattr(job_graph.rag, 'match_sync', lambda q, labels: {label: [{'query': 0, 'score': .9}] for label in labels})
+        jobs = job_graph.recommend_jobs(conn, {'intg_uid': uid})['jobs']
+    assert len(jobs) == 5 and {job['title'] for job in jobs} <= BUSINESS and all(job['basis'] == 'EVIDENCE' for job in jobs)
 
 
 def test_no_transaction_is_held_while_waiting_and_unlinked_department_returns_nothing(client, monkeypatch):
@@ -138,7 +177,7 @@ def test_affinity_view_maps_department_codes(client):
         assert {r['dept_code']: r['n'] for r in rows} == {'T501': 8, 'T502': 8}
 
 
-def test_ranks_graph_jobs_from_confirmed_evidence_without_identity(client, monkeypatch, ai, student):
+def test_ranks_graph_jobs_from_confirmed_evidence_without_identity(client, monkeypatch, ai, student, whole_graph):
     calls, _ = ai
     monkeypatch.setattr(job_graph.rag, 'match_sync', nearest('Sensor dashboard', 'SQL', '데이터 시각화', '통계 분석'))
     response = recommend(client)
@@ -148,8 +187,8 @@ def test_ranks_graph_jobs_from_confirmed_evidence_without_identity(client, monke
     assert len(body['jobs']) == 5 and body['draft'] is True
     assert '데이터 분석가' in {job['title'] for job in evidence}
     assert [job['fit'] for job in evidence] == sorted((job['fit'] for job in evidence), reverse=True)
-    assert all(set(job) == {'title', 'fit', 'basis', 'reasons', 'gaps'} for job in body['jobs'])
-    assert any('Sensor dashboard' in line for line in evidence[0]['reasons'])
+    assert all(set(job) == {'title', 'fit', 'basis', 'reasons', 'matched', 'gaps'} for job in body['jobs'])
+    assert evidence[0]['matched'][0]['source'] == 'Sensor dashboard' and evidence[0]['matched'][0]['excerpt'] is None
     sent = json.dumps(calls[0]['messages'], ensure_ascii=False)
     assert len(calls) == 1 and 'SECRET-123' not in sent and student not in sent and 'changwon' not in sent
 
@@ -157,7 +196,7 @@ def test_ranks_graph_jobs_from_confirmed_evidence_without_identity(client, monke
 def test_unconfirmed_evidence_falls_back_to_major_without_score(client, monkeypatch, ai, student):
     _, reply = ai
     reply['letter'] = 'X'
-    monkeypatch.setattr(job_graph.rag, 'match_sync', nearest('Sensor dashboard', 'SQL'))
+    monkeypatch.setattr(job_graph.rag, 'match_sync', nearest('Sensor dashboard'))
     monkeypatch.setattr(job_graph, 'academic_jobs', lambda conn, student: [{'job_key': f'job-{n:03}', 'approved': False} for n in range(1, 9)])
     jobs = recommend(client).json()['jobs']
     assert len(jobs) == 5 and all(job['basis'] == 'MAJOR' and job['fit'] is None for job in jobs)
@@ -165,9 +204,52 @@ def test_unconfirmed_evidence_falls_back_to_major_without_score(client, monkeypa
 
 def test_incomplete_model_answer_and_other_roles_are_rejected(client, monkeypatch, ai, student):
     _, reply = ai
-    monkeypatch.setattr(job_graph.rag, 'match_sync', nearest('Sensor dashboard', 'SQL'))
+    monkeypatch.setattr(job_graph.rag, 'match_sync', nearest('Sensor dashboard'))
     reply['finish'] = 'length'
     assert recommend(client).status_code == 502
-    reply.update(finish='stop', letter='Z')
+    reply.update(finish='stop', letter='A9')
     assert recommend(client).status_code == 502
     assert recommend(client, 'chaewon').status_code in (403, 404)
+
+
+def test_syllabus_sentences_drop_markup_contacts_and_class_notices():
+    found = job_graph.sentences('<b>생산운영관리의 주요 개념을 학습한다.</b>\n수요예측, 총괄생산계획, 재고관리\n'
+                                '- 문의 prof@example.ac.kr\n- 010-1234-5678\n평가 방법은 중간고사 40%')
+    text = ' '.join(found)
+    assert '재고관리' in text and '<b>' not in text
+    assert not any(word in text for word in ('@', '1234', '중간고사'))
+    assert all(len(line) <= job_graph.SENTENCE_LENGTH for line in job_graph.sentences('가나다 ' * 2000))
+
+
+def test_syllabus_reveals_skills_the_course_title_hides(client, monkeypatch, ai, student, whole_graph):
+    calls, reply = ai
+    monkeypatch.setattr(job_graph, 'student_evidence', lambda conn, uid: {'생산관리': .7, '회계원리': .7})
+    monkeypatch.setattr(job_graph, 'syllabus_sentences', lambda conn, uid: {'생산관리': ['수요예측과 재고관리 기법을 배운다.']})
+
+    def match(queries, labels):
+        assert queries == ['생산관리', '회계원리', '생산관리: 수요예측과 재고관리 기법을 배운다.']
+        # 같은 과목의 제목·문장은 후보 한 자리만 쓴다.
+        return {'재고 관리': [{'query': 2, 'score': .6}, {'query': 0, 'score': .5}, {'query': 1, 'score': .45}]}
+    monkeypatch.setattr(job_graph.rag, 'match_sync', match)
+    job = next(job for job in recommend(client).json()['jobs'] if job['basis'] == 'EVIDENCE')
+    assert job['matched'] == [{'skill': '재고 관리', 'source': '생산관리', 'excerpt': '수요예측과 재고관리 기법을 배운다.'}]
+    sent = calls[0]['messages'][1]['content']
+    assert sent == '1. 재고 관리 | A=생산관리 [수요예측과 재고관리 기법을 배운다.] B=회계원리'
+    direct = job['fit']
+    reply['letter'] = 'A2'
+    assert next(job for job in recommend(client).json()['jobs'] if job['basis'] == 'EVIDENCE')['fit'] < direct
+    reply['letter'] = 'A1'
+    assert not [job for job in recommend(client).json()['jobs'] if job['basis'] == 'EVIDENCE']
+
+
+def test_syllabus_is_read_for_the_term_the_student_took(client, student):
+    with pool.connection() as conn, conn.transaction(force_rollback=True):
+        conn.execute("INSERT INTO academic.dc_v_subj_inf(grad_div,curi_num,curi_nm,use_yn) VALUES ('1','TST001','시험 생산관리','Y')")
+        conn.execute("""INSERT INTO academic.dc_v_stu_sugang_inf(intg_uid,year,smt,grad_div,curi_num,course_cls,finish_yn,grade)
+          VALUES (%s,'2025','1','1','TST001','01','Y','1'),(%s,'2023','1','1','TST001','01','Y','9')""", (student, student))
+        conn.execute("""INSERT INTO academic.dc_v_lect_open_inf(year,smt,grad_div,curi_num,course_cls,lect_goal) VALUES
+          ('2025','1','1','TST001','01','재고관리 기법을 자세히 학습하고 실습한다.'),
+          ('2023','1','1','TST001','01','미이수한 학기의 강의목표도 읽지 않는다. 더 길어도 읽지 않는다.'),
+          ('2024','1','1','TST001','01','다른 해의 강의목표는 읽지 않는다. 더 길어도 읽지 않는다.')""")
+        conn.execute('SET LOCAL ROLE dc_app')
+        assert job_graph.syllabus_sentences(conn, student)['시험 생산관리'] == ['재고관리 기법을 자세히 학습하고 실습한다.']
