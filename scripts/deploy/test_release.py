@@ -256,3 +256,20 @@ class CourseInputTests(unittest.TestCase):
             server.m = {'stages':[]}
             with self.assertRaisesRegex(RuntimeError,'course load'):
                 server.deploy()
+
+
+class AuditHelperRootTests(unittest.TestCase):
+    def test_relocated_helper_keeps_container_application_root(self):
+        import ast
+        from types import SimpleNamespace
+        source = (release.TOOLS / 'audit.py').read_text(encoding='utf-8')
+        tree = ast.parse(source)
+        assignments = [n for n in tree.body if isinstance(n, ast.Assign) and any(isinstance(t, ast.Attribute) and isinstance(t.value, ast.Name) and t.value.id == 'rp' and t.attr == 'ROOT' for t in n.targets)]
+        self.assertEqual(len(assignments), 1)
+        rp = SimpleNamespace(ROOT=Path('/audit'))
+        exec(compile(ast.Module(body=assignments,type_ignores=[]),'<audit-root>','exec'), {'rp':rp,'Path':Path})
+        self.assertEqual(rp.ROOT, Path('/app'))
+        loader = source.index('spec.loader.exec_module(rp)')
+        override = source.index('rp.ROOT =')
+        self.assertLess(loader, override)
+        self.assertLess(override, source.index('rp.snapshot('))
