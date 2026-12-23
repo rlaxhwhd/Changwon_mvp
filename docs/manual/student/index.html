@@ -1,0 +1,330 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>드림캐치 학생 사용 매뉴얼</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+<style>
+@page{size:A4 portrait;margin:0}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:#d9dee6;color:#1d2430;font-family:Pretendard,"Malgun Gothic","Apple SD Gothic Neo",sans-serif;font-size:14px;line-height:1.55;word-break:keep-all;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.page{position:relative;width:210mm;height:297mm;margin:16px auto;padding:12mm 14mm 14mm;background:#fff;overflow:hidden}
+@media print{body{background:#fff}.page{margin:0;break-after:page}.page:last-child{break-after:auto}}
+h1{font-size:28px;line-height:1.3;font-weight:800;letter-spacing:-.02em}
+.sum{margin:4px 0 14px;color:#1a4f9c;font-size:17px;font-weight:700;letter-spacing:-.01em}
+h2{margin:16px 0 8px;font-size:15.5px;font-weight:700}
+.txt{margin-top:9px}
+.bar{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:14px}
+.bar span{display:flex;align-items:center;gap:7px;padding-top:6px;border-top:4px solid #dde3ec;color:#66707f;font-size:12.5px}
+.bar em{font-style:normal;font-weight:700}
+.bar .ok{border-color:#9dbbe6;color:#3b5f94}.bar .on{border-color:#1a5fcc;color:#1a4f9c;font-weight:700}
+figure{position:relative;flex:none;border-radius:6px;box-shadow:0 0 0 1px #cbd3df}
+.clip{height:100%;overflow:hidden;border-radius:6px}figure img{display:block;width:100%}
+.cover{display:grid;gap:15px;margin-top:22px}.cover div{display:grid;grid-template-columns:170px 1fr 28px;gap:14px;padding-bottom:15px;border-bottom:1px solid #dde3ec}.cover strong{font-size:16px}.cover em{font-style:normal;font-weight:700;color:#1a4f9c;text-align:right}
+.cards{display:grid;gap:14px;flex:none!important}
+.box{position:absolute;border:2.5px solid #e0322b;border-radius:7px}
+.box b,.steps i{display:grid;place-items:center;width:21px;height:21px;border-radius:50%;background:#e0322b;color:#fff;font:700 12.5px/1 Pretendard,"Malgun Gothic",sans-serif}
+.box b{position:absolute;left:-12px;top:-12px;box-shadow:0 0 0 2px #fff}
+.box b.l{left:-25px;top:calc(50% - 10.5px)}.box b.r{left:auto;right:-25px;top:calc(50% - 10.5px)}
+.box b.t{left:calc(50% - 10.5px);top:-23px}
+.lead{position:absolute;width:2.5px;margin-left:-1.25px;background:#e0322b;z-index:2}
+.lead:after{content:"";position:absolute;left:50%;bottom:-7px;transform:translateX(-50%);border:6px solid transparent;border-top:9px solid #e0322b;border-bottom:0}
+.gap{height:30px}.gap.s{height:10px}
+.row{display:flex;gap:26px;align-items:center}.row.top{align-items:flex-start;margin-top:12px}.row.tight{gap:14px;margin-top:0}
+.row>div,.row>ol,.row>p{flex:1;margin-top:0}
+.steps{list-style:none;margin-top:14px;display:grid;gap:9px}
+.steps.two{grid-template-columns:1fr 1fr;gap:7px 20px;font-size:13px}
+.steps li{display:flex;gap:9px}.steps i{flex:none;margin-top:1px}
+.note{margin-top:14px;padding:11px 15px;border-radius:6px;background:#eef4fc}.note p{margin-top:3px}
+.flow{display:grid;grid-template-columns:1fr 14px 1fr 14px 1fr 14px 1fr;gap:7px;align-items:center}
+.flow div{padding:12px 8px;border-radius:6px;background:#eef4fc;text-align:center;font-size:13px;line-height:1.45}
+.flow em{display:block;color:#1a5fcc;font-style:normal;font-weight:800;font-size:20px;line-height:1.2}.flow strong{font-size:15.5px}
+.flow s{border:7px solid transparent;border-left:10px solid #1a5fcc;border-right:0;width:0}
+table{width:100%;border-collapse:collapse;font-size:13px;text-align:center}th,td{border:1px solid #cbd3df;padding:6px 4px}th{background:#eef4fc;font-weight:700}
+footer{position:absolute;left:14mm;right:14mm;bottom:7mm;display:flex;justify-content:space-between;color:#66707f;font-size:11.5px}
+</style></head><body>
+<section class="page"><h1>드림캐치 학생 사용 매뉴얼</h1><p class="sum">찾는 메뉴의 쪽 번호를 확인하세요.</p><div class="cover"><div><strong>CARE 7+ 과정</strong><span>로그인, 핵심진단, 후속진단, 상담 신청, 로드맵 확인</span><em>2</em></div><div><strong>AI 커리어 라운지</strong><span>나의 준비 상태, 종합 AI 코멘트, 핵심역량, 목표 달성 계획</span><em>8</em></div><div><strong>로드맵 수정요청</strong><span>로드맵 항목 바꾸기, 추가, 빼기, 글로 요청</span><em>10</em></div><div><strong>비교과 프로그램</strong><span>프로그램 찾기, 신청과 취소, 참여 현황, 설문조사</span><em>13</em></div><div><strong>내 성장</strong><span>활동과 자격 등록, 퀘스트보드, 오늘의 성장퀘스트, 성장경험일지</span><em>17</em></div><div><strong>기업정보 플랫폼</strong><span>채용공고와 지원, AI 맞춤채용, AI 자소서, 컨설팅, AI 인터뷰</span><em>22</em></div><div><strong>마이페이지</strong><span>포트폴리오, 회사 제출용 포트폴리오, 지원 내역, 활동 기록</span><em>31</em></div></div><div class="note"><b>화면 보는 법</b><p>빨간 테두리는 눌러야 하거나 확인할 곳입니다. 테두리 옆 번호는 같은 쪽의 설명 번호와 같습니다.</p><p>화면 속 이름, 학번, 기업명, 작성 내용은 예시입니다. 학년과 진행 단계에 따라 보이는 내용이 다를 수 있습니다.</p></div><div class="note"><b>메뉴가 잠겨 있나요?</b><p>비교과 프로그램과 기업정보 플랫폼은 로드맵이 확정된 뒤에 이용할 수 있습니다. 먼저 CARE 7+ 과정을 순서대로 진행하세요.</p></div><footer><span>드림캐치 학생 사용 매뉴얼</span><span>1</span></footer></section>
+<section class="page"><h1>CARE 7+ 시작하기</h1><p class="sum">진단부터 로드맵까지, 네 단계를 순서대로 진행합니다.</p>
+<div class="flow">
+<div><em>1</em><strong>핵심진단</strong><p>C-CORE 검사로<br>나의 유형을 확인</p></div><s></s>
+<div><em>2</em><strong>후속진단</strong><p>유형에 맞는<br>검사 1종 응시</p></div><s></s>
+<div><em>3</em><strong>상담</strong><p>CARE+ 7 연계 상담<br>신청·참여</p></div><s></s>
+<div><em>4</em><strong>로드맵</strong><p>상담사가 확정한<br>나의 계획 확인</p></div></div>
+<p class="txt">앞 단계를 마쳐야 다음 단계가 열립니다. 로드맵이 확정되면 비교과 프로그램과 취업지원 메뉴를 이용할 수 있습니다.</p>
+<h2>로그인</h2>
+<div class="row"><figure style="width:380px;height:275.7px"><div class="clip"><img style="height:275.7px;margin-top:-0.0px" src="img/login.png" alt="통합 로그인 화면"></div><span class="box" style="left:27.9px;top:101.3px;width:318.9px;height:28.8px"><b class="l">1</b></span><span class="box" style="left:27.9px;top:161.2px;width:323.3px;height:28.8px"><b class="l">2</b></span><span class="box" style="left:31.2px;top:203.8px;width:317.7px;height:39.6px"><b class="l">3</b></span></figure>
+<ol class="steps"><li><i>1</i><div><b>아이디</b>에 학번을 입력합니다.</div></li><li><i>2</i><div><b>비밀번호</b>를 입력합니다.</div></li><li><i>3</i><div><b>로그인</b> 버튼을 누르면 메인 화면으로 이동합니다.</div></li></ol></div>
+<h2>사용할 메뉴와 나의 현재 위치</h2>
+<figure style="width:688px;height:75.0px"><div class="clip"><img style="height:75.0px;margin-top:-0.0px" src="img/header.png" alt="상단 메뉴"></div><span class="box" style="left:119.6px;top:35.8px;width:53.6px;height:33.0px"><b class="t">1</b></span><span class="box" style="left:184.6px;top:35.8px;width:70.2px;height:33.0px"><b class="t">2</b></span><span class="box" style="left:266.2px;top:35.8px;width:80.8px;height:33.0px"><b class="t">3</b></span></figure>
+<div class="row top"><figure style="width:400px;height:222.9px"><div class="clip"><img style="height:222.9px;margin-top:-0.0px" src="img/s1-journey.png" alt="나의 진로 여정 카드"></div><span class="box" style="left:11.8px;top:146.8px;width:57.2px;height:55.1px"></span></figure>
+<div><ol class="steps"><li><i>1</i><div><b>진단센터</b> 핵심진단과 후속진단</div></li><li><i>2</i><div><b>학생상담센터</b> 상담 신청과 상담현황</div></li><li><i>3</i><div><b>진로취업 로드맵</b> 확정된 로드맵</div></li></ol>
+<p class="txt">메인 화면의 <b>나의 진로 여정</b>에서 지금 어느 단계인지 볼 수 있습니다. 색이 진하게 표시된 곳이 현재 단계입니다.</p></div></div><footer><span>드림캐치 학생 사용 매뉴얼</span><span>2</span></footer></section>
+<section class="page"><div class="bar"><span class="on"><em>1</em>핵심진단</span><span class=""><em>2</em>후속진단</span><span class=""><em>3</em>상담 신청</span><span class=""><em>4</em>로드맵</span></div><h1>1. 진단센터 &gt; C-CORE 핵심진단</h1><p class="sum">처음 로그인했다면 핵심진단부터 응시합니다.</p>
+<h2>메인 화면에서 이동하기</h2>
+<figure style="width:560px;height:178.2px"><div class="clip"><img style="height:178.2px;margin-top:-0.0px" src="img/s1-banner.png" alt="핵심진단 안내 배너"></div><span class="box" style="left:23.7px;top:115.0px;width:121.8px;height:42.4px"><b class="">1</b></span><span class="lead" style="left:84.6px;top:157.5px;height:40.7px"></span></figure>
+<div class="gap"></div>
+<div class="row"><figure style="width:400px;height:251.9px"><div class="clip"><img style="height:251.9px;margin-top:-0.0px" src="img/s1-card.png" alt="C-CORE 핵심진단검사 카드"></div><span class="box" style="left:21.1px;top:154.8px;width:169.9px;height:40.4px"><b class="">2</b></span><span class="box" style="left:191.1px;top:154.8px;width:187.8px;height:40.4px"><b class="">3</b></span></figure>
+<ol class="steps"><li><i>1</i><div><b>핵심진단 응시하기</b>를 누르면 진단센터로 이동합니다.</div></li><li><i>2</i><div><b>검사시작</b>을 누르면 검사 사이트가 새 탭으로 열립니다. 약 15분, 39문항입니다.</div></li><li><i>3</i><div>검사를 마치고 이 화면으로 돌아오면 <b>결과보기</b>가 열립니다. 응시 전에는 자물쇠로 표시됩니다.</div></li></ol></div>
+<div class="note"><b>검사 전에 확인하세요</b>
+<p>검사 사이트에는 <b>본인 학번을 정확히</b> 입력해야 합니다. 학번이 다르면 결과를 불러올 수 없습니다.</p>
+<p>새 탭이 열리지 않으면 브라우저의 팝업 차단을 해제한 뒤 다시 누릅니다.</p></div>
+<h2>아직 잠겨 있는 메뉴</h2>
+<figure style="width:688px;height:153.6px"><div class="clip"><img style="height:153.6px;margin-top:-0.0px" src="img/s1-lock.png" alt="잠긴 상담 신청 화면"></div></figure>
+<p class="txt">진단을 마치기 전에는 상담 신청이 잠겨 있습니다. 잠긴 화면의 버튼을 누르면 지금 해야 할 단계로 이동합니다.</p><footer><span>드림캐치 학생 사용 매뉴얼</span><span>3</span></footer></section>
+<section class="page"><div class="bar"><span class="ok"><em>✓</em>핵심진단</span><span class="on"><em>2</em>후속진단</span><span class=""><em>3</em>상담 신청</span><span class=""><em>4</em>로드맵</span></div><h1>2. 진단센터 &gt; 후속진단</h1><p class="sum">핵심진단으로 유형이 정해지면, 그 유형에 맞는 검사를 한 번 더 응시합니다.</p>
+<h2>핵심진단 결과 보고 후속진단 응시하기</h2>
+<figure style="width:688px;height:215.6px"><div class="clip"><img style="height:215.6px;margin-top:-0.0px" src="img/s2-cards.png" alt="핵심진단과 후속진단 카드"></div><span class="box" style="left:163.8px;top:132.3px;width:163.9px;height:36.1px"><b class="">1</b></span><span class="lead" style="left:245.7px;top:168.3px;height:67.2px"></span><span class="box" style="left:360.4px;top:132.3px;width:148.4px;height:36.1px"><b class="">2</b></span></figure>
+<div class="gap"></div>
+<figure style="width:688px;height:312.6px"><div class="clip"><img style="height:312.6px;margin-top:-0.0px" src="img/s2-result.png" alt="C-CORE 결과 화면"></div></figure>
+<ol class="steps"><li><i>1</i><div>완료한 핵심진단의 <b>결과보기</b>를 누르면 나의 유형과 영역별 점수가 나옵니다. 아래쪽에서 AI 코멘트도 볼 수 있습니다.</div></li><li><i>2</i><div>새로 열린 후속진단의 <b>검사시작</b>을 눌러 응시합니다. 방법은 핵심진단과 같습니다.</div></li></ol>
+<h2>유형별 후속진단</h2>
+<table><tr><th>나의 유형</th><td>진로탐색형</td><td>진로설정형</td><td>역량성장형</td><td>취업준비형</td><td>우수인재형</td></tr>
+<tr><th>후속진단</th><td>C-1 진로탐색</td><td>C-2 진로설정</td><td>C-3 역량수준</td><td>C-4 구직역량</td><td>C-6 우수인재</td></tr></table>
+<p class="txt">이 쪽의 화면은 <b>역량성장형</b> 예시입니다. <b>취약관리형</b>은 후속진단 대신 진단센터에 표시되는 학생상담센터 안내를 따릅니다.</p><footer><span>드림캐치 학생 사용 매뉴얼</span><span>4</span></footer></section>
+<section class="page"><div class="bar"><span class="ok"><em>✓</em>핵심진단</span><span class="ok"><em>✓</em>후속진단</span><span class="on"><em>3</em>상담 신청</span><span class=""><em>4</em>로드맵</span></div><h1>3-1. 학생상담센터 &gt; 상담 시간 선택</h1><p class="sum">진단 2종을 모두 마치면 CARE+ 7 연계 상담을 신청할 수 있습니다.</p>
+<h2>상담 종류 고르기</h2>
+<figure style="width:688px;height:153.6px"><div class="clip"><img style="height:153.6px;margin-top:-0.0px" src="img/s3-track.png" alt="상담 종류 선택 화면"></div><span class="box" style="left:19.2px;top:101.2px;width:71.5px;height:33.3px"><b class="r">1</b></span><span class="lead" style="left:54.9px;top:134.4px;height:39.2px"></span></figure>
+<div class="gap"></div>
+<div class="row top tight"><figure style="width:462px;height:397.4px"><div class="clip"><img style="height:397.4px;margin-top:-0.0px" src="img/s3-cal.png" alt="상담 일정표"></div><span class="box" style="left:291.4px;top:224.8px;width:80.8px;height:29.5px"><b class="">2</b></span></figure><figure style="width:212px;height:398.8px"><div class="clip"><img style="height:398.8px;margin-top:-0.0px" src="img/s3-panel.png" alt="상담사 선택"></div><span class="box" style="left:13.9px;top:66.9px;width:184.2px;height:48.9px"><b class="">3</b></span><span class="box" style="left:13.2px;top:346.9px;width:185.5px;height:36.1px"><b class="">4</b></span></figure></div>
+<ol class="steps"><li><i>1</i><div><b>학생상담센터</b> 메뉴로 들어가 CARE+ 7 연계 상담의 <b>신청하기</b>를 누릅니다.</div></li><li><i>2</i><div>일정표에서 <b>예약 가능</b>한 시간을 누릅니다. 다른 주는 위쪽 화살표로 넘깁니다.</div></li><li><i>3</i><div>그 시간에 상담할 수 있는 <b>상담사</b>를 고릅니다.</div></li><li><i>4</i><div>예약 정보를 확인하고 <b>상담 예약하기</b>를 누릅니다.</div></li></ol>
+<div class="note"><b>일반 진로·취업 상담은 언제 신청하나요?</b><p>로드맵이 확정된 뒤에 열립니다. 처음에는 CARE+ 7 연계 상담을 신청하세요.</p></div><footer><span>드림캐치 학생 사용 매뉴얼</span><span>5</span></footer></section>
+<section class="page"><div class="bar"><span class="ok"><em>✓</em>핵심진단</span><span class="ok"><em>✓</em>후속진단</span><span class="on"><em>3</em>상담 신청</span><span class=""><em>4</em>로드맵</span></div><h1>3-2. 학생상담센터 &gt; 동의서와 신청서</h1><p class="sum">동의서에 서명하고 신청서를 제출하면 상담 신청이 끝납니다.</p>
+<h2>상담 신청 동의서</h2>
+<figure style="width:600px;height:148.7px"><div class="clip"><img style="height:148.7px;margin-top:-0.0px" src="img/s3-consent1.png" alt="동의 항목"></div><span class="box" style="left:453.6px;top:103.8px;width:66.3px;height:35.8px"><b class="">1</b></span></figure>
+<div class="gap s"></div>
+<figure style="width:600px;height:154.4px"><div class="clip"><img style="height:154.4px;margin-top:-0.0px" src="img/s3-consent2.png" alt="서명과 다음 버튼"></div><span class="box" style="left:99.5px;top:50.4px;width:475.4px;height:34.4px"><b class="">2</b></span><span class="box" style="left:537.4px;top:118.5px;width:62.5px;height:35.8px"><b class="">3</b></span><span class="lead" style="left:568.6px;top:154.3px;height:20.2px"></span></figure>
+<div class="gap"></div>
+<div class="row top"><ol class="steps"><li><i>1</i><div>세 항목 모두 <b>예</b>를 선택합니다.</div></li><li><i>2</i><div>서명 칸에 <b>본인 이름</b>을 입력합니다.</div></li><li><i>3</i><div><b>다음</b>을 누르면 신청서가 열립니다.</div></li><li><i>4</i><div><b>상담 목적</b>을 적습니다.</div></li><li><i>5</i><div><b>상담 주제</b>를 고릅니다. 유형에 맞는 주제가 나옵니다.</div></li><li><i>6</i><div><b>희망기업</b>은 있을 때만 적습니다.</div></li><li><i>7</i><div><b>예약 신청하기</b>를 누르면 완료됩니다.</div></li></ol>
+<figure style="width:400px;height:367.3px"><div class="clip"><img style="height:367.3px;margin-top:-0.0px" src="img/s3-form.png" alt="상담 예약 신청서"></div><span class="box" style="left:3.5px;top:114.0px;width:392.9px;height:77.9px"><b class="l">4</b></span><span class="box" style="left:3.5px;top:225.8px;width:392.9px;height:34.8px"><b class="l">5</b></span><span class="box" style="left:3.5px;top:289.8px;width:392.9px;height:34.8px"><b class="l">6</b></span><span class="box" style="left:318.7px;top:331.6px;width:77.8px;height:32.1px"><b class="">7</b></span></figure></div>
+<div class="note"><b>신청한 다음에는</b><p>상담사가 내용을 확인하고 일정을 확정합니다. 진행 상태는 <b>학생상담센터 &gt; 상담현황</b>에서 확인하세요.</p></div><footer><span>드림캐치 학생 사용 매뉴얼</span><span>6</span></footer></section>
+<section class="page"><div class="bar"><span class="ok"><em>✓</em>핵심진단</span><span class="ok"><em>✓</em>후속진단</span><span class="ok"><em>✓</em>상담 신청</span><span class="on"><em>4</em>로드맵</span></div><h1>4. 진로취업 로드맵 &gt; 진행 현황</h1><p class="sum">상담을 마치고 상담사가 로드맵을 확정하면 나의 계획이 열립니다.</p>
+<div class="row"><figure style="width:330px;height:183.9px"><div class="clip"><img style="height:183.9px;margin-top:-0.0px" src="img/s4-journey.png" alt="역량강화 단계로 바뀐 진로 여정"></div><span class="box" style="left:141.0px;top:120.8px;width:47.9px;height:46.2px"></span></figure>
+<p class="txt">로드맵이 확정되면 진로 여정이 <b>역량강화</b> 단계로 바뀝니다. 이때부터 <b>비교과 프로그램</b>과 <b>취업지원</b> 메뉴를 이용할 수 있습니다.</p></div>
+<h2>로드맵 확인하고 실천하기</h2>
+<figure style="width:600px;height:174.0px"><div class="clip"><img style="height:174.0px;margin-top:-0.0px" src="img/s4-sum.png" alt="로드맵 이행률"></div><span class="box" style="left:3.9px;top:3.9px;width:592.2px;height:90.8px"><b class="">1</b></span><span class="box" style="left:3.9px;top:102.5px;width:592.2px;height:67.6px"><b class="">2</b></span></figure>
+<div class="gap s"></div>
+<figure style="width:600px;height:193.1px"><div class="clip"><img style="height:193.1px;margin-top:-0.0px" src="img/s4-growth.png" alt="내 성장 활동 목록"></div><span class="box" style="left:23.3px;top:97.5px;width:87.2px;height:21.9px"><b class="r">3</b></span><span class="box" style="left:8.2px;top:152.7px;width:20.1px;height:20.1px"><b class="l">4</b></span></figure>
+<div class="gap s"></div>
+<figure style="width:600px;height:84.7px"><div class="clip"><img style="height:84.7px;margin-top:-0.0px" src="img/s4-foot.png" alt="로드맵 변경 안내"></div><span class="box" style="left:311.7px;top:27.4px;width:68.4px;height:29.9px"><b class="">5</b></span><span class="box" style="left:379.0px;top:27.4px;width:68.4px;height:29.9px"><b class="r">6</b></span></figure>
+<ol class="steps two"><li><i>1</i><div><b>로드맵 이행률</b>은 전체 계획 중 완료한 비율입니다.</div></li><li><i>2</i><div><b>세 영역</b>의 진행률입니다. 비교과는 수료, 강의는 이수가 확인되면 자동으로 완료됩니다.</div></li><li><i>3</i><div>자격증·어학은 <b>증빙 등록</b> 후 승인되면 완료됩니다.</div></li><li><i>4</i><div>그 밖의 <b>내 성장 활동</b>은 실천한 뒤 직접 체크합니다.</div></li><li><i>5</i><div>목표 직무가 바뀌었다면 <b>상담 예약</b>을 누릅니다.</div></li><li><i>6</i><div>일부 항목만 바꾸려면 <b>변경 요청</b>을 보냅니다.</div></li></ol><footer><span>드림캐치 학생 사용 매뉴얼</span><span>7</span></footer></section>
+<section class="page"><h1>AI 커리어 라운지 &gt; 한눈에 보기</h1><p class="sum">진단부터 비교과까지 나의 준비 상태를 한 화면에서 확인합니다.</p>
+<h2>안내 팝업 닫기</h2>
+<div class="row"><figure style="width:430px;height:298.1px"><div class="clip"><img style="height:298.1px;margin-top:-0.0px" src="img/lg-pop.png" alt="라운지 안내 팝업"></div><span class="box" style="left:270.2px;top:157.2px;width:105.0px;height:17.7px"><b class="r">1</b></span><span class="box" style="left:177.0px;top:279.2px;width:76.0px;height:18.9px"><b class="r">2</b></span></figure>
+<ol class="steps"><li><i>1</i><div>팝업 아래의 <b>닫기</b>를 누르면 그 팝업만 닫힙니다. <b>오늘 하루 보지 않기</b>를 누르면 오늘은 다시 나오지 않습니다.</div></li><li><i>2</i><div><b>모두 닫기</b>를 누르면 열린 팝업이 한 번에 닫힙니다.</div></li></ol></div>
+<h2>나의 준비 상태</h2>
+<figure style="width:688px;height:208.3px"><div class="clip"><img style="height:228.9px;margin-top:-6.9px" src="img/lg-stat.png" alt="진단·상담·로드맵·비교과·레벨 현황"></div></figure>
+<p class="txt">진단 완료 수, 상담 건수, 로드맵 이행률, 비교과 이수, 성장 레벨을 차례로 보여 줍니다.</p>
+<h2>종합 AI 코멘트</h2>
+<div class="row"><figure style="width:400px;height:243.2px"><div class="clip"><img style="height:243.2px;margin-top:-0.0px" src="img/lg-ai.png" alt="종합 AI 코멘트"></div></figure>
+<div><p>진단·상담·로드맵 기록을 바탕으로 강점과 보완점을 정리한 글입니다. <b>더보기</b>를 누르면 전체 내용이 열립니다.</p><p class="txt">코멘트를 만든 뒤 기록이 바뀌면 노란색 안내가 나옵니다. <b>다시 생성</b>을 누르면 새 기록으로 만듭니다.</p><p class="txt">AI가 쓴 초안이므로 상담사의 확정 의견과 구분해서 참고하세요.</p></div></div><footer><span>드림캐치 학생 사용 매뉴얼</span><span>8</span></footer></section>
+<section class="page"><h1>AI 커리어 라운지 &gt; 역량과 목표</h1><p class="sum">핵심역량, 진단 결과, 목표 달성 계획을 이어서 확인합니다.</p>
+<h2>5대 핵심역량</h2>
+<div class="row"><figure style="width:430px;height:171.4px"><div class="clip"><img style="height:171.4px;margin-top:-0.0px" src="img/lg-comp.png" alt="5대 핵심역량 그래프"></div></figure><p>파란 선은 <b>나의 현재</b>, 빨간 선은 <b>목표 수준</b>입니다. 그래프 아래의 <b>교과·비교과</b> 버튼으로 기준을 바꿔 봅니다.</p></div>
+<h2>진단 결과</h2>
+<div class="row"><figure style="width:430px;height:189.4px"><div class="clip"><img style="height:189.4px;margin-top:-0.0px" src="img/lg-diag.png" alt="진단 결과 카드"></div></figure><p>핵심진단으로 정해진 <b>나의 유형</b>과 후속진단 완료 여부, 검사에서 다룬 영역을 보여 줍니다.</p></div>
+<h2>목표 달성 계획</h2>
+<figure style="width:480px;height:372.8px"><div class="clip"><img style="height:372.8px;margin-top:-0.0px" src="img/lg-goal.png" alt="목표 달성 계획"></div><span class="box" style="left:392.8px;top:326.3px;width:69.6px;height:27.7px"><b class="r">1</b></span></figure>
+<ol class="steps"><li><i>1</i><div>목표 직무와 세 영역의 할 일을 확인하고, <b>로드맵 전체 보기</b>를 누르면 진행 현황 화면으로 이동합니다.</div></li></ol>
+<p class="txt">화면 아래에는 <b>이번 주 할 일</b>(상담·비교과·설문 일정)과 <b>성장 활동 기록</b>, <b>상담 현황</b>이 이어집니다.</p><footer><span>드림캐치 학생 사용 매뉴얼</span><span>9</span></footer></section>
+<section class="page"><h1>진로취업 로드맵 &gt; 수정요청 (바꾸기)</h1><p class="sum">로드맵 항목을 다른 강의나 프로그램으로 바꿔 달라고 요청합니다.</p>
+<h2>요청 방법 고르기</h2>
+<figure style="width:688px;height:90.9px"><div class="clip"><img style="height:90.9px;margin-top:-0.0px" src="img/rr-modes.png" alt="수정 요청 방법 네 가지"></div></figure>
+<h2>항목 바꾸기</h2>
+<figure style="width:660px;height:444.9px"><div class="clip"><img style="height:444.9px;margin-top:-0.0px" src="img/rr-rep1.png" alt="바꿀 칸 고르기"></div><span class="box" style="left:8.1px;top:8.1px;width:162.0px;height:30.8px"><b class="">1</b></span><span class="box" style="left:30.2px;top:329.5px;width:599.6px;height:55.3px"><b class="">2</b></span></figure>
+<ol class="steps"><li><i>1</i><div><b>바꾸기</b>를 누릅니다.</div></li><li><i>2</i><div>로드맵에서 <b>바꿀 칸</b>을 고릅니다. 영역 버튼을 누르면 해당 영역만 보입니다.</div></li></ol>
+<div class="note"><b>바로 바뀌지 않습니다</b><p>상담사가 요청을 승인해야 로드맵에 반영됩니다. 진행 상태는 <b>학생상담센터 &gt; 상담현황</b>에서 확인하세요.</p></div><footer><span>드림캐치 학생 사용 매뉴얼</span><span>10</span></footer></section>
+<section class="page"><h1>진로취업 로드맵 &gt; 수정요청 (바꾸기 이어서)</h1><p class="sum">대신 넣을 항목을 고르고 사유를 적어 보냅니다.</p>
+<h2>새 항목 고르기</h2>
+<figure style="width:600px;height:301.7px"><div class="clip"><img style="height:301.7px;margin-top:-0.0px" src="img/rr-rep2.png" alt="새 항목 고르기"></div><span class="box" style="left:6.9px;top:77.5px;width:586.2px;height:29.4px"><b class="r">3</b></span><span class="box" style="left:539.2px;top:174.4px;width:44.4px;height:25.6px"><b class="r">4</b></span></figure>
+<ol class="steps"><li><i>3</i><div>대신 넣을 항목을 <b>이름으로 검색</b>합니다. 단과대학과 학과로도 좁힐 수 있습니다.</div></li><li><i>4</i><div>원하는 항목의 <b>고르기</b>를 누릅니다.</div></li></ol>
+<h2>요청 보내기</h2>
+<figure style="width:600px;height:337.0px"><div class="clip"><img style="height:337.0px;margin-top:-0.0px" src="img/rr-rep3.png" alt="요청 내용 작성"></div><span class="box" style="left:14.7px;top:178.1px;width:570.7px;height:112.1px"><b class="r">5</b></span><span class="box" style="left:253.7px;top:294.9px;width:331.7px;height:28.7px"><b class="r">6</b></span></figure>
+<ol class="steps"><li><i>5</i><div>바꾸려는 <b>사유</b>를 적습니다.</div></li><li><i>6</i><div><b>수정 요청 보내기</b>를 누릅니다.</div></li></ol><footer><span>드림캐치 학생 사용 매뉴얼</span><span>11</span></footer></section>
+<section class="page"><h1>진로취업 로드맵 &gt; 수정요청 (추가·빼기·글)</h1><p class="sum">새 항목을 더하거나 빼고, 고르기 어려운 내용은 글로 요청합니다.</p>
+<h2>추가하기</h2>
+<div class="row"><figure style="width:440px;height:92.2px"><div class="clip"><img style="height:92.2px;margin-top:-0.0px" src="img/rr-add.png" alt="추가할 영역 고르기"></div><span class="box" style="left:109.8px;top:2.7px;width:113.3px;height:25.9px"><b class="">1</b></span><span class="box" style="left:10.8px;top:67.9px;width:418.5px;height:23.9px"><b class="r">2</b></span></figure>
+<ol class="steps"><li><i>1</i><div><b>추가</b>를 누릅니다.</div></li><li><i>2</i><div><b>영역</b>을 고른 뒤, 아래 목록에서 넣을 항목을 고릅니다.</div></li></ol></div>
+<h2>빼기</h2>
+<div class="row"><figure style="width:440px;height:192.2px"><div class="clip"><img style="height:192.2px;margin-top:-0.0px" src="img/rr-del.png" alt="빼기 요청 내용"></div></figure><p><b>빼기</b>를 누르고 뺄 칸을 고릅니다. 사유를 적은 뒤 <b>수정 요청 보내기</b>를 누릅니다.</p></div>
+<h2>글로 요청</h2>
+<div class="row"><figure style="width:440px;height:236.2px"><div class="clip"><img style="height:236.2px;margin-top:-0.0px" src="img/rr-text.png" alt="글로 요청하기"></div><span class="box" style="left:8.2px;top:36.1px;width:423.6px;height:28.6px"><b class="r">3</b></span><span class="box" style="left:8.2px;top:74.6px;width:423.6px;height:87.3px"><b class="r">4</b></span><span class="box" style="left:8.2px;top:160.2px;width:423.6px;height:43.3px"><b class="r">5</b></span><span class="box" style="left:183.5px;top:202.8px;width:248.3px;height:26.1px"><b class="r">6</b></span></figure>
+<ol class="steps"><li><i>3</i><div><b>요청 제목</b>을 적습니다.</div></li><li><i>4</i><div><b>바꾸고 싶은 내용과 사유</b>를 적습니다.</div></li><li><i>5</i><div>관련된 칸을 골랐다면 여기에 표시됩니다.</div></li><li><i>6</i><div><b>수정 요청 보내기</b>를 누릅니다.</div></li></ol></div>
+<h2>요청 방법이 제한된 항목</h2>
+<table><tr><th>항목</th><th>요청 방법</th></tr><tr><td>학교가 넣은 비교과 프로그램</td><td>바꾸기와 빼기를 할 수 없습니다.</td></tr><tr><td>내 성장 활동</td><td><b>글로 요청</b>만 할 수 있습니다.</td></tr><tr><td>이미 완료한 칸</td><td>바꾸기를 할 수 없습니다.</td></tr></table><footer><span>드림캐치 학생 사용 매뉴얼</span><span>12</span></footer></section>
+<section class="page"><h1>비교과 프로그램 &gt; 찾기</h1><p class="sum">나에게 맞는 프로그램을 추천받거나 직접 검색합니다.</p>
+<h2>나에게 맞는 프로그램 추천받기</h2>
+<figure style="width:560px;height:177.0px"><div class="clip"><img style="height:177.0px;margin-top:-0.0px" src="img/pg-lock.png" alt="추천 열기 전"></div><span class="box" style="left:223.8px;top:133.0px;width:112.3px;height:26.7px"><b class="">1</b></span><span class="lead" style="left:280.0px;top:159.7px;height:37.3px"></span></figure>
+<div class="gap"></div>
+<figure style="width:600px;height:136.5px"><div class="clip"><img style="height:189.6px;margin-top:-0.0px" src="img/pg-reco.png" alt="추천 결과"></div></figure>
+<h2>직접 찾기</h2>
+<figure style="width:670px;height:299.2px"><div class="clip"><img style="height:299.2px;margin-top:-0.0px" src="img/pg-list.png" alt="프로그램 목록"></div><span class="box" style="left:4.4px;top:4.4px;width:228.0px;height:26.9px"><b class="">2</b></span><span class="box" style="left:234.8px;top:5.2px;width:262.2px;height:25.3px"><b class="">3</b></span><span class="box" style="left:524.2px;top:35.9px;width:73.1px;height:25.3px"><b class="">4</b></span><span class="box" style="left:176.7px;top:76.9px;width:155.5px;height:217.9px"><b class="">5</b></span><span class="box" style="left:141.0px;top:264.7px;width:22.1px;height:22.1px"><b class="r">6</b></span></figure>
+<ol class="steps two"><li><i>1</i><div><b>나에게 맞는 비교과 프로그램 보기</b>를 누르면 학년과 진단유형에 맞는 프로그램이 나옵니다.</div></li><li><i>2</i><div><b>프로그램 이름</b>으로 검색합니다.</div></li><li><i>3</i><div><b>대상과 모집 상태</b>로 좁힙니다.</div></li><li><i>4</i><div><b>찜 목록 보기</b>를 누르면 담아 둔 프로그램만 보입니다.</div></li><li><i>5</i><div><b>카드</b>를 누르면 상세 화면이 열립니다.</div></li><li><i>6</i><div><b>하트</b>를 누르면 찜 목록에 담깁니다.</div></li></ol><footer><span>드림캐치 학생 사용 매뉴얼</span><span>13</span></footer></section>
+<section class="page"><h1>비교과 프로그램 &gt; 상세 보기와 신청</h1><p class="sum">대상과 일정을 확인하고 신청합니다.</p>
+<h2>프로그램 확인하고 신청 누르기</h2>
+<figure style="width:670px;height:263.7px"><div class="clip"><img style="height:263.7px;margin-top:-0.0px" src="img/pd-main.png" alt="프로그램 상세"></div><span class="box" style="left:503.7px;top:220.5px;width:150.6px;height:28.6px"><b class="l">3</b></span><span class="box" style="left:503.7px;top:192.7px;width:150.6px;height:27.5px"><b class="l">2</b></span><span class="box" style="left:315.0px;top:17.3px;width:156.8px;height:133.3px"><b class="">1</b></span></figure>
+<h2>신청서 작성하기</h2>
+<div class="row top"><div class="cards"><figure style="width:430px;height:245.8px"><div class="clip"><img style="height:245.8px;margin-top:-0.0px" src="img/pa-form1.png" alt="신청서"></div><span class="box" style="left:2.9px;top:141.7px;width:424.1px;height:25.7px"><b class="r">4</b></span><span class="box" style="left:2.9px;top:191.0px;width:424.1px;height:48.4px"><b class="r">5</b></span></figure><figure style="width:430px;height:29.6px"><div class="clip"><img style="height:29.6px;margin-top:-0.0px" src="img/pa-form2.png" alt="신청 버튼"></div><span class="box" style="left:394.4px;top:2.9px;width:32.7px;height:23.7px"><b class="r">6</b></span></figure></div>
+<ol class="steps"><li><i>1</i><div><b>신청마감일, 정원, 장소</b>를 확인합니다. 아래쪽에 참여 대상과 자세한 내용이 있습니다.</div></li><li><i>2</i><div><b>관심 프로그램 담기</b>를 누르면 찜 목록에 들어갑니다.</div></li><li><i>3</i><div><b>신청하기</b>를 누르면 신청서가 열립니다.</div></li><li><i>4</i><div>프로그램을 <b>알게 된 경로</b>를 고릅니다.</div></li><li><i>5</i><div><b>신청 동기</b>를 적습니다.</div></li><li><i>6</i><div><b>신청</b>을 누르면 완료됩니다.</div></li></ol></div>
+<div class="note"><b>신청 전에 확인하세요</b><p>신청서의 연락처가 다르면 화면에 표시된 안내대로 와글 개인정보에서 먼저 변경합니다.</p><p>참여 대상에 내 진단유형이 없으면 신청할 수 없다는 안내가 나옵니다.</p></div><footer><span>드림캐치 학생 사용 매뉴얼</span><span>14</span></footer></section>
+<section class="page"><h1>비교과 프로그램 &gt; 회차 신청과 취소</h1><p class="sum">여러 번 열리는 프로그램은 원하는 회차를 골라 신청합니다.</p>
+<h2>회차별 신청</h2>
+<figure style="width:620px;height:215.0px"><div class="clip"><img style="height:215.0px;margin-top:-0.0px" src="img/pd-rounds.png" alt="회차별 프로그램 표"></div></figure>
+<p class="txt">회차가 여러 개인 프로그램은 상세 화면 맨 아래에 <b>회차별 프로그램</b> 표가 있습니다. 모집기간과 진행기간을 비교하고, 원하는 회차의 <b>진행</b> 칸에 있는 신청 버튼을 누릅니다.</p>
+<h2>신청 취소</h2>
+<div class="row"><figure style="width:290px;height:489.4px"><div class="clip"><img style="height:489.4px;margin-top:-0.0px" src="img/pd-cancel.png" alt="신청 취소 버튼"></div><span class="box" style="left:21.9px;top:424.6px;width:246.3px;height:44.7px"><b class="r">1</b></span></figure>
+<div><ol class="steps"><li><i>1</i><div>신청한 프로그램의 상세 화면에서 <b>신청 취소</b>를 누릅니다.</div></li></ol>
+<div class="note"><b>취소할 수 있는 때</b><p>상태가 <b>선발대기중</b>일 때만 직접 취소할 수 있습니다. 선발이 끝났다면 프로그램 담당자에게 문의하세요.</p></div></div></div><footer><span>드림캐치 학생 사용 매뉴얼</span><span>15</span></footer></section>
+<section class="page"><h1>비교과 프로그램 &gt; 참여 현황과 설문조사</h1><p class="sum">신청한 프로그램의 선발 결과, 설문조사, 인증서를 확인합니다.</p>
+<h2>비교과프로그램 현황</h2>
+<figure style="width:670px;height:226.3px"><div class="clip"><img style="height:226.3px;margin-top:-0.0px" src="img/ps-list.png" alt="비교과 현황 목록"></div><span class="box" style="left:4.6px;top:4.6px;width:249.8px;height:30.5px"><b class="r">1</b></span><span class="box" style="left:310.2px;top:131.3px;width:48.2px;height:47.0px"><b class="t">2</b></span><span class="box" style="left:475.9px;top:71.4px;width:143.1px;height:34.1px"><b class="r">4</b></span><span class="box" style="left:437.3px;top:71.4px;width:42.6px;height:63.9px"><b class="">3</b></span><span class="box" style="left:621.6px;top:143.7px;width:40.6px;height:22.2px"><b class="r">5</b></span></figure>
+<ol class="steps two"><li><i>1</i><div><b>상태별</b>로 나눠 봅니다.</div></li><li><i>2</i><div><b>선발대기중, 선발완료</b> 등 현재 상태입니다.</div></li><li><i>3</i><div>수료하면 <b>인증서</b>를 내려받을 수 있습니다.</div></li><li><i>4</i><div><b>설문조사</b>가 열리면 설문 진행으로 바뀝니다.</div></li><li><i>5</i><div><b>상세보기</b>로 일정, 장소, 출석을 확인합니다.</div></li></ol>
+<h2>상세보기 창</h2>
+<div class="row"><figure style="width:300px;height:257.5px"><div class="clip"><img style="height:257.5px;margin-top:-0.0px" src="img/ps-tmp.png" alt="프로그램 상세 창"></div></figure><p>담당자, 운영 기간, 장소, 출석 상태가 나옵니다. <b>확인</b>을 누르면 창이 닫힙니다.</p></div>
+<h2>설문조사 응답</h2>
+<div class="row"><figure style="width:370px;height:214.5px"><div class="clip"><img style="height:214.5px;margin-top:-0.0px" src="img/sv.png" alt="만족도 조사"></div></figure>
+<div><p>현황 목록에서 <b>설문 진행</b>을 누르고 문항마다 하나씩 고릅니다. 별표(*)가 있는 문항은 꼭 답해야 합니다.</p><p class="txt">제출한 뒤에는 고칠 수 없으니 확인하고 제출하세요.</p></div></div><footer><span>드림캐치 학생 사용 매뉴얼</span><span>16</span></footer></section>
+<section class="page"><h1>내 성장 &gt; 홈대시보드</h1><p class="sum">목표와 지금까지 쌓은 기록을 모아 봅니다.</p>
+<figure style="width:600px;height:179.5px"><div class="clip"><img style="height:179.5px;margin-top:-0.0px" src="img/gh-cover.png" alt="목표 기업과 목표 직무"></div></figure>
+<p class="txt">로드맵에서 정한 <b>목표 기업과 직무</b>가 표시됩니다. 로드맵에 목표 기업이 없으면 직접 추가할 수 있습니다. <b>취업 포트폴리오 편집</b>을 누르면 마이페이지로 이동합니다.</p>
+<h2>활동 기록 등록하기</h2>
+<div class="row top"><div class="cards"><figure style="width:290px;height:132.5px"><div class="clip"><img style="height:220.9px;margin-top:-0.0px" src="img/gh-proj.png" alt="프로젝트 카드"></div><span class="box" style="left:207.0px;top:13.3px;width:69.7px;height:27.1px"><b class="r">1</b></span></figure><figure style="width:290px;height:129.3px"><div class="clip"><img style="height:161.7px;margin-top:-0.0px" src="img/gh-skill.png" alt="기술역량 카드"></div><span class="box" style="left:207.0px;top:13.3px;width:69.7px;height:27.1px"><b class="r">2</b></span></figure><figure style="width:290px;height:161.7px"><div class="clip"><img style="height:161.7px;margin-top:-0.0px" src="img/gh-qual.png" alt="자격·어학 카드"></div><span class="box" style="left:219.4px;top:13.3px;width:57.3px;height:27.1px"><b class="r">3</b></span></figure></div>
+<div><ol class="steps"><li><i>1</i><div><b>프로젝트 등록</b> 수상, 공모전, 외부활동, 개인활동을 기록합니다.</div></li><li><i>2</i><div><b>기술역량 등록</b> 다룰 수 있는 기술과 숙련도를 기록합니다.</div></li><li><i>3</i><div><b>기록 등록</b> 자격증과 어학 성적을 증빙과 함께 등록합니다.</div></li></ol>
+<p class="txt">등록한 기록은 마이페이지의 포트폴리오에도 쓰입니다.</p></div></div>
+<h2>다음에 채울 기록</h2>
+<div class="row"><figure style="width:290px;height:147.8px"><div class="clip"><img style="height:328.4px;margin-top:-0.0px" src="img/gh-next.png" alt="다음에 채울 기록"></div></figure><p>로드맵에서 아직 하지 않은 항목입니다. 카드 아래의 <b>로드맵 진행 현황 보기</b>를 누르면 전체 계획을 볼 수 있습니다.</p></div><footer><span>드림캐치 학생 사용 매뉴얼</span><span>17</span></footer></section>
+<section class="page"><h1>내 성장 &gt; 기록 등록 창</h1><p class="sum">등록 버튼을 누르면 열리는 입력 창입니다.</p>
+<h2>프로젝트</h2>
+<div class="row"><figure style="width:340px;height:319.0px"><div class="clip"><img style="height:319.0px;margin-top:-0.0px" src="img/gh-mproj.png" alt="프로젝트 등록 창"></div><span class="box" style="left:288.0px;top:286.5px;width:48.3px;height:28.8px"><b class="r">1</b></span></figure><div><ol class="steps"><li><i>1</i><div>프로젝트명, 담당 역할, 기간, 성과, 사용 기술, 설명을 적고 <b>등록하기</b>를 누릅니다.</div></li></ol><p class="txt">사용 기술이 여러 개면 쉼표로 구분합니다.</p></div></div>
+<h2>기술역량</h2>
+<div class="row"><figure style="width:340px;height:91.0px"><div class="clip"><img style="height:91.0px;margin-top:-0.0px" src="img/gh-mskill.png" alt="기술역량 등록 창"></div></figure><p>기술 이름을 적고 <b>숙련도</b>를 1~5단계로 스스로 평가합니다.</p></div>
+<h2>자격·어학</h2>
+<div class="row"><figure style="width:340px;height:255.3px"><div class="clip"><img style="height:255.3px;margin-top:-0.0px" src="img/gh-mqual.png" alt="자격·어학 등록 창"></div><span class="box" style="left:277.3px;top:153.9px;width:60.3px;height:27.2px"><b class="r">2</b></span><span class="box" style="left:283.9px;top:223.0px;width:53.7px;height:29.9px"><b class="r">3</b></span></figure>
+<ol class="steps"><li><i>2</i><div>구분, 자격·시험명, 발급기관, 취득일을 적고 <b>파일선택</b>으로 증빙파일을 올립니다.</div></li><li><i>3</i><div><b>인증 신청</b>을 누릅니다.</div></li></ol></div>
+<div class="note"><b>증빙파일 안내</b><p>PDF, JPG, PNG 파일을 5MB까지 올릴 수 있습니다. 이름, 자격명, 취득일이 보여야 합니다.</p><p>담당자가 승인하면 로드맵과 퀘스트에 반영됩니다. 반려되면 내용을 고쳐 다시 신청하세요.</p></div><footer><span>드림캐치 학생 사용 매뉴얼</span><span>18</span></footer></section>
+<section class="page"><h1>내 성장 &gt; 퀘스트보드</h1><p class="sum">출석과 학습, 활동을 완료하고 경험치(XP)를 모읍니다.</p>
+<h2>나의 퀘스트 현황</h2>
+<figure style="width:670px;height:180.8px"><div class="clip"><img style="height:180.8px;margin-top:-0.0px" src="img/qb-top.png" alt="퀘스트 현황"></div><span class="box" style="left:571.7px;top:3.6px;width:98.3px;height:31.7px"><b class="l">1</b></span></figure>
+<h2>퀘스트 하기</h2>
+<div class="row top"><div class="cards"><figure style="width:420px;height:163.1px"><div class="clip"><img style="height:163.1px;margin-top:-0.0px" src="img/qb-mis.png" alt="일일 퀘스트"></div><span class="box" style="left:4.2px;top:21.9px;width:188.0px;height:23.9px"><b class="r">2</b></span><span class="box" style="left:362.2px;top:66.5px;width:44.3px;height:21.7px"><b class="r">3</b></span><span class="box" style="left:347.3px;top:121.3px;width:59.3px;height:21.7px"><b class="r">4</b></span></figure><figure style="width:420px;height:79.2px"><div class="clip"><img style="height:79.2px;margin-top:-0.0px" src="img/qb-month.png" alt="월간 퀘스트"></div></figure><figure style="width:420px;height:79.2px"><div class="clip"><img style="height:79.2px;margin-top:-0.0px" src="img/qb-sem.png" alt="학기 퀘스트"></div><span class="box" style="left:364.2px;top:28.6px;width:44.8px;height:21.9px"><b class="r">5</b></span></figure></div>
+<ol class="steps"><li><i>1</i><div><b>퀘스트 가이드</b>에서 참여 방법을 볼 수 있습니다.</div></li><li><i>2</i><div><b>일일, 월간, 학기</b> 중에서 고릅니다.</div></li><li><i>3</i><div><b>출석체크</b>는 하루에 한 번 누릅니다.</div></li><li><i>4</i><div><b>영단어 학습하기</b>를 누르면 오늘의 문제로 이동합니다.</div></li><li><i>5</i><div><b>시작하기</b>를 누르면 퀘스트를 할 수 있는 화면으로 이동합니다.</div></li></ol></div>
+<p class="txt">조건을 채운 퀘스트는 초록색으로 바뀌고 경험치가 지급됩니다.</p>
+<h2>레벨</h2>
+<figure style="width:600px;height:117.8px"><div class="clip"><img style="height:117.8px;margin-top:-0.0px" src="img/qb-lv.png" alt="성장 레벨 안내"></div></figure>
+<p class="txt">1,000XP를 모을 때마다 레벨이 하나 오릅니다. 학기와 학년 레벨은 기간이 바뀌면 0부터 다시 시작하고, 누적 성장은 계속 쌓입니다.</p><footer><span>드림캐치 학생 사용 매뉴얼</span><span>19</span></footer></section>
+<section class="page"><h1>내 성장 &gt; 오늘의 성장퀘스트</h1><p class="sum">영단어와 직무적성 문제를 풀고 결과를 다시 봅니다.</p>
+<h2>오늘의 문제</h2>
+<figure style="width:620px;height:280.5px"><div class="clip"><img style="height:280.5px;margin-top:-0.0px" src="img/gm.png" alt="오늘의 성장퀘스트"></div><span class="box" style="left:4.3px;top:62.6px;width:611.4px;height:35.8px"><b class="">1</b></span><span class="box" style="left:537.9px;top:21.0px;width:77.8px;height:29.2px"><b class="l">2</b></span></figure>
+<ol class="steps"><li><i>1</i><div><b>TOEIC 영단어</b>와 <b>NCS / GSAT</b> 중에서 고릅니다. 문제가 게시되면 이곳에 나타납니다.</div></li><li><i>2</i><div><b>내 풀이 기록</b>을 누르면 지금까지 푼 문제를 볼 수 있습니다.</div></li></ol>
+<h2>일일퀘스트 기록노트</h2>
+<figure style="width:620px;height:310.9px"><div class="clip"><img style="height:928.1px;margin-top:-0.0px" src="img/gml.png" alt="내 풀이 기록"></div></figure>
+<p class="txt">제출한 문제의 답안과 해설이 날짜별로 남습니다. 아직 푼 문제가 없으면 위와 같이 빈 화면이 나옵니다.</p>
+<div class="note"><b>문제를 풀 때 주의하세요</b><p>모든 문제에 답한 뒤 제출합니다. 제출하기 전에 새로고침하면 작성한 답안이 사라집니다.</p><p>영단어 퀘스트는 하루에 한 번만 인정됩니다. 여러 번 풀면 그날의 최고 기록이 남습니다.</p></div><footer><span>드림캐치 학생 사용 매뉴얼</span><span>20</span></footer></section>
+<section class="page"><h1>내 성장 &gt; 성장경험일지</h1><p class="sum">수업, 팀프로젝트, 아르바이트 경험을 적어 두면 자기소개서에 활용할 수 있습니다.</p>
+<h2>일지 목록</h2>
+<div class="row top"><div class="cards"><figure style="width:420px;height:23.2px"><div class="clip"><img style="height:55.3px;margin-top:-0.0px" src="img/gj.png" alt="새로운 경험 기록하기"></div><span class="box" style="left:2.3px;top:2.3px;width:76.4px;height:20.9px"><b class="r">1</b></span></figure><figure style="width:420px;height:155.9px"><div class="clip"><img style="height:155.9px;margin-top:-0.0px" src="img/gj2.png" alt="일지 목록"></div><span class="box" style="left:4.8px;top:4.8px;width:410.4px;height:32.2px"><b class="r">2</b></span><span class="box" style="left:4.8px;top:43.1px;width:410.4px;height:108.0px"><b class="r">3</b></span></figure></div>
+<ol class="steps"><li><i>1</i><div><b>새로운 경험 기록하기</b>를 누릅니다.</div></li><li><i>2</i><div>활동 종류, 검색어, 필터로 찾습니다.</div></li><li><i>3</i><div><b>일지</b>를 누르면 내용을 볼 수 있습니다.</div></li></ol></div>
+<h2>일지 쓰기</h2>
+<div class="row top"><figure style="width:420px;height:560.5px"><div class="clip"><img style="height:560.5px;margin-top:-0.0px" src="img/gjn.png" alt="일지 작성 화면"></div><span class="box" style="left:12.3px;top:12.3px;width:395.3px;height:142.4px"><b class="r">4</b></span><span class="box" style="left:12.3px;top:152.8px;width:395.3px;height:251.5px"><b class="r">5</b></span><span class="box" style="left:12.3px;top:402.2px;width:395.3px;height:128.7px"><b class="r">6</b></span><span class="box" style="left:366.2px;top:529.0px;width:41.4px;height:19.2px"><b class="r">7</b></span></figure>
+<div><ol class="steps"><li><i>4</i><div><b>기본 정보</b> 제목, 활동 종류, 날짜, 키워드를 적습니다.</div></li><li><i>5</i><div><b>경험 상세</b> 상황, 나의 역할, 행동, 결과, 배운 점을 나눠 적습니다.</div></li><li><i>6</i><div><b>자소서 활용 메모</b> 어떤 문항에 쓸지 적어 둡니다.</div></li><li><i>7</i><div><b>일지 저장</b>을 누릅니다.</div></li></ol>
+<p class="txt">저장한 일지는 AI 자소서를 만들 때 불러올 수 있습니다. 숫자와 결과를 구체적으로 적어 두면 좋습니다.</p></div></div><footer><span>드림캐치 학생 사용 매뉴얼</span><span>21</span></footer></section>
+<section class="page"><h1>기업정보 플랫폼 &gt; 교내 채용공고</h1><p class="sum">학교에 등록된 채용공고를 찾아봅니다.</p>
+<h2>공고 찾기</h2>
+<figure style="width:670px;height:185.9px"><div class="clip"><img style="height:185.9px;margin-top:-0.0px" src="img/jb.png" alt="교내 채용공고 목록"></div><span class="box" style="left:3.4px;top:3.4px;width:663.3px;height:24.3px"><b class="">1</b></span><span class="box" style="left:3.4px;top:52.6px;width:218.1px;height:130.0px"><b class="">2</b></span><span class="box" style="left:190.1px;top:63.8px;width:20.1px;height:20.1px"><b class="r">3</b></span></figure>
+<ol class="steps"><li><i>1</i><div><b>기업명이나 공고명</b>으로 검색하고 상태와 정렬을 고릅니다.</div></li><li><i>2</i><div><b>공고 카드</b>를 누르면 상세 화면이 열립니다.</div></li><li><i>3</i><div><b>별</b>을 누르면 관심공고로 저장됩니다.</div></li></ol>
+<h2>공고 내용 확인하기</h2>
+<figure style="width:670px;height:253.7px"><div class="clip"><img style="height:253.7px;margin-top:-0.0px" src="img/jd.png" alt="채용공고 상세"></div><span class="box" style="left:503.7px;top:210.5px;width:150.6px;height:28.6px"><b class="l">5</b></span><span class="box" style="left:503.7px;top:182.6px;width:150.6px;height:27.5px"><b class="l">4</b></span></figure>
+<ol class="steps"><li><i>4</i><div>관심공고로 저장하거나 해제합니다.</div></li><li><i>5</i><div><b>지원하기</b>를 누르면 서류 제출 창이 열립니다.</div></li></ol>
+<div class="note"><b>공고에 따라 지원 방법이 다릅니다</b><p><b>추천채용</b> 공고는 드림캐치에서 바로 지원합니다. 그 밖의 공고는 해당 기업이나 채용 사이트로 이동해 지원합니다.</p></div><footer><span>드림캐치 학생 사용 매뉴얼</span><span>22</span></footer></section>
+<section class="page"><h1>기업정보 플랫폼 &gt; 추천채용 지원하기</h1><p class="sum">포트폴리오나 입사지원서를 골라 제출합니다.</p>
+<h2>지원 서류 제출</h2>
+<figure style="width:620px;height:427.2px"><div class="clip"><img style="height:427.2px;margin-top:-0.0px" src="img/ja.png" alt="지원 서류 제출 창"></div><span class="box" style="left:7.5px;top:38.3px;width:605.0px;height:68.5px"><b class="r">1</b></span><span class="box" style="left:7.5px;top:116.2px;width:605.0px;height:102.6px"><b class="r">2</b></span><span class="box" style="left:7.5px;top:228.2px;width:605.0px;height:91.7px"><b class="r">3</b></span><span class="box" style="left:7.5px;top:326.4px;width:299.3px;height:49.4px"><b class="r">4</b></span><span class="box" style="left:552.2px;top:389.4px;width:60.3px;height:30.3px"><b class="r">5</b></span></figure>
+<ol class="steps"><li><i>1</i><div><b>드림캐치 포트폴리오</b>를 낼지, 직접 만든 <b>입사지원서 파일</b>을 올릴지 고릅니다.</div></li><li><i>2</i><div>제출할 <b>포트폴리오</b>를 고릅니다. 필수 항목이 비어 있으면 <b>편집하기</b>를 눌러 먼저 채웁니다.</div></li><li><i>3</i><div>자격증명서 같은 <b>추가 서류</b>를 올립니다. 없으면 건너뜁니다.</div></li><li><i>4</i><div>추천해 준 <b>선생님</b>이 있으면 고릅니다.</div></li><li><i>5</i><div><b>지원하기</b>를 누르면 제출됩니다.</div></li></ol>
+<h2>올릴 수 있는 파일</h2>
+<table><tr><th>서류</th><th>파일 형식과 크기</th></tr><tr><td>입사지원서</td><td>pdf, doc, docx, hwp, hwpx (10MB 이하)</td></tr><tr><td>추가 서류</td><td>최대 10개, 파일당 10MB 이하</td></tr></table>
+<div class="note"><b>제출한 다음에는</b><p>제출한 서류는 연락처를 포함해 지원자 관리 담당 교직원에게 공개됩니다.</p><p>진행 상태는 <b>마이페이지 &gt; 추천채용 지원 내역</b>에서 확인하세요.</p></div><footer><span>드림캐치 학생 사용 매뉴얼</span><span>23</span></footer></section>
+<section class="page"><h1>기업정보 플랫폼 &gt; 외부 공고와 AI 맞춤채용</h1><p class="sum">고용24 공고를 찾아보고, 목표 직무에 맞는 공고를 추천받습니다.</p>
+<h2>외부 채용공고</h2>
+<figure style="width:670px;height:261.4px"><div class="clip"><img style="height:261.4px;margin-top:-0.0px" src="img/je.png" alt="외부 채용공고 목록"></div><span class="box" style="left:2.3px;top:2.8px;width:229.5px;height:24.4px"><b class="">1</b></span><span class="box" style="left:412.4px;top:2.3px;width:38.2px;height:25.5px"><b class="r">2</b></span><span class="box" style="left:150.1px;top:233.4px;width:59.7px;height:14.5px"><b class="l">3</b></span></figure>
+<ol class="steps"><li><i>1</i><div><b>공고 제목</b>을 입력하고 기업구분과 경력을 고릅니다.</div></li><li><i>2</i><div><b>검색</b>을 누릅니다.</div></li><li><i>3</i><div><b>고용24에서 보기</b>를 누르면 원래 공고가 새 탭으로 열립니다. 지원은 그곳에서 합니다.</div></li></ol>
+<h2>AI 맞춤채용</h2>
+<figure style="width:670px;height:145.0px"><div class="clip"><img style="height:145.0px;margin-top:-0.0px" src="img/jm.png" alt="AI 맞춤채용 결과"></div><span class="box" style="left:78.0px;top:2.8px;width:229.5px;height:24.4px"><b class="">4</b></span><span class="box" style="left:310.0px;top:2.8px;width:72.1px;height:24.4px"><b class="t">5</b></span><span class="box" style="left:384.5px;top:2.3px;width:53.0px;height:25.5px"><b class="r">6</b></span><span class="box" style="left:166.8px;top:44.7px;width:43.0px;height:16.9px"><b class="l">7</b></span><span class="box" style="left:170.9px;top:116.9px;width:38.9px;height:14.5px"><b class="l">8</b></span></figure>
+<ol class="steps two"><li><i>4</i><div><b>희망 직무</b>를 확인합니다. 로드맵의 목표 직무가 들어 있으며 바꿀 수 있습니다.</div></li><li><i>5</i><div><b>희망 지역</b>을 고릅니다.</div></li><li><i>6</i><div><b>추천받기</b>를 누릅니다.</div></li><li><i>7</i><div>나와 얼마나 맞는지 <b>적합도</b>로 보여 줍니다.</div></li><li><i>8</i><div><b>공고 보기</b>를 누르면 원래 공고가 열립니다.</div></li></ol>
+<div class="note"><b>지원하기 전에</b><p>마감 여부와 지원 자격은 원래 공고에서 한 번 더 확인하세요.</p></div><footer><span>드림캐치 학생 사용 매뉴얼</span><span>24</span></footer></section>
+<section class="page"><h1>기업정보 플랫폼 &gt; AI 자소서/면접</h1><p class="sum">자기소개서 작성부터 컨설팅, 모의면접까지 한곳에서 합니다.</p>
+<h2>작업 고르기</h2>
+<figure style="width:640px;height:215.5px"><div class="clip"><img style="height:215.5px;margin-top:-0.0px" src="img/jh.png" alt="AI 자소서와 인터뷰 첫 화면"></div><span class="box" style="left:5.2px;top:5.2px;width:629.6px;height:30.7px"><b class="">1</b></span></figure>
+<ol class="steps"><li><i>1</i><div>위쪽 메뉴에서 할 일을 고릅니다. 아래 카드의 버튼으로도 이동할 수 있습니다.</div></li></ol>
+<div class="note"><b>처음 한 번은 이용 동의가 필요합니다</b><p>AI 자소서와 인터뷰는 외부 서비스인 DeepResume가 처리합니다. 처음 들어가면 동의 항목 3개를 확인하고 동의해야 이용할 수 있습니다.</p></div>
+<h2>내 자소서 목록</h2>
+<figure style="width:640px;height:265.0px"><div class="clip"><img style="height:265.0px;margin-top:-0.0px" src="img/cv.png" alt="작성된 자소서 목록"></div><span class="box" style="left:546.0px;top:4.5px;width:89.5px;height:30.0px"><b class="r">2</b></span><span class="box" style="left:16.9px;top:219.2px;width:143.2px;height:31.6px"><b class="l">3</b></span><span class="box" style="left:161.3px;top:219.2px;width:143.2px;height:31.6px"><b class="r">4</b></span></figure>
+<ol class="steps"><li><i>2</i><div><b>새 자소서 생성</b>을 누르면 작성 화면이 열립니다.</div></li><li><i>3</i><div><b>AI 컨설팅 보기</b>에서 AI가 평가한 결과를 봅니다.</div></li><li><i>4</i><div><b>컨설턴트 컨설팅 보기</b>에서 상담사에게 첨삭을 요청합니다.</div></li></ol><footer><span>드림캐치 학생 사용 매뉴얼</span><span>25</span></footer></section>
+<section class="page"><h1>기업정보 플랫폼 &gt; AI 자소서 생성</h1><p class="sum">지원 정보와 내 경험을 넣으면 AI가 초안을 씁니다.</p>
+<h2>지원 정보와 내용 입력하기</h2>
+<div class="row top"><div class="cards"><figure style="width:440px;height:367.7px"><div class="clip"><img style="height:367.7px;margin-top:-0.0px" src="img/rs1.png" alt="지원 정보 입력"></div><span class="box" style="left:352.6px;top:332.7px;width:79.4px;height:27.1px"><b class="l">2</b></span></figure><figure style="width:440px;height:233.0px"><div class="clip"><img style="height:233.0px;margin-top:-0.0px" src="img/rs2.png" alt="자소서 내용 입력"></div><span class="box" style="left:11.0px;top:82.9px;width:418.1px;height:92.9px"><b class="r">4</b></span><span class="box" style="left:366.6px;top:186.4px;width:62.4px;height:21.1px"><b class="l">6</b></span><span class="box" style="left:8.0px;top:6.0px;width:424.1px;height:42.9px"><b class="r">3</b></span></figure><figure style="width:440px;height:104.7px"><div class="clip"><img style="height:104.7px;margin-top:-0.0px" src="img/rs3.png" alt="성장일지 첨부"></div><span class="box" style="left:384.3px;top:55.4px;width:41.5px;height:24.3px"><b class="r">5</b></span></figure></div>
+<div><ol class="steps"><li><i>1</i><div><b>직종, 업종, 기업형태</b>를 고르고 지원 직무와 기업명을 적습니다. 직종은 꼭 골라야 합니다.</div></li><li><i>2</i><div><b>다음: 자소서 작성</b>을 누릅니다.</div></li><li><i>3</i><div><b>항목 종류</b>를 고르고 <b>제목</b>을 적습니다.</div></li><li><i>4</i><div>강조할 경험과 수치를 <b>포함 내용</b>에 적습니다. 3,000자까지 쓸 수 있습니다.</div></li><li><i>5</i><div>써 둔 <b>성장경험일지</b>가 있으면 <b>첨부</b>를 눌러 내용을 넣습니다.</div></li><li><i>6</i><div><b>AI 초안 생성</b>을 누릅니다.</div></li></ol>
+<p class="txt">초안이 나오면 사실과 다른 내용이 없는지 읽고 직접 고친 뒤 저장합니다.</p></div></div>
+<div class="note"><b>바로 평가받고 싶다면</b><p>초안 화면에서 <b>저장 후 AI 컨설팅</b>을 누르면 저장과 평가가 이어서 진행됩니다.</p></div><footer><span>드림캐치 학생 사용 매뉴얼</span><span>26</span></footer></section>
+<section class="page"><h1>기업정보 플랫폼 &gt; AI 컨설팅</h1><p class="sum">작성한 자소서를 AI가 평가하고 고칠 점을 알려 줍니다.</p>
+<h2>평가받을 자소서 고르기</h2>
+<div class="row"><figure style="width:440px;height:180.5px"><div class="clip"><img style="height:180.5px;margin-top:-0.0px" src="img/cs.png" alt="컨설팅 받을 자소서 선택"></div><span class="box" style="left:13.9px;top:26.0px;width:356.2px;height:56.0px"><b class="l">1</b></span><span class="box" style="left:371.7px;top:26.0px;width:54.4px;height:56.0px"><b class="r">3</b></span><span class="box" style="left:369.5px;top:147.5px;width:56.6px;height:20.0px"><b class="l">2</b></span></figure>
+<ol class="steps"><li><i>1</i><div><b>자소서</b>를 고릅니다.</div></li><li><i>2</i><div><b>AI 평가 받기</b>를 누릅니다.</div></li><li><i>3</i><div>이미 받은 결과는 <b>컨설팅 보기</b>로 다시 봅니다.</div></li></ol></div>
+<h2>결과 읽기</h2>
+<div class="row"><figure style="width:440px;height:215.3px"><div class="clip"><img style="height:215.3px;margin-top:-0.0px" src="img/cs-res.png" alt="컨설팅 점수"></div></figure><p><b>점수</b> AI 평가, 표절 검사, 사람이 쓴 확률, 맞춤법 오류, 예상 면접 질문 수를 보여 줍니다.</p></div>
+<div class="gap s"></div>
+<div class="row"><figure style="width:440px;height:112.7px"><div class="clip"><img style="height:268.4px;margin-top:-0.0px" src="img/cs-rev.png" alt="첨삭한 원문"></div></figure><p><b>첨삭한 원문</b> 색칠된 문장의 번호가 아래 코멘트 번호와 같습니다.</p></div>
+<div class="gap s"></div>
+<div class="row"><figure style="width:440px;height:160.3px"><div class="clip"><img style="height:160.3px;margin-top:-0.0px" src="img/cs-note.png" alt="첨삭 코멘트"></div></figure><p><b>첨삭 코멘트</b> 고칠 점은 빨간색, 잘한 점은 파란색입니다.</p></div>
+<div class="gap s"></div>
+<div class="row"><figure style="width:440px;height:151.8px"><div class="clip"><img style="height:151.8px;margin-top:-0.0px" src="img/cs-q.png" alt="예상 면접 질문"></div></figure><p><b>예상 면접 질문</b> 질문을 누르면 예상 답변이 열립니다.</p></div><footer><span>드림캐치 학생 사용 매뉴얼</span><span>27</span></footer></section>
+<section class="page"><h1>기업정보 플랫폼 &gt; 컨설턴트 컨설팅</h1><p class="sum">상담사에게 자소서 첨삭을 요청합니다.</p>
+<h2>컨설팅 신청 화면 열기</h2>
+<figure style="width:620px;height:220.8px"><div class="clip"><img style="height:256.7px;margin-top:-35.9px" src="img/cv.png" alt="컨설턴트 컨설팅 보기 버튼"></div><span class="box" style="left:156.2px;top:176.3px;width:138.8px;height:30.7px"><b class="r">1</b></span></figure>
+<ol class="steps"><li><i>1</i><div><b>AI 자소서</b> 목록에서 첨삭받을 자소서의 <b>컨설턴트 컨설팅 보기</b>를 누릅니다.</div></li></ol>
+<h2>신청하고 결과 보기</h2>
+<figure style="width:620px;height:367.3px"><div class="clip"><img style="height:367.3px;margin-top:-0.0px" src="img/rcq.png" alt="컨설턴트 컨설팅 신청"></div><span class="box" style="left:21.7px;top:47.4px;width:576.5px;height:32.3px"><b class="r">2</b></span><span class="box" style="left:21.7px;top:109.4px;width:576.5px;height:86.0px"><b class="r">3</b></span><span class="box" style="left:21.7px;top:204.4px;width:576.5px;height:35.3px"><b class="r">4</b></span><span class="box" style="left:542.7px;top:313.0px;width:55.6px;height:27.1px"><b class="r">5</b></span></figure>
+<ol class="steps"><li><i>2</i><div><b>상담사</b>를 고릅니다.</div></li><li><i>3</i><div>중점적으로 봐 주길 바라는 내용을 <b>요청 내용</b>에 적습니다. 비워 두어도 됩니다.</div></li><li><i>4</i><div><b>컨설팅 신청</b>을 누릅니다.</div></li><li><i>5</i><div>완료되면 <b>결과 보기</b>에서 첨삭 내용을 확인합니다.</div></li></ol>
+<div class="note"><b>7일이 지나도 답이 없다면</b><p>7일 안에 진행되지 않은 신청은 자동으로 반려됩니다. 같은 화면에서 다시 신청할 수 있습니다.</p></div><footer><span>드림캐치 학생 사용 매뉴얼</span><span>28</span></footer></section>
+<section class="page"><h1>기업정보 플랫폼 &gt; AI 인터뷰</h1><p class="sum">카메라와 마이크로 실제 면접처럼 연습합니다.</p>
+<h2>질문 방식 고르기</h2>
+<div class="row top"><figure style="width:430px;height:398.9px"><div class="clip"><img style="height:398.9px;margin-top:-0.0px" src="img/iv1.png" alt="면접 질문 선택"></div><span class="box" style="left:15.2px;top:54.8px;width:399.7px;height:52.9px"><b class="r">1</b></span><span class="box" style="left:15.2px;top:147.1px;width:399.7px;height:54.3px"><b class="r">2</b></span><span class="box" style="left:390.3px;top:376.0px;width:36.3px;height:19.5px"><b class="l">3</b></span></figure>
+<ol class="steps"><li><i>1</i><div><b>자소서 기반, 자소서 없이, 기업별</b> 중에서 고릅니다.</div></li><li><i>2</i><div>면접에 쓸 <b>자소서</b>를 고르고, 아래에서 경력 또는 신입을 선택합니다.</div></li><li><i>3</i><div><b>다음</b>을 누릅니다.</div></li></ol></div>
+<h2>카메라와 마이크 확인하기</h2>
+<div class="row top"><figure style="width:430px;height:318.4px"><div class="clip"><img style="height:318.4px;margin-top:-0.0px" src="img/iv2.png" alt="카메라와 마이크 확인"></div><span class="box" style="left:293.8px;top:283.5px;width:71.7px;height:21.5px"><b class="t">4</b></span><span class="box" style="left:367.9px;top:283.5px;width:47.7px;height:21.5px"><b class="r">5</b></span></figure>
+<div><ol class="steps"><li><i>4</i><div><b>카메라·마이크 확인</b>을 누릅니다. 브라우저가 권한을 물으면 <b>허용</b>을 누릅니다.</div></li><li><i>5</i><div>얼굴과 소리가 확인되면 <b>면접 시작</b>을 누릅니다.</div></li></ol>
+<p class="txt">조용하고 밝은 곳에서 이어폰을 쓰면 목소리가 더 정확하게 녹음됩니다.</p></div></div>
+<div class="note"><b>면접 중에는 새로고침하지 마세요</b><p>면접 화면은 한 번만 열 수 있습니다. 중간에 닫으면 이어서 진행할 수 없습니다.</p></div><footer><span>드림캐치 학생 사용 매뉴얼</span><span>29</span></footer></section>
+<section class="page"><h1>기업정보 플랫폼 &gt; 인터뷰 결과와 공지사항</h1><p class="sum">면접 평가 결과와 취업 소식을 확인합니다.</p>
+<h2>AI 인터뷰 결과</h2>
+<figure style="width:640px;height:199.8px"><div class="clip"><img style="height:199.8px;margin-top:-0.0px" src="img/ir.png" alt="AI 인터뷰 결과"></div><span class="box" style="left:544.6px;top:3.2px;width:92.2px;height:30.1px"><b class="l">1</b></span></figure>
+<ol class="steps"><li><i>1</i><div>면접을 끝까지 마치면 평가가 끝난 뒤 결과표가 나타납니다. 녹화한 영상은 <b>면접 영상 보기</b>에서 봅니다.</div></li></ol>
+<h2>공지사항</h2>
+<figure style="width:640px;height:296.8px"><div class="clip"><img style="height:296.8px;margin-top:-0.0px" src="img/nt.png" alt="공지사항 목록"></div><span class="box" style="left:4.2px;top:4.2px;width:631.6px;height:25.5px"><b class="r">2</b></span><span class="box" style="left:4.9px;top:87.5px;width:630.2px;height:52.6px"><b class="r">3</b></span></figure>
+<ol class="steps"><li><i>2</i><div><b>프로그램, 진로·취업, 시스템</b>으로 나눠 봅니다.</div></li><li><i>3</i><div><b>제목</b>을 누르면 내용이 펼쳐집니다.</div></li></ol><footer><span>드림캐치 학생 사용 매뉴얼</span><span>30</span></footer></section>
+<section class="page"><h1>마이페이지 &gt; 포트폴리오</h1><p class="sum">학교 기록과 내가 쌓은 활동을 한 장의 포트폴리오로 봅니다.</p>
+<h2>나의 포트폴리오</h2>
+<figure style="width:670px;height:328.0px"><div class="clip"><img style="height:328.0px;margin-top:-0.0px" src="img/pf.png" alt="포트폴리오 첫 화면"></div><span class="box" style="left:439.7px;top:22.0px;width:111.9px;height:30.1px"><b class="l">1</b></span><span class="box" style="left:553.1px;top:22.0px;width:92.1px;height:30.1px"><b class="r">2</b></span><span class="box" style="left:24.8px;top:194.3px;width:620.5px;height:130.9px"><b class="">3</b></span></figure>
+<ol class="steps"><li><i>1</i><div><b>내 성장에서 기록하기</b>를 누르면 활동과 자격을 등록하는 화면으로 이동합니다.</div></li><li><i>2</i><div><b>대표 포트폴리오</b>를 누르면 완성된 모습을 보고 PDF로 저장할 수 있습니다.</div></li><li><i>3</i><div><b>기록 완성도</b>와 항목별 건수입니다. 0인 항목부터 채우세요.</div></li></ol>
+<h2>항목별로 보기</h2>
+<figure style="width:670px;height:234.4px"><div class="clip"><img style="height:234.4px;margin-top:-0.0px" src="img/pf-tab.png" alt="기본 정보 탭"></div><span class="box" style="left:4.4px;top:4.4px;width:661.1px;height:27.9px"><b class="">4</b></span><span class="box" style="left:297.2px;top:166.7px;width:75.5px;height:23.8px"><b class="r">5</b></span></figure>
+<ol class="steps"><li><i>4</i><div><b>항목</b>을 고르면 등록된 내용이 나옵니다.</div></li><li><i>5</i><div><b>자기소개 쓰기</b>를 눌러 포트폴리오 맨 앞에 들어갈 글을 씁니다.</div></li></ol><footer><span>드림캐치 학생 사용 매뉴얼</span><span>31</span></footer></section>
+<section class="page"><h1>마이페이지 &gt; 회사 제출용 포트폴리오</h1><p class="sum">회사마다 내용을 다르게 고친 포트폴리오를 만듭니다.</p>
+<h2>만들고 관리하기</h2>
+<figure style="width:670px;height:168.2px"><div class="clip"><img style="height:168.2px;margin-top:-0.0px" src="img/pfv.png" alt="회사 제출용 포트폴리오 목록"></div><span class="box" style="left:578.0px;top:19.3px;width:70.0px;height:26.0px"><b class="r">1</b></span><span class="box" style="left:429.2px;top:99.9px;width:72.1px;height:26.0px"><b class="l">2</b></span><span class="box" style="left:501.3px;top:99.9px;width:34.7px;height:26.0px"><b class="t">3</b></span><span class="box" style="left:536.2px;top:99.9px;width:34.7px;height:26.0px"><b class="t">4</b></span></figure>
+<ol class="steps two"><li><i>1</i><div><b>포트폴리오</b> 탭에서 <b>새로 만들기</b>를 누르고 이름을 적습니다. 20개까지 만들 수 있습니다.</div></li><li><i>2</i><div><b>대표로 지정</b>하면 대표 포트폴리오가 됩니다.</div></li><li><i>3</i><div><b>편집</b>을 누르면 아래 화면이 열립니다.</div></li><li><i>4</i><div><b>복제</b>하면 같은 내용으로 하나 더 만듭니다.</div></li></ol>
+<h2>내용 고치기</h2>
+<figure style="width:560px;height:404.0px"><div class="clip"><img style="height:404.0px;margin-top:-0.0px" src="img/pfe.png" alt="포트폴리오 편집 화면"></div><span class="box" style="left:7.4px;top:56.9px;width:545.2px;height:26.5px"><b class="r">5</b></span><span class="box" style="left:7.4px;top:240.8px;width:66.8px;height:21.2px"><b class="l">7</b></span><span class="box" style="left:471.8px;top:125.7px;width:80.9px;height:21.2px"><b class="r">6</b></span></figure>
+<ol class="steps"><li><i>5</i><div><b>제출하려면 채워야 할 항목</b>을 알려 줍니다.</div></li><li><i>6</i><div><b>최신 기록 불러오기</b>로 바뀐 기록을 가져옵니다.</div></li><li><i>7</i><div><b>사진</b>을 올립니다.</div></li></ol>
+<p class="txt">여기서 고친 내용은 원본 기록에 영향을 주지 않습니다.</p><footer><span>드림캐치 학생 사용 매뉴얼</span><span>32</span></footer></section>
+<section class="page"><h1>마이페이지 &gt; 제출용 항목 고르기와 저장</h1><p class="sum">회사에 필요한 항목만 넣고 저장합니다.</p>
+<h2>이력서 항목 고르기</h2>
+<p>편집 화면의 <b>이력서 항목</b>을 펼친 뒤 필요한 항목은 <b>넣기</b>, 필요 없는 항목은 <b>빼기</b>를 누릅니다. 인적사항과 학력사항은 항상 들어갑니다.</p>
+<div class="gap s"></div>
+<figure style="width:640px;height:492.3px"><div class="clip"><img style="height:499.8px;margin-top:-0.0px" src="img/pfe-side.png" alt="이력서 항목과 저장 버튼"></div><span class="box" style="left:8.4px;top:463.9px;width:205.5px;height:27.5px"><b class="">1</b></span><span class="box" style="left:217.2px;top:463.9px;width:205.5px;height:27.5px"><b class="">2</b></span><span class="box" style="left:426.1px;top:463.9px;width:205.5px;height:27.5px"><b class="">3</b></span></figure>
+<ol class="steps"><li><i>1</i><div><b>미리보기</b>로 완성된 모습을 봅니다. 이 화면에서 PDF로 저장할 수 있습니다.</div></li><li><i>2</i><div><b>임시저장</b>은 저장하고 계속 편집합니다.</div></li><li><i>3</i><div><b>저장하고 닫기</b>는 저장하고 목록으로 돌아갑니다.</div></li></ol>
+<div class="note"><b>추천채용에 제출하려면</b><p>이메일과 휴대폰 같은 필수 항목을 모두 채워야 지원할 때 고를 수 있습니다.</p></div><footer><span>드림캐치 학생 사용 매뉴얼</span><span>33</span></footer></section>
+<section class="page"><h1>마이페이지 &gt; 지원 내역과 활동 기록</h1><p class="sum">지원한 공고의 진행 상태와 지난 기록을 확인합니다.</p>
+<h2>추천채용 지원 내역</h2>
+<figure style="width:600px;height:171.8px"><div class="clip"><img style="height:171.8px;margin-top:-0.0px" src="img/ma.png" alt="추천채용 지원 내역"></div><span class="box" style="left:253.2px;top:103.8px;width:93.6px;height:33.2px"><b class="r">1</b></span></figure>
+<ol class="steps"><li><i>1</i><div>지원한 공고가 없으면 <b>교내 채용공고 보기</b>를 눌러 공고를 찾습니다.</div></li></ol>
+<p class="txt">지원하면 이 화면에 공고별 진행 단계가 나타납니다. 제출한 서류를 다시 보거나 지원을 취소할 수 있고, 취소한 뒤에는 다시 지원할 수 있습니다.</p>
+<h2>나의 활동 기록</h2>
+<figure style="width:600px;height:401.8px"><div class="clip"><img style="height:401.8px;margin-top:-0.0px" src="img/rec.png" alt="나의 활동 기록"></div></figure>
+<p class="txt">지난 진단 결과, 상담·비교과·채용 지원 기록, 확정된 로드맵을 모아 둔 곳입니다. 밑줄이 있는 글자를 누르면 해당 기록으로 이동하고, 로드맵은 제목을 누르면 펼쳐집니다.</p><footer><span>드림캐치 학생 사용 매뉴얼</span><span>34</span></footer></section>
+</body></html>
