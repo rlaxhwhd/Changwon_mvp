@@ -40,7 +40,7 @@ def answer(schema, role='Backend engineer'):
 
     def refs(block, name, n):
         keys = props[block]['properties'][name]['items']['properties']['ref'].get('enum', [])
-        return [{'ref': k, 'why': '학생 근거에 맞는 추천', 'priority': 'P1', 'importance': 'IMPORTANT'}
+        return [{'ref': k, 'why': f'{k} 학생 근거에 맞는 추천', 'priority': 'P1', 'importance': 'IMPORTANT'}
                 for k in keys[:min(n, props[block]['properties'][name]['maxItems'])]]
     sources = props['growth']['properties']['cells']['items']['properties']['sources']['items'].get('enum', [])
     return {'targetRole': role, 'targetCompany': '',
@@ -181,7 +181,7 @@ def test_live_provider_creates_without_fixture_and_records_actual_inputs(client,
         run = conn.execute('SELECT * FROM dc.ai_run WHERE id=%s', (plan['aiRunId'],)).fetchone()
     assert uid not in content
     assert run['model'] == 'test-model' and run['source_ref']['kind'] == 'LLM'
-    assert run['source_ref']['promptVersion'] == 'roadmap-v4-cell-limits' and run['source_ref']['promptTokens'] == 1000
+    assert run['source_ref']['promptVersion'] == 'roadmap-v5-skill-gap' and run['source_ref']['promptTokens'] == 1000
     assert set(run['source_ref']['ms']) == {'collect', 'web', 'llm'} and run['source_ref']['web']['results'] == 1
     sent = run['input_snapshot']
     assert sent['keys']['P01']['kind'] == 'PROGRAM' and sent['webSources'][0]['key'] == 'W1'

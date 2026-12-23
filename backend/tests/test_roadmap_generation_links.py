@@ -80,7 +80,7 @@ SNAPSHOT = {'student': {'major': '컴퓨터공학과', 'secondMajor': None, 'gra
 
 
 def pick(keys, n):
-    return [{'ref': k, 'why': '학생 근거에 맞는 추천', 'priority': 'P1', 'importance': 'IMPORTANT'} for k in keys[:n]]
+    return [{'ref': k, 'why': f'{k} 학생 근거에 맞는 추천', 'priority': 'P1', 'importance': 'IMPORTANT'} for k in keys[:n]]
 
 
 def good_answer(issued, web_keys, role='백엔드 개발자'):
@@ -385,7 +385,7 @@ def test_generate_outcome_issues_keys_calls_model_once_and_records_no_personal_v
     monkeypatch.setattr(generator.roadmap_web, 'research_sync', lambda *args: RESEARCH)
     calls = []
 
-    def model(provider, content, schema):
+    def model(provider, content, schema, timeout=None):
         calls.append((content, schema))
         props = schema['properties']
         refs = lambda block, name: props[block]['properties'][name]['items']['properties']['ref'].get('enum', [])
@@ -412,7 +412,7 @@ def test_generate_outcome_issues_keys_calls_model_once_and_records_no_personal_v
         '수강 이력에 과목별 성적·평점이 없다'
     picked = {c['link']['ref'] if c['link'] else c['title'] for a in out['axes'] for c in a['cells']}
     assert picked == {pid, tag + 'A', tag + 'E', f'{eco_id}:0', '정보처리기사'}
-    assert out['_source']['promptVersion'] == 'roadmap-v4-cell-limits' and out['_source']['webUsed'] is True
+    assert out['_source']['promptVersion'] == 'roadmap-v5-skill-gap' and out['_source']['webUsed'] is True
     assert set(out['_source']['ms']) == {'collect', 'web', 'llm'} and out['_source']['promptTokens'] == 1200
     assert out['_source']['candidates']['PROGRAM'] >= 1
     assert out['_input']['keys'] and all(set(v) == {'kind', 'ref'} for v in out['_input']['keys'].values())
@@ -427,12 +427,12 @@ def test_generate_outcome_issues_keys_calls_model_once_and_records_no_personal_v
     assert {'생성 비교과', '생성 전공 과목', '생성 수강 과목', '정보처리기사'} <= titles
 
 
-def growth_only(cells):
+def growth_only(cells, why='근거 {n}'):
     empty = {'headline': 'h', 'rationale': 'r'}
     return ({'targetRole': '백엔드 개발자', 'targetCompany': '',
              'iap': {**empty, 'open': [], 'upcoming': []},
              'core': {**empty, 'enrolled': [], 'major': [], 'liberal': [], 'eco': []},
-             'growth': {**empty, 'cells': [{'title': f'역량 {n}', 'why': '근거', 'priority': 'P1',
+             'growth': {**empty, 'cells': [{'title': f'역량 {n}', 'why': why.format(n=n), 'priority': 'P1',
                                             'importance': 'IMPORTANT', 'sources': []} for n in range(cells)]}},
             {'promptTokens': 100, 'completionTokens': 50})
 
@@ -462,6 +462,26 @@ def test_rule_violation_is_asked_again_once(db, monkeypatch, second_cells, ok):
             generator.generate_outcome(db, person, {'id': 'no-counsel', 'topic': '상담'}, '백엔드 개발자')
         assert error.value.status_code == 502
     assert len(calls) == 2 and '[재요청]' not in calls[0] and '[재요청]' in calls[1]
+
+
+@pytest.mark.parametrize('second_cells, whys', [(3, {'새 이유 0', '새 이유 1', '새 이유 2'}), (0, {'근거'})])
+def test_repeated_reasons_are_asked_again_and_a_broken_retry_keeps_the_first(db, monkeypatch, second_cells, whys):
+    uid = academic_student(db, grade='3')
+    person = db.execute('''SELECT s.*,p.alias,p.name FROM dc.student s JOIN dc.person p USING(intg_uid)
+      WHERE s.intg_uid=%s''', (uid,)).fetchone()
+    monkeypatch.setattr(generator, 'provider_name', lambda: 'openai-compatible')
+    monkeypatch.setattr(generator, 'available', lambda student: True)
+    monkeypatch.setattr(generator.roadmap_web, 'research_sync', lambda *args: RESEARCH)
+    calls = []
+
+    def model(provider, content, schema, timeout=None):
+        calls.append(content)
+        data, usage = growth_only(2, '근거') if len(calls) == 1 else growth_only(second_cells, '새 이유 {n}')
+        return data, usage
+    monkeypatch.setattr(generator, 'call_model', model)
+    out = generator.generate_outcome(db, person, {'id': 'no-counsel', 'topic': '상담'}, '백엔드 개발자')
+    growth = next(a for a in out['axes'] if a['axis'] == 'GROWTH')
+    assert len(calls) == 2 and {c['why'] for c in growth['cells']} == whys
 
 
 def test_web_failure_is_a_whole_generation_failure(db, monkeypatch):

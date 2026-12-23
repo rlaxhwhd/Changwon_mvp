@@ -2,9 +2,10 @@
 
 학과가 먼저다(2026-12-23 사용자 확정): 전공에 연결된 직무 안에서만 고르고, 근거는 그 안의 순서를 정한다.
 학생 역량은 과목명만이 아니라 들은 강의의 강의계획서(강의목표) 문장까지 보고 정한다(2026-12-23 사용자 확정).
-학생 근거(과목·자격·활동 제목 + 강의계획서 문장) → 임베딩으로 요구 역량별 근거 후보 → LLM 은 후보 글자만 고른다
+들은 강의의 역량은 강의별로 미리 뽑아 둔 것(course_skills)을 읽는다. 자격·활동과 아직 뽑지 않은 과목만 그때 비교한다
+→ 임베딩으로 요구 역량별 근거 후보 → LLM 은 후보 글자만 고른다
 → 점수·순위는 job_ranking.rank 가 결정론으로 계산한다. 그래프 밖의 직무는 나오지 않는다.
-과목↔역량 수기 매핑 테이블은 두지 않는다(PROCESS.md §6-8). 결과와 학생 근거는 저장하지 않는다.
+사람이 손으로 하는 과목↔역량 매핑은 없다(PROCESS.md §6-8). 추천 결과와 학생 역량은 저장하지 않는다.
 """
 import json
 import re
@@ -17,6 +18,7 @@ from fastapi import HTTPException
 
 from . import rag
 from .job_ranking import rank
+from .job_skills import course_evidence, skill_covers, with_covered
 from .roadmap_candidates import student_context
 from .roadmap_generator import academic_courses
 from .settings import settings
@@ -45,8 +47,8 @@ X = 관계없다.
 진로·취업·대학생활 안내 과목은 직무 역량의 근거가 될 수 없으므로 최대 1이다. 확신이 없으면 낮은 수준을 준다. /no_think'''
 
 
-def student_evidence(conn, uid):
-    """{근거 제목: 강도}. 제목만 쓴다 — 신원·성적·자격번호·일지 본문은 읽지 않는다."""
+def student_evidence(conn, uid, extracted=()):
+    """{근거 제목: 강도}. 역량을 이미 뽑아 둔 과목(extracted = 과목번호)은 뺀다. 제목만 쓴다 — 신원·성적·자격번호·일지 본문은 읽지 않는다."""
     rows = conn.execute('''SELECT q.label AS title,true AS verified FROM dc.verified_award v
         JOIN dc.qualification q ON q.id=v.qualification_id WHERE v.student_uid=%(uid)s
       UNION ALL SELECT c.label,sc.verified FROM dc.student_cert sc JOIN dc.cert c USING(cert_id)
@@ -58,7 +60,7 @@ def student_evidence(conn, uid):
     now = conn.execute('SELECT now() AS t').fetchone()['t']
     # 최근 학기부터 — 상한에 걸리면 오래된 과목이 빠진다.
     found += [(c['name'], PASSED if c['state'] == 'PASSED' else ENROLLED)
-              for c in reversed(academic_courses(conn, uid, now))]
+              for c in reversed(academic_courses(conn, uid, now, extracted))]
     found += [(r['title'], PROGRAM) for r in conn.execute('''SELECT p.title FROM dc.program_apply a
         JOIN dc.program p ON p.id=a.program_id WHERE a.student_uid=%s AND a.outcome_code='COMPLETED'
       UNION SELECT h.title FROM dc.student_program_history h WHERE h.intg_uid=%s AND h.completed
@@ -144,9 +146,12 @@ def confirm_all(lines):
         return [picked for part in workers.map(confirm, parts) for picked in part]
 
 
-def match_evidence(rows, evidence, syllabus, academic):
-    """역량별 확인된 근거 목록(rank 입력)과 {역량: 근거가 된 강의계획서 문장}."""
-    names = {row['skill_key']: row['skill_name'] for row in rows}
+def match_evidence(rows, evidence, syllabus, academic, known=()):
+    """자격·활동·미추출 과목에서 새로 확인된 근거 목록(rank 입력). known = 강의에서 이미 확인된 근거 — 직접 배운 역량은 다시 묻지 않고, 바탕 이론뿐인 역량은 더 센 근거가 있는지 묻는다."""
+    known, settled = list(known), {item['skill_key'] for item in known if item['confidence'] == 1}
+    names = {row['skill_key']: row['skill_name'] for row in rows if row['skill_key'] not in settled}
+    if not evidence or not names:
+        return []
     # 과목명 자체와 강의계획서 문장을 함께 비교한다. 문장에는 과목명을 붙여 맥락을 준다.
     queries = [(title, None) for title in evidence]
     queries += [(title, text) for title in evidence for text in syllabus.get(title, [])]
@@ -161,26 +166,24 @@ def match_evidence(rows, evidence, syllabus, academic):
         if best:
             near[key] = list(best.values())[:len(LETTERS)]
 
-    def item(key, title, confidence):
-        return {'skill_key': key, 'strength': evidence[title], 'evidence_ref': title, 'confidence': confidence}
+    def item(key, title, confidence, text=None):
+        return {'skill_key': key, 'strength': evidence[title], 'evidence_ref': title, 'confidence': confidence, 'excerpt': text}
     # 후보 직무는 임베딩 거리로 좁히고, 최종 신뢰도는 LLM 이 매긴 근거 수준을 쓴다.
-    rough = rank(rows, [item(key, hits[0][0], round(min(1, max(.3, (hits[0][2] - .42) / .2)), 3))
+    rough = rank(rows, known + [item(key, hits[0][0], round(min(1, max(.3, (hits[0][2] - .42) / .2)), 3))
                         for key, hits in near.items()], academic, CANDIDATE_JOBS)
     jobs = {job['job_key'] for job in rough}
     keys = [key for key in dict.fromkeys(row['skill_key'] for row in rows if row['job_key'] in jobs) if key in near]
     if not keys:
-        return [], {}
+        return []
     picked = confirm_all([(names[key], [title + (f' [{text}]' if text else '') for title, text, _ in near[key]]) for key in keys])
-    chosen = {key: (near[key][pick[0]], pick[1]) for key, pick in zip(keys, picked) if pick}
-    return ([item(key, hit[0], confidence) for key, (hit, confidence) in chosen.items()],
-            {key: hit[1] for key, (hit, _) in chosen.items()})
+    return [item(key, near[key][pick[0]][0], pick[1], near[key][pick[0]][1]) for key, pick in zip(keys, picked) if pick]
 
 
 def card(job, academic, excerpts):
     matched = sorted(job['matched'], key=lambda m: (-m['strength'] * m['confidence'], not m['required'], m['skill_key']))
     return {'title': job['job_name'], 'fit': round(job['score']), 'basis': 'EVIDENCE',
             'reasons': ['전공과 연결된 직무'] if job['job_key'] in academic else [],
-            'matched': [{'skill': m['skill_name'], 'source': m['evidence_ref'], 'excerpt': excerpts.get(m['skill_key'])}
+            'matched': [{'skill': m['skill_name'], 'source': m['evidence_ref'], 'excerpt': excerpts.get((m['skill_key'], m['evidence_ref']))}
                         for m in matched],
             'gaps': [u['skill_name'] for u in sorted(job['unconfirmed'], key=lambda u: not u['required'])]}
 
@@ -196,17 +199,23 @@ def recommend_jobs(conn, student, before_network=None):
     scope = set(academic or college_jobs(conn, student['intg_uid']))
     if scope:
         rows = [row for row in rows if row['job_key'] in scope]
-    evidence = student_evidence(conn, student['intg_uid'])
-    syllabus = syllabus_sentences(conn, student['intg_uid'])
+    taught, extracted = course_evidence(conn, student['intg_uid'])
+    covers = skill_covers(conn)
+    taught = with_covered(taught, covers)
+    evidence = student_evidence(conn, student['intg_uid'], extracted)
+    syllabus = syllabus_sentences(conn, student['intg_uid']) if evidence else {}
     if before_network:
         before_network()
     try:
-        found, excerpts = match_evidence(rows, evidence, syllabus, academic) if evidence and rows else ([], {})
+        found = taught + with_covered(match_evidence(rows, evidence, syllabus, academic, taught), covers)
     except httpx.TimeoutException:
         raise HTTPException(504, 'AI 추천직무 생성 시간이 초과되었습니다. 다시 시도해 주세요.') from None
     except (httpx.HTTPError, ValueError, KeyError, IndexError, TypeError, OSError):
         raise HTTPException(502, 'AI 추천직무를 만들지 못했습니다. 다시 시도해 주세요.') from None
     ranked = rank(rows, found, academic, LIMIT)
+    excerpts = {}
+    for item in sorted(found, key=lambda i: -i['confidence']):
+        excerpts.setdefault((item['skill_key'], item['evidence_ref']), item['excerpt'])
     shown = {job['job_key'] for job in ranked}
     jobs = [card(job, academic, excerpts) for job in ranked]
     # 근거가 부족한 학생(예: 1학년)은 전공 연결 직무로 채운다(2026-12-22 사용자 확정). 점수는 매기지 않는다.

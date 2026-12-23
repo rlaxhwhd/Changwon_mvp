@@ -4,8 +4,9 @@ import json
 import httpx
 import pytest
 
-from app import job_graph
+from app import course_skills, job_graph, job_skills
 from app.db import pool
+from app.roadmap_candidates import terms
 from app.settings import settings
 from test_api import headers
 from test_roadmap import care7_request
@@ -73,7 +74,9 @@ def test_app_role_reads_only_the_serving_views(client):
         conn.execute('SET LOCAL ROLE dc_app')
         assert conn.execute('SELECT count(*) AS n FROM job_kg.current_requirements').fetchone()['n'] == 1710
         conn.execute('SELECT 1 FROM job_kg.current_academic_affinity LIMIT 1')
-        for table in ('job', 'job_skill', 'department_job'):
+        for view in ('current_course', 'current_course_skill', 'current_skill_cover'):
+            conn.execute(f'SELECT 1 FROM job_kg.{view} LIMIT 1')
+        for table in ('job', 'job_skill', 'department_job', 'course_profile', 'course_skill', 'skill_cover'):
             assert not conn.execute("SELECT has_table_privilege('dc_app',%s,'SELECT,INSERT,UPDATE,DELETE') AS ok",
                                     ('job_kg.' + table,)).fetchone()['ok']
 
@@ -101,7 +104,7 @@ def test_major_decides_the_jobs_before_any_evidence(client, monkeypatch, ai, stu
 def test_unlinked_department_stays_inside_its_college(client, monkeypatch, ai, student):
     monkeypatch.setattr(job_graph.rag, 'match_sync', special_education)
     monkeypatch.setattr(job_graph, 'academic_jobs', lambda conn, student: [])
-    monkeypatch.setattr(job_graph, 'student_evidence', lambda conn, uid: {'Unrelated': .7})
+    monkeypatch.setattr(job_graph, 'student_evidence', lambda conn, uid, extracted: {'Unrelated': .7})
     with pool.connection() as conn, conn.transaction(force_rollback=True):
         uid = 'test_college_scope'
         conn.execute("INSERT INTO academic.dc_v_dept_inf(dept_code,col_code,dept_name) VALUES ('T899','T8','연결 없는 학과')")
@@ -120,7 +123,7 @@ def test_unlinked_department_stays_inside_its_college(client, monkeypatch, ai, s
 def test_no_transaction_is_held_while_waiting_and_unlinked_department_returns_nothing(client, monkeypatch):
     monkeypatch.setattr(settings, 'chatbot_enabled', True)
     monkeypatch.setattr(settings, 'rag_enabled', True)
-    monkeypatch.setattr(job_graph, 'student_evidence', lambda conn, uid: {'Unrelated': .7})
+    monkeypatch.setattr(job_graph, 'student_evidence', lambda conn, uid, extracted: {'Unrelated': .7})
     monkeypatch.setattr(job_graph, 'academic_jobs', lambda conn, student: [])
     with pool.connection() as conn:
         states = []
@@ -223,7 +226,7 @@ def test_syllabus_sentences_drop_markup_contacts_and_class_notices():
 
 def test_syllabus_reveals_skills_the_course_title_hides(client, monkeypatch, ai, student, whole_graph):
     calls, reply = ai
-    monkeypatch.setattr(job_graph, 'student_evidence', lambda conn, uid: {'생산관리': .7, '회계원리': .7})
+    monkeypatch.setattr(job_graph, 'student_evidence', lambda conn, uid, extracted: {'생산관리': .7, '회계원리': .7})
     monkeypatch.setattr(job_graph, 'syllabus_sentences', lambda conn, uid: {'생산관리': ['수요예측과 재고관리 기법을 배운다.']})
 
     def match(queries, labels):
@@ -253,3 +256,110 @@ def test_syllabus_is_read_for_the_term_the_student_took(client, student):
           ('2024','1','1','TST001','01','다른 해의 강의목표는 읽지 않는다. 더 길어도 읽지 않는다.')""")
         conn.execute('SET LOCAL ROLE dc_app')
         assert job_graph.syllabus_sentences(conn, student)['시험 생산관리'] == ['재고관리 기법을 자세히 학습하고 실습한다.']
+
+
+def test_every_department_has_eight_jobs(client):
+    with pool.connection() as conn:
+        rows = conn.execute("""SELECT c.college_name,c.dept_name,count(e.job_key) AS n FROM job_kg.department_candidate c
+          LEFT JOIN job_kg.department_job e USING(college_name,dept_name) WHERE c.lifecycle='active' GROUP BY 1,2""").fetchall()
+        assert len(rows) == 254 and {r['n'] for r in rows} == {8}
+
+
+@pytest.fixture
+def taught(client, student):
+    """「시험 데이터베이스」를 이수한 학생. 과목 역량 = 데이터베이스 설계(직접)."""
+    with pool.connection() as conn, conn.transaction(force_rollback=True):
+        conn.execute("INSERT INTO academic.dc_v_subj_inf(grad_div,curi_num,curi_nm,use_yn) VALUES ('1','TST101','시험 데이터베이스','Y'),('1','TST102','시험 미이수','Y')")
+        conn.execute("""INSERT INTO academic.dc_v_stu_sugang_inf(intg_uid,year,smt,grad_div,curi_num,course_cls,finish_yn,grade)
+          VALUES (%s,'2025','1','1','TST101','01','Y','1'),(%s,'2025','1','1','TST102','01','Y','9')""", (student, student))
+        keys = {r['skill_name']: r['skill_key'] for r in conn.execute(
+            'SELECT DISTINCT skill_name,skill_key FROM job_kg.current_requirements').fetchall()}
+        course_skills.store(conn, 'TST101', '시험 데이터베이스', 'h1', [('데이터베이스 설계', 3, '관계형 모델을 설계한다.'), ('없는 역량', 3, None)], keys)
+        course_skills.store(conn, 'TST102', '시험 미이수', 'h2', [('Python', 3, None)], keys)
+        conn.execute("INSERT INTO job_kg.source(source_key,title,reuse_note,recorded_on) VALUES ('test-cover','시험','시험','2026-12-23')")
+        conn.execute("""INSERT INTO job_kg.skill_cover(skill_key,covers_key,source_key) VALUES (%s,%s,'test-cover')
+          ON CONFLICT DO NOTHING""", (keys['데이터베이스 설계'], keys['SQL']))
+        yield conn, student, keys
+
+
+def test_stored_course_skill_reaches_many_jobs_without_asking_again(taught, monkeypatch):
+    conn, uid, keys = taught
+    monkeypatch.setattr(settings, 'chatbot_enabled', True)
+    monkeypatch.setattr(settings, 'rag_enabled', True)
+    monkeypatch.setattr(job_graph, 'academic_jobs', lambda conn, student: [])
+    monkeypatch.setattr(job_graph, 'college_jobs', lambda conn, uid: [])
+    asked = []
+    monkeypatch.setattr(job_graph.rag, 'match_sync', lambda queries, labels: asked.extend(queries) or {})
+    conn.execute('SET LOCAL ROLE dc_app')
+    items, codes = job_skills.course_evidence(conn, uid)
+    assert codes == {'TST101'} and [i['skill_key'] for i in items] == [keys['데이터베이스 설계']]
+    jobs = job_graph.recommend_jobs(conn, {'intg_uid': uid})['jobs']
+    assert '시험 데이터베이스' not in asked and 'Sensor dashboard' in asked, '추출해 둔 과목은 다시 비교하지 않고 활동은 비교한다'
+    assert jobs[0]['title'] == '백엔드 개발자' and len(jobs) == 5
+    assert {'skill': '데이터베이스 설계', 'source': '시험 데이터베이스', 'excerpt': '관계형 모델을 설계한다.'} in jobs[0]['matched']
+    assert all('SQL' in {m['skill'] for m in job['matched']} for job in jobs), 'SQL 은 포함 관계로 여러 직무에 이어진다'
+
+
+def test_target_focus_splits_gaps_and_tags_courses(taught):
+    conn, uid, keys = taught
+    course_skills.store(conn, 'TST103', '시험 API', 'h3', [('API 설계', 3, 'REST API 를 만든다.'), ('SQL', 2, None)], keys)
+    focus = job_skills.target_focus(conn, uid, ' 백엔드 개발자 ')
+    state = {s['name']: s['source'] for s in focus['skills'].values()}
+    assert state['SQL'] == state['데이터베이스 설계'] == '시험 데이터베이스' and state['API 설계'] is None
+    tags = job_skills.course_tags(conn, focus, ['TST103', 'NONE'])
+    assert [(t['name'], t['gap']) for t in tags['TST103']] == [('API 설계', True), ('SQL', False)]
+    assert job_skills.target_focus(conn, uid, '그래프에 없는 직무') is None
+
+
+def test_store_replaces_a_course_as_a_whole(taught):
+    conn, _, keys = taught
+    course_skills.store(conn, 'TST101', '시험 데이터베이스', 'h9', [('SQL', 2, None)], keys)
+    assert [r['skill_name'] for r in conn.execute("SELECT skill_name FROM job_kg.current_course_skill WHERE curi_num='TST101'").fetchall()] == ['SQL']
+
+
+def test_extraction_spreads_candidates_over_sentences_and_keeps_only_taught_skills(monkeypatch):
+    def match(queries, labels):
+        assert queries == ['생산관리', '생산관리: 수요예측 기법과 재고관리 모형을 실제 자료로 계산하며 배운다.', '생산관리: 이 수업의 강의와 발표는 모두 영어로 진행한다고 학생에게 안내한다.']
+        return {'재고 관리': [{'query': 1, 'score': .7}], '영어교육': [{'query': 2, 'score': .6}], '품질관리': [{'query': 0, 'score': .45}]}
+    monkeypatch.setattr(course_skills.rag, 'match_sync', match)
+    asked = []
+
+    def judge(client, name, texts, skills):
+        asked.append(skills)
+        return {'재고 관리': 3, '품질관리': 3}
+    monkeypatch.setattr(course_skills, 'judge', judge)
+    goal = '수요예측 기법과 재고관리 모형을 실제 자료로 계산하며 배운다.\n이 수업의 강의와 발표는 모두 영어로 진행한다고 학생에게 안내한다.'
+    found = course_skills.extract([('생산관리', goal), ('생산관리', goal)], ['재고 관리', '영어교육', '품질관리'])
+    assert len(asked) == 1 and set(asked[0]) == {'재고 관리', '영어교육', '품질관리'}
+    # 먼 역량은 LLM 이 「직접」이라 해도 바탕 이론으로 낮춘다.
+    assert found[0] == found[1] and {(s, level) for s, level, _ in found[0]} == {('재고 관리', 3), ('품질관리', 2)}
+
+
+def test_same_named_course_that_was_not_extracted_stays_as_evidence(taught):
+    conn, uid, _ = taught
+    conn.execute("INSERT INTO academic.dc_v_subj_inf(grad_div,curi_num,curi_nm,use_yn) VALUES ('1','TST104','시험 데이터베이스','Y')")
+    conn.execute("""INSERT INTO academic.dc_v_stu_sugang_inf(intg_uid,year,smt,grad_div,curi_num,course_cls,finish_yn,grade)
+      VALUES (%s,'2025','1','1','TST104','01','Y','1')""", (uid,))
+    extracted = job_skills.course_evidence(conn, uid)[1]
+    assert extracted == {'TST101'} and '시험 데이터베이스' in job_graph.student_evidence(conn, uid, extracted)
+
+
+def test_latest_term_syllabus_wins_over_a_longer_older_one(taught):
+    conn, uid, _ = taught
+    conn.execute("""INSERT INTO academic.dc_v_lect_open_inf(year,smt,grad_div,curi_num,course_cls,lect_goal) VALUES
+      ('2025','1','1','TST101','01','1학기 강의목표는 훨씬 더 길게 적혀 있어도 옛 것이다.'),('2025','2','1','TST101','01','2학기 목표')""")
+    conn.execute("INSERT INTO academic.dc_v_usr_inf(intg_uid,user_ty_cd,hofc_sta_cd) SELECT %s,'0001','0001' WHERE NOT EXISTS(SELECT 1 FROM academic.dc_v_usr_inf WHERE intg_uid=%s)", (uid, uid))
+    row = next(r for r in conn.execute(course_skills.COURSES, (['0001', '0002'],)).fetchall() if r['curi_num'] == 'TST101')
+    assert row['lect_goal'] == '2학기 목표' and row['goal_hash'] == 'h1'
+
+
+def test_unfinished_course_counts_only_in_the_current_term(taught):
+    conn, uid, keys = taught
+    (year, smt), _ = terms(conn.execute('SELECT now() AS t').fetchone()['t'])
+    for code, y, s in (('TST105', str(year), str(smt)), ('TST106', '2019', '1')):
+        conn.execute("INSERT INTO academic.dc_v_subj_inf(grad_div,curi_num,curi_nm,use_yn) VALUES ('1',%s,%s,'Y')", (code, '시험 ' + code))
+        conn.execute("""INSERT INTO academic.dc_v_stu_sugang_inf(intg_uid,year,smt,grad_div,curi_num,course_cls) VALUES (%s,%s,%s,'1',%s,'01')""", (uid, y, s, code))
+        course_skills.store(conn, code, '시험 ' + code, 'h', [('Python', 3, None)], keys)
+    items, codes = job_skills.course_evidence(conn, uid)
+    assert codes == {'TST101', 'TST105'}
+    assert next(i for i in items if i['evidence_ref'] == '시험 TST105')['strength'] == job_skills.ENROLLED
