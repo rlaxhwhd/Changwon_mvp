@@ -1,4 +1,6 @@
-"""로드맵 생성 전 직무 추천 — 직무 지식그래프(job_kg) 기반 (2026-12-22, 옛 LLM 자유 추천을 대체).
+"""직무 지식그래프(job_kg)로 학생에게 맞는 직무 후보와 역량 근거를 낸다 (2026-12-22).
+
+최종 추천과 설명 글은 job_advice 의 LLM 이 맡는다(2026-12-23). 여기서는 후보만 정한다.
 
 학과가 먼저다(2026-12-23 사용자 확정): 전공에 연결된 직무 안에서만 고르고, 근거는 그 안의 순서를 정한다.
 학생 역량은 과목명만이 아니라 들은 강의의 강의계획서(강의목표) 문장까지 보고 정한다(2026-12-23 사용자 확정).
@@ -114,27 +116,30 @@ def college_jobs(conn, uid):
       WHERE college_code=(SELECT college_code FROM dc.student_login_source WHERE intg_uid=%s LIMIT 1)''', (uid,)).fetchall()]
 
 
+def ask(system, content, name, schema, max_tokens):
+    """로컬 LLM 1회 호출 → 스키마에 맞춘 JSON. 잘린 답은 ValueError."""
+    with httpx.Client(timeout=settings.chatbot_timeout_seconds, trust_env=False) as client:
+        response = client.post(settings.chatbot_api_url,
+            headers={'Host': settings.chatbot_api_host_header} if settings.chatbot_api_host_header else {},
+            json={'model': settings.chatbot_model, 'stream': False, 'reasoning_effort': 'none',
+                  'temperature': 0, 'max_tokens': max_tokens,
+                  'messages': [{'role': 'system', 'content': system}, {'role': 'user', 'content': content}],
+                  'response_format': {'type': 'json_schema', 'json_schema': {'name': name, 'strict': True, 'schema': schema}}})
+        response.raise_for_status()
+    choice = response.json()['choices'][0]
+    if choice.get('finish_reason') != 'stop':
+        raise ValueError('Incomplete answer')
+    return json.loads(choice['message']['content'])
+
+
 def confirm(lines):
     """[(역량, [근거…])] → 줄마다 (고른 근거 위치, 신뢰도) 또는 None. 모델은 제시된 글자·수준 밖을 답할 수 없다."""
     properties = {str(n): {'type': 'string', 'enum': [*(letter + level for letter in LETTERS[:len(titles)] for level in '321'), 'X']}
                   for n, (_, titles) in enumerate(lines, 1)}
     content = '\n'.join(f'{n}. {skill} | ' + ' '.join(f'{LETTERS[i]}={title}' for i, title in enumerate(titles))
                         for n, (skill, titles) in enumerate(lines, 1))
-    with httpx.Client(timeout=settings.chatbot_timeout_seconds, trust_env=False) as client:
-        response = client.post(settings.chatbot_api_url,
-            headers={'Host': settings.chatbot_api_host_header} if settings.chatbot_api_host_header else {},
-            json={'model': settings.chatbot_model, 'stream': False, 'reasoning_effort': 'none',
-                  'temperature': 0, 'max_tokens': 1500,
-                  'messages': [{'role': 'system', 'content': PROMPT}, {'role': 'user', 'content': content}],
-                  'response_format': {'type': 'json_schema', 'json_schema': {
-                      'name': 'job_skill_evidence', 'strict': True, 'schema': {
-                          'type': 'object', 'additionalProperties': False,
-                          'required': list(properties), 'properties': properties}}}})
-        response.raise_for_status()
-    choice = response.json()['choices'][0]
-    if choice.get('finish_reason') != 'stop':
-        raise ValueError('Incomplete skill evidence')
-    answer = json.loads(choice['message']['content'])
+    answer = ask(PROMPT, content, 'job_skill_evidence', {'type': 'object', 'additionalProperties': False,
+                                                        'required': list(properties), 'properties': properties}, 1500)
     if set(answer) != set(properties) or any(answer[n] not in rule['enum'] for n, rule in properties.items()):
         raise ValueError('Invalid skill evidence')
     return [(LETTERS.index(answer[n][0]), LEVELS[answer[n][1]]) if answer[n][1:] in LEVELS else None for n in properties]
@@ -179,16 +184,15 @@ def match_evidence(rows, evidence, syllabus, academic, known=()):
     return [item(key, near[key][pick[0]][0], pick[1], near[key][pick[0]][1]) for key, pick in zip(keys, picked) if pick]
 
 
-def card(job, academic, excerpts):
+def card(job, excerpts):
     matched = sorted(job['matched'], key=lambda m: (-m['strength'] * m['confidence'], not m['required'], m['skill_key']))
     return {'title': job['job_name'], 'fit': round(job['score']), 'basis': 'EVIDENCE',
-            'reasons': ['전공과 연결된 직무'] if job['job_key'] in academic else [],
             'matched': [{'skill': m['skill_name'], 'source': m['evidence_ref'], 'excerpt': excerpts.get((m['skill_key'], m['evidence_ref']))}
                         for m in matched],
             'gaps': [u['skill_name'] for u in sorted(job['unconfirmed'], key=lambda u: not u['required'])]}
 
 
-def recommend_jobs(conn, student, before_network=None):
+def recommend_jobs(conn, student, before_network=None, limit=LIMIT):
     if not settings.chatbot_enabled or not settings.rag_enabled:
         raise HTTPException(503, 'AI 추천직무 서비스 설정이 필요합니다.')
     rows = conn.execute('SELECT * FROM job_kg.current_requirements ORDER BY job_key,skill_key').fetchall()
@@ -212,12 +216,12 @@ def recommend_jobs(conn, student, before_network=None):
         raise HTTPException(504, 'AI 추천직무 생성 시간이 초과되었습니다. 다시 시도해 주세요.') from None
     except (httpx.HTTPError, ValueError, KeyError, IndexError, TypeError, OSError):
         raise HTTPException(502, 'AI 추천직무를 만들지 못했습니다. 다시 시도해 주세요.') from None
-    ranked = rank(rows, found, academic, LIMIT)
+    ranked = rank(rows, found, academic, limit)
     excerpts = {}
     for item in sorted(found, key=lambda i: -i['confidence']):
         excerpts.setdefault((item['skill_key'], item['evidence_ref']), item['excerpt'])
     shown = {job['job_key'] for job in ranked}
-    jobs = [card(job, academic, excerpts) for job in ranked]
+    jobs = [card(job, excerpts) for job in ranked]
     # 근거가 부족한 학생(예: 1학년)은 전공 연결 직무로 채운다(2026-12-22 사용자 확정). 점수는 매기지 않는다.
     # 새 직무를 만들지 않으므로 그래프에 연결이 없는 학과는 5개보다 적거나 0개일 수 있다 — 화면이 직접 입력을 안내한다.
     required = defaultdict(list)
@@ -225,12 +229,11 @@ def recommend_jobs(conn, student, before_network=None):
         if row['required']:
             required[row['job_key']].append(row)
     for key in academic:
-        if len(jobs) == LIMIT:
+        if len(jobs) == limit:
             break
         if key not in shown and key in required:
             shown.add(key)
             jobs.append({'title': required[key][0]['job_name'], 'fit': None, 'basis': 'MAJOR',
-                         'reasons': ['역량 근거 없음 · 전공과 연결된 직무'],
                          'matched': [], 'gaps': [row['skill_name'] for row in required[key]]})
     draft = any(not row['approved'] for row in rows if row['job_key'] in shown) or \
         any(not row['approved'] for row in affinity if row['job_key'] in shown)

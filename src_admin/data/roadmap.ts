@@ -128,10 +128,11 @@ export async function generateRoadmap(studentId: string, counselRequestId: strin
   jobRecommendationCache.delete(studentId)
 }
 
-/** 직무 지식그래프 추천 1건 — 서버가 순서대로 준다. MAJOR = 역량 근거 없이 전공 연결로 채운 직무라 적합도가 없다. */
+/** 추천 1건 — LLM 이 직무 지식그래프 후보와 학생 자료를 함께 보고 고른다. AI = 그래프에 없는 직무를 LLM 이 제안한 것. */
 export interface JobRecommendation {
-  title: string; fit: number | null; basis: 'EVIDENCE' | 'MAJOR'
-  reasons: string[]
+  title: string; fit: number; basis: 'EVIDENCE' | 'MAJOR' | 'AI'
+  /** 추천 근거와 보완할 점 — LLM 이 쓴 문장. */
+  reason: string; advice: string
   /** 확인된 역량과 그 근거 과목·활동. excerpt = 근거가 된 강의계획서 문장(과목명만으로 판단했으면 null). */
   matched: { skill: string; source: string; excerpt: string | null }[]
   /** 아직 근거를 확인하지 못한 요구 역량(필수 먼저). 「없다」는 뜻이 아니다. */

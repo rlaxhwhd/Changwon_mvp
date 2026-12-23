@@ -4,7 +4,7 @@ import json
 import httpx
 import pytest
 
-from app import course_skills, job_graph, job_skills
+from app import course_skills, job_advice, job_graph, job_skills
 from app.db import pool
 from app.roadmap_candidates import terms
 from app.settings import settings
@@ -22,16 +22,25 @@ def nearest(title, *labels):
     return match
 
 
+def advice(job, fit, title='-', reason='「Sensor dashboard」 활동에서 배운 내용이 이 업무로 이어집니다.'):
+    return {'job': job, 'title': title, 'fit': fit, 'reason': reason, 'advice': '실습으로 보완합니다.'}
+
+
 @pytest.fixture
 def ai(monkeypatch):
     monkeypatch.setattr(settings, 'chatbot_enabled', True)
     monkeypatch.setattr(settings, 'rag_enabled', True)
-    real, calls, reply = httpx.Client, [], {'letter': 'A3', 'finish': 'stop'}
+    real, calls, reply = httpx.Client, [], {'letter': 'A3', 'finish': 'stop', 'advice': [[advice(f'J{n}', 90 - n) for n in range(1, 6)]]}
 
     def handler(request):
         body = json.loads(request.content)
         calls.append(body)
-        keys = body['response_format']['json_schema']['schema']['required']
+        rule = body['response_format']['json_schema']
+        if rule['name'] == 'job_advice':
+            answers = reply['advice']
+            return httpx.Response(200, json={'choices': [{'finish_reason': reply['finish'], 'message': {
+                'content': json.dumps({'jobs': answers.pop(0) if len(answers) > 1 else answers[0]})}}]})
+        keys = rule['schema']['required']
         return httpx.Response(200, json={'choices': [{'finish_reason': reply['finish'],
             'message': {'content': json.dumps({key: reply['letter'] for key in keys})}}]})
     monkeypatch.setattr(job_graph.httpx, 'Client', lambda **kw: real(transport=httpx.MockTransport(handler)))
@@ -59,6 +68,12 @@ def whole_graph(monkeypatch):
 
 def recommend(client, who='career_kim'):
     return client.post(PATH, headers=headers(who), json={'counselRequestId': care7_request('changwon')})
+
+
+def graph_jobs(uid):
+    """LLM 이 고르기 전 그래프 후보."""
+    with pool.connection() as conn:
+        return job_graph.recommend_jobs(conn, conn.execute('SELECT * FROM dc.student WHERE intg_uid=%s', (uid,)).fetchone())
 
 
 def test_seeded_graph_is_complete_and_stays_draft(client):
@@ -183,14 +198,12 @@ def test_affinity_view_maps_department_codes(client):
 def test_ranks_graph_jobs_from_confirmed_evidence_without_identity(client, monkeypatch, ai, student, whole_graph):
     calls, _ = ai
     monkeypatch.setattr(job_graph.rag, 'match_sync', nearest('Sensor dashboard', 'SQL', '데이터 시각화', '통계 분석'))
-    response = recommend(client)
-    assert response.status_code == 200, response.text
-    body = response.json()
+    body = graph_jobs(student)
     evidence = [job for job in body['jobs'] if job['basis'] == 'EVIDENCE']
     assert len(body['jobs']) == 5 and body['draft'] is True
     assert '데이터 분석가' in {job['title'] for job in evidence}
     assert [job['fit'] for job in evidence] == sorted((job['fit'] for job in evidence), reverse=True)
-    assert all(set(job) == {'title', 'fit', 'basis', 'reasons', 'matched', 'gaps'} for job in body['jobs'])
+    assert all(set(job) == {'title', 'fit', 'basis', 'matched', 'gaps'} for job in body['jobs'])
     assert evidence[0]['matched'][0]['source'] == 'Sensor dashboard' and evidence[0]['matched'][0]['excerpt'] is None
     sent = json.dumps(calls[0]['messages'], ensure_ascii=False)
     assert len(calls) == 1 and 'SECRET-123' not in sent and student not in sent and 'changwon' not in sent
@@ -201,7 +214,7 @@ def test_unconfirmed_evidence_falls_back_to_major_without_score(client, monkeypa
     reply['letter'] = 'X'
     monkeypatch.setattr(job_graph.rag, 'match_sync', nearest('Sensor dashboard'))
     monkeypatch.setattr(job_graph, 'academic_jobs', lambda conn, student: [{'job_key': f'job-{n:03}', 'approved': False} for n in range(1, 9)])
-    jobs = recommend(client).json()['jobs']
+    jobs = graph_jobs(student)['jobs']
     assert len(jobs) == 5 and all(job['basis'] == 'MAJOR' and job['fit'] is None for job in jobs)
 
 
@@ -213,6 +226,43 @@ def test_incomplete_model_answer_and_other_roles_are_rejected(client, monkeypatc
     reply.update(finish='stop', letter='A9')
     assert recommend(client).status_code == 502
     assert recommend(client, 'chaewon').status_code in (403, 404)
+
+
+def test_llm_chooses_and_explains_the_final_jobs(client, monkeypatch, ai, student, whole_graph):
+    calls, reply = ai
+    monkeypatch.setattr(job_graph.rag, 'match_sync', nearest('Sensor dashboard', 'SQL', '데이터 시각화', '통계 분석'))
+    reply['advice'] = [[advice('J3', 70), advice('J1', 80), advice('NEW', 90, '스마트팩토리 데이터 기획자'), advice('J2', 60), advice('J4', 50)]]
+    response = recommend(client)
+    assert response.status_code == 200, response.text
+    jobs, graph = response.json()['jobs'], graph_jobs(student)['jobs']
+    assert [job['title'] for job in jobs] == ['스마트팩토리 데이터 기획자', graph[0]['title'], graph[2]['title'], graph[1]['title'], graph[3]['title']]
+    assert all(set(job) == {'title', 'fit', 'basis', 'matched', 'gaps', 'reason', 'advice'} for job in jobs)
+    assert jobs[0]['basis'] == 'AI' and jobs[0]['matched'] == [] and jobs[1]['matched'] == graph[0]['matched']
+    sent = json.dumps([call['messages'] for call in calls], ensure_ascii=False)
+    assert '- Sensor dashboard' in sent and 'SECRET-123' not in sent and student not in sent and 'changwon' not in sent
+
+
+def test_made_up_evidence_is_asked_again_and_never_shown(client, monkeypatch, ai, student, whole_graph):
+    calls, reply = ai
+    monkeypatch.setattr(job_graph.rag, 'match_sync', nearest('Sensor dashboard', 'SQL', '데이터 시각화', '통계 분석'))
+    invented = [advice('J1', 90, reason='「없는 과목」을 이수했습니다.'), *(advice(f'J{n}', 90 - n) for n in range(2, 6))]
+    reply['advice'] = [invented, [advice(f'J{n}', 90 - n) for n in range(1, 6)]]
+    assert len(recommend(client).json()['jobs']) == 5
+    assert '없는 과목' in calls[-1]['messages'][1]['content']
+    reply['advice'] = [invented]
+    jobs = recommend(client).json()['jobs']
+    assert len(jobs) == 4 and all('없는 과목' not in job['reason'] for job in jobs)
+    reply['advice'] = [[advice('J1', 90, reason='videos, videos')] * 5]
+    assert recommend(client).status_code == 502
+
+
+def test_new_jobs_are_limited_unless_the_graph_has_none():
+    jobs = [{'title': f'직무{n}', 'basis': 'MAJOR', 'fit': None, 'matched': [], 'gaps': []} for n in range(8)]
+    answer = {'jobs': [advice('NEW', 50, f'새 직무{n}', '전공에 맞습니다.') for n in range(5)]}
+    assert len(job_advice.checked(answer, '', jobs)[0]) == job_advice.NEW_JOBS
+    assert len(job_advice.checked(answer, '', [])[0]) == 5
+    same = {'jobs': [advice('NEW', 50, '직무1', '전공에 맞습니다.')]}
+    assert job_advice.checked(same, '', jobs)[0][0]['basis'] == 'MAJOR', '후보와 같은 이름이면 후보로 본다'
 
 
 def test_syllabus_sentences_drop_markup_contacts_and_class_notices():
@@ -234,15 +284,15 @@ def test_syllabus_reveals_skills_the_course_title_hides(client, monkeypatch, ai,
         # 같은 과목의 제목·문장은 후보 한 자리만 쓴다.
         return {'재고 관리': [{'query': 2, 'score': .6}, {'query': 0, 'score': .5}, {'query': 1, 'score': .45}]}
     monkeypatch.setattr(job_graph.rag, 'match_sync', match)
-    job = next(job for job in recommend(client).json()['jobs'] if job['basis'] == 'EVIDENCE')
+    job = next(job for job in graph_jobs(student)['jobs'] if job['basis'] == 'EVIDENCE')
     assert job['matched'] == [{'skill': '재고 관리', 'source': '생산관리', 'excerpt': '수요예측과 재고관리 기법을 배운다.'}]
     sent = calls[0]['messages'][1]['content']
     assert sent == '1. 재고 관리 | A=생산관리 [수요예측과 재고관리 기법을 배운다.] B=회계원리'
     direct = job['fit']
     reply['letter'] = 'A2'
-    assert next(job for job in recommend(client).json()['jobs'] if job['basis'] == 'EVIDENCE')['fit'] < direct
+    assert next(job for job in graph_jobs(student)['jobs'] if job['basis'] == 'EVIDENCE')['fit'] < direct
     reply['letter'] = 'A1'
-    assert not [job for job in recommend(client).json()['jobs'] if job['basis'] == 'EVIDENCE']
+    assert not [job for job in graph_jobs(student)['jobs'] if job['basis'] == 'EVIDENCE']
 
 
 def test_syllabus_is_read_for_the_term_the_student_took(client, student):

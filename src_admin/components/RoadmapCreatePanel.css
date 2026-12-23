@@ -280,7 +280,7 @@
 .rcp-job-rec-note { margin: 0; font-size: 12.5px; line-height: 1.6; color: var(--muted-foreground, #64748b); }
 .rcp-job-list { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
 .rcp .rcp-job {
-  display: grid; gap: 3px; width: 100%;
+  display: grid; gap: 8px; width: 100%;
   padding: 10px 12px; text-align: left;
   border: 1px solid var(--border); border-radius: var(--radius-md, 10px);
   background: var(--card); font-family: inherit; cursor: pointer;
@@ -290,8 +290,7 @@
 .rcp .rcp-job.is-on { border-color: var(--violet); background: var(--violet-soft); }
 .rcp .rcp-job-title { display: flex; align-items: baseline; gap: 8px; font-size: 13.5px; font-weight: 800; color: var(--foreground); }
 .rcp .rcp-job-fit { font-size: 12px; font-weight: 800; color: var(--violet); white-space: nowrap; }
-.rcp .rcp-job-reason { font-size: 12px; font-weight: 500; line-height: 1.5; color: var(--muted-foreground); }
-.rcp .rcp-job-reason::before { content: '· '; }
+.rcp .rcp-job-text { font-size: 13px; font-weight: 500; line-height: 1.65; color: var(--foreground); word-break: keep-all; }
 .rcp .rcp-job-nodes { display: flex; flex-wrap: wrap; gap: 4px 12px; }
 .rcp .rcp-job-node { font-size: 12px; font-weight: 500; line-height: 1.5; color: var(--muted-foreground); }
 .rcp .rcp-job-node::before { content: '○ '; }
