@@ -18,12 +18,12 @@ export default function QualificationRecords({ initialLabel='', onSaved, ref }: 
  const [retry,setRetry]=useState<Proof>()
  const [file,setFile]=useState<File|null>(null)
  const fileRef=useRef<HTMLInputElement>(null)
- const [listOpen,setListOpen]=useState(false)
+ const [listOpen,setListOpen]=useState(false),[hasExpiry,setHasExpiry]=useState(false)
  const typed=label.replace(/\s/g,'').toLowerCase()
  const names=!listOpen?[]:data.catalog.filter(c=>c.kind===kind&&c.label.replace(/\s/g,'').toLowerCase().includes(typed)&&c.label!==label)
  const load=()=>{setLoading(true);api<Listing>(endpoint).then(setData).catch(e=>setError(e.message)).finally(()=>setLoading(false))}
  useEffect(load,[])
- const show=(r?:Proof)=>{setRetry(r);setKind(r?.kind??'CERTIFICATE');setLabel(r?.label??initialLabel);setFile(null);setError('');setOpen(true)}
+ const show=(r?:Proof)=>{setRetry(r);setKind(r?.kind??'CERTIFICATE');setLabel(r?.label??initialLabel);setHasExpiry(!!r?.expires);setFile(null);setError('');setOpen(true)}
  useImperativeHandle(ref,()=>({open:()=>show()}))
  // 형식·크기는 고르는 순간 알려 준다. 실제 바이트·이름·MIME 대조는 서버가 다시 한다(qualifications.check_declared).
  const pick=(picked?:File)=>{
@@ -65,7 +65,9 @@ export default function QualificationRecords({ initialLabel='', onSaved, ref }: 
      <label>취득일·응시일<input type="date" name="acquired" required defaultValue={retry?.acquired} max={new Date().toLocaleDateString('sv-SE',{timeZone:'Asia/Seoul'})}/></label>
      {kind==='CERTIFICATE'?<label className="qa-span">자격번호 · 선택<input name="serial" maxLength={100} defaultValue={retry?.serial}/></label>:<>
      <label>점수·등급<input name="score" required maxLength={32} placeholder="예 850, IH, N2" defaultValue={retry?.score}/></label>
-     <label>유효기간 만료일 · 선택<input type="date" name="expires" defaultValue={retry?.expires||''}/></label></>}
+     {/* 만료일이 없는 시험도 있어 「있음」을 체크했을 때만 날짜 칸을 연다(2026-12-23). 체크 해제면 expires 는 보내지 않는다(null). */}
+     <div className="qa-expiry"><label className="qa-check"><input type="checkbox" checked={hasExpiry} onChange={e=>setHasExpiry(e.target.checked)}/>유효기간 만료일 있음</label>
+     {hasExpiry&&<label>유효기간 만료일<input type="date" name="expires" required defaultValue={retry?.expires||''}/></label>}</div></>}
      {/* 첨부파일 업로드 칸 — 채용 지원 「추가 서류」와 같은 모양(+ 파일선택 → 목록 한 줄·빼기). */}
      <section className="qa-span qa-file" aria-label="증빙파일">
       <div className="qa-file-head">
