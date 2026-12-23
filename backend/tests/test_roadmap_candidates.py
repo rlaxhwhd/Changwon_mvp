@@ -209,7 +209,8 @@ def test_course_candidates_scope_exclusions_grouping_and_rank(db):
 
 
 def test_final_semester_drops_next_term_courses(db):
-    """4학년 2학기(학부 마지막 학기)는 다음 학기 강의를 추천하지 않는다. 1학기·5년제 학과 4학년은 그대로(2026-12-23)."""
+    """4학년 2학기(학부 마지막 학기)는 수강 중 강의만 — 다음 학기·이번 학기 미수강 강의를 추천하지 않는다.
+    1학기·5년제 학과 4학년은 그대로(2026-12-23)."""
     tag = 'RT' + uuid.uuid4().hex[:4].upper()
     c = lambda name: tag + name
     for name in ('N', 'O', 'E'):
@@ -220,7 +221,7 @@ def test_final_semester_drops_next_term_courses(db):
     senior = student(db, grade='4')
     sugang(db, senior, c('E'), '2031', '2', None)       # 수강 중은 그대로 남는다
     found = courses(db, senior, tag)(SEPTEMBER)
-    assert [x['ref'] for x in found] == [c('E'), c('O')], '마지막 학기에 다음 학기 강의가 후보에 들어갔다'
+    assert [x['ref'] for x in found] == [c('E')], '마지막 학기에 수강 중이 아닌 강의가 후보에 들어갔다'
     # 1학기에는 다음(2) 학기 강의를 계속 추천한다.
     lecture(db, c('N'), '2031', '2', 'J1', 'RLD1')
     lecture(db, c('O'), '2031', '1', 'I1', 'RLD1')
@@ -228,8 +229,8 @@ def test_final_semester_drops_next_term_courses(db):
     assert spring[c('N')] == '2031-2'
     # N 은 이제 이번 학기에도 열린다 — 다음 학기 개설이 후보에 있으면 다음 학기(2032-1)로, 없으면 이번 학기로 잡힌다.
     term_of_n = lambda grade: {x['ref']: x['meta']['term'] for x in
-                               courses(db, student(db, grade=grade), tag)(SEPTEMBER)}[c('N')]
-    assert term_of_n('4') == '2031-2'
+                               courses(db, student(db, grade=grade), tag)(SEPTEMBER)}.get(c('N'))
+    assert term_of_n('4') is None, '마지막 학기에 이번 학기 미수강 강의가 남았다'
     assert term_of_n('3') == '2032-1', '3학년 2학기는 다음 학기 강의가 남아야 한다'
     # 5년제 학과(교과과정 권장학년 5)의 4학년 2학기는 마지막 학기가 아니다.
     insert(db, 'academic.dc_v_curri_inf', curri_year='2030', dept_cd='RLM1', grad_div='00', curi_num=c('O'),

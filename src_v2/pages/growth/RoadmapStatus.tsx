@@ -145,7 +145,7 @@ export default function RoadmapStatus() {
       {/* ── 3축 보드 ────────────────────────────────────────────── */}
       <section className="rs-section">
         <div className="rs-section-head">
-          <h2>축별 수행 현황</h2>
+          <h2>이행 현황</h2>
           <p>
             비교과는 수료, 강의는 이수, 이뤄드림은 이수 완료가 확인되면 자동으로 완료됩니다.
             내 성장활동 칸은 직접 체크해 주세요.
