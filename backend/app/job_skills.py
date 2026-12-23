@@ -58,13 +58,14 @@ def target_focus(conn, uid, role):
 
 
 def course_tags(conn, focus, refs):
-    """{과목번호: [{name, gap, required, level, excerpt}…]} — 후보 강의가 가르치는 목표 직무 역량. 부족·필수·직접 순."""
+    """{과목번호: [{name, gap, required, level, excerpt}…]} — 후보 강의가 가르치는 목표 직무 역량. 부족·필수·직접 순.
+    이미 갖춘 역량은 직접(3) 가르치는 강의만 단다 — 바탕 이론만 겹치는 교양이 「더 깊게」로 추천되지 않게."""
     tags = {}
     for row in conn.execute('''SELECT curi_num,skill_key,level,excerpt FROM job_kg.current_course_skill
       WHERE curi_num=ANY(%s) ORDER BY curi_num,level DESC,skill_key''', (list(refs),)).fetchall():
         for key in (row['skill_key'], *focus['covers'].get(row['skill_key'], [])):
             skill, found = focus['skills'].get(key), tags.setdefault(row['curi_num'], {})
-            if skill and key not in found:
+            if skill and key not in found and (skill['source'] is None or row['level'] == 3):
                 found[key] = {'name': skill['name'], 'gap': skill['source'] is None, 'required': skill['required'],
                               'level': row['level'], 'excerpt': row['excerpt']}
     return {ref: sorted(found.values(), key=lambda t: (not t['gap'], not t['required'], -t['level'], t['name']))

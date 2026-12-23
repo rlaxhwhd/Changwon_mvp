@@ -120,16 +120,16 @@ def test_input_is_trimmed_in_order_and_never_rejected():
     evidence = [{'id': 'R1', 'title': '검토 지식', 'snippet': 'ㄴ' * 3000}]
     content, issued, _, sizing = generator.build_input(SNAPSHOT, many, RESEARCH, evidence)
     assert len(content) <= generator.INPUT_LIMIT
-    # RAG 가 먼저, 그다음 교양 꼬리. 전공 학습목표·공식 페이지는 아직 남는다.
-    assert sizing['trimmed'][:2] == ['rag', 'liberal'] and 'goals' not in sizing['trimmed']
-    assert '[검토된 지식]' not in content and '학습목표' in content and '공식 페이지 본문' in content
+    # 교양 꼬리가 먼저다. 검토된 지식·전공 학습목표·공식 페이지는 아직 남는다.
+    assert sizing['trimmed'] == ['liberal']
+    assert '[검토된 지식]' in content and '학습목표' in content and '공식 페이지 본문' in content
     kept = sum(1 for k in issued if k[0] == 'C')
-    assert 40 < kept < 160, '보낸 교양만 발급표에 남는다'
+    assert generator.MAJOR_KEYS < kept < generator.MAJOR_KEYS + generator.LIBERAL_KEYS, '보낸 교양만 발급표에 남는다'
     # 전공 줄만으로도 넘치면 학습목표·공식 페이지까지 덜어 내고, 그래도 422 를 내지 않는다.
     many['COURSE'] = [course_c(f'M{i}', name='전공 ' + 'ㄷ' * 600) for i in range(40)]
     content, issued, _, sizing = generator.build_input(SNAPSHOT, many, RESEARCH, evidence)
     assert {'rag', 'goals', 'page'} <= set(sizing['trimmed']) and '공식 페이지 본문' not in content
-    assert len([k for k in issued if k[0] == 'C']) == 40
+    assert len([k for k in issued if k[0] == 'C']) == generator.MAJOR_KEYS
 
 
 def test_schema_allows_only_issued_keys():

@@ -1,4 +1,6 @@
 """로드맵은 목표 직무의 부족 역량을 채우는 강의를 먼저 고른다 (2026-12-23). DB·모델 없이 순수 함수만 본다."""
+import pytest
+
 from app import roadmap, roadmap_generator as generator
 from test_roadmap_generation_links import RESEARCH, SNAPSHOT, candidates, course_c, good_answer
 
@@ -69,3 +71,12 @@ def test_long_syllabus_sentence_is_clipped_to_the_reason_limit():
     link = {'meta': {'skills': [tag('역량' * 10, True, excerpt='가' * 120)]}}
     assert len(generator.course_reason(link)) == generator.WHY_MAX
     assert generator.course_reason({'meta': {}}) is None and generator.course_reason(None) is None
+
+
+def test_broken_model_text_is_refused():
+    courses, limits = focused()
+    _, issued, web_keys, _ = generator.build_input(SNAPSHOT, {**candidates(), 'COURSE': courses}, RESEARCH, [], limits, FOCUS)
+    answer = good_answer(issued, web_keys)
+    answer['growth']['cells'][0]['why'] = 'videos, videos, videos'
+    with pytest.raises(ValueError):
+        generator.validate_outcome(answer, issued, web_keys, RESEARCH, SNAPSHOT['targetRole'], limits)

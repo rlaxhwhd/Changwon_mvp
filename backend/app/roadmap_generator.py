@@ -7,6 +7,7 @@ IAP·핵심역량 칸은 서버가 고른 후보(roadmap_candidates) 안에서�
 응답 형식이 깨졌거나 성장활동이 0칸이면 전체 실패(502)다 — 기존 계획은 바뀌지 않는다(Q9).
 """
 import json
+import re
 import time as clock
 from pathlib import Path
 from typing import Literal
@@ -23,12 +24,13 @@ from .ai_context import diagnosis_factors
 from .roadmap_candidates import course_candidates, eco_candidates, program_candidates, student_context, terms
 
 PROMPT_VERSION = 'roadmap-v5-skill-gap'
-# §5-3 입력 상한과 묶음별 상한(문자 수). 넘으면 RAG → 교양 꼬리 → 전공 학습목표 → 공식 페이지 순으로 덜어 낸다.
-INPUT_LIMIT = 20_000
+# §5-3 입력 상한과 묶음별 상한(문자 수). 넘으면 교양 꼬리 → RAG → 남은 교양 → 전공 학습목표 → 공식 페이지 순으로 덜어 낸다.
+# 모델 문맥은 8,192토큰이고 넘으면 400 으로 거절된다. 9,000자 ≈ 5,600토큰(2026-12-23 실측)에 답 약 2,500토큰을 남긴다.
+INPUT_LIMIT = 9_000
 STUDENT_LIMIT = 4_000
 WEB_LIMIT = 3_000
 RAG_LIMIT = 1_500
-PROGRAM_KEYS, ECO_KEYS, MAJOR_KEYS, LIBERAL_KEYS = 20, 20, 40, 120
+PROGRAM_KEYS, ECO_KEYS, MAJOR_KEYS, LIBERAL_KEYS = 20, 20, 24, 120
 # §5-4 — 웹 20s + DB ≈2s 와 합쳐 운영 nginx 210s 안.
 LLM_TIMEOUT = 170
 # 규칙 위반 시 1회 재요청: 시작부터 RETRY_DEADLINE 초 안에 끝나야 하고, 남은 시간이 RETRY_MIN_SECONDS 미만이면 하지 않는다.
@@ -467,7 +469,7 @@ def limits_section(limits):
 
 
 def build_input(snapshot, candidates, research, evidence, limits=None, focus=None):
-    """user content 와 발급 키. 총 20,000자를 넘으면 RAG → 교양 꼬리 → 전공 학습목표 → 공식 페이지 순으로 덜어 낸다.
+    """user content 와 발급 키. INPUT_LIMIT 를 넘으면 교양 꼬리 → RAG → 남은 교양 → 전공 학습목표 → 공식 페이지 순으로 덜어 낸다.
     상한 초과로 422 를 내지 않는다."""
     from .roadmap import default_cell_limits
     limits = limits or default_cell_limits()
@@ -493,8 +495,8 @@ def build_input(snapshot, candidates, research, evidence, limits=None, focus=Non
         return '\n'.join(parts), web_keys
 
     content, web_keys = assemble()
-    steps = [('rag', False)] + [('liberal', n) for n in range(options['liberal'] - 10, -1, -10)] + \
-            [('liberal', 0), ('goals', False), ('page', False)]
+    steps = [('liberal', n) for n in range(options['liberal'] - 10, 9, -10)] + \
+            [('rag', False), ('liberal', 0), ('goals', False), ('page', False)]
     trimmed = []      # 실제로 덜어 낸 묶음만, 덜어 낸 순서대로(원래 없던 RAG 는 넣지 않는다)
     for option, value in steps:
         if len(content) <= INPUT_LIMIT:
@@ -616,6 +618,14 @@ def code(value, allowed, label):
     return value
 
 
+def reason(value):
+    """추천 이유는 한국어여야 한다 — 모델 서버가 깨지면 「videos, videos…」가 형식은 맞게 들어온다(2026-12-23 실측)."""
+    value = text(value, WHY_MAX, 'why')
+    if not re.search('[가-힣]', value):
+        raise ValueError('why 는 한국어로')
+    return value
+
+
 def validate_outcome(data, issued, web_keys, research, target_role, limits=None):
     from .roadmap import AXIS_LIMITS, IMPORTANCES, PRIORITIES, default_cell_limits
     limits = limits or default_cell_limits()
@@ -651,7 +661,7 @@ def validate_outcome(data, issued, web_keys, research, target_role, limits=None)
             if item['ref'] not in allowed or item['ref'] in used:
                 continue
             used.add(item['ref'])
-            cells.append(linked_cell(issued[item['ref']], text(item['why'], WHY_MAX, 'why'),
+            cells.append(linked_cell(issued[item['ref']], reason(item['why']),
                                      code(item['priority'], PRIORITIES, 'priority'),
                                      code(item['importance'], IMPORTANCES, 'importance')))
         return by_priority(cells)[:limit]
@@ -701,7 +711,7 @@ def validate_outcome(data, issued, web_keys, research, target_role, limits=None)
         sources = list(dict.fromkeys(s for s in (item['sources'] if isinstance(item['sources'], list) else [])
                                      if s in web_keys and s in urls))[:3]
         growth.append({'title': title,
-                       'why': text(item['why'], WHY_MAX, 'why'),
+                       'why': reason(item['why']),
                        'priority': code(item['priority'], PRIORITIES, 'priority'),
                        'importance': code(item['importance'], IMPORTANCES, 'importance'),
                        'link': None, 'sources': [{'url': urls[s]['url'], 'title': urls[s]['title']} for s in sources]})

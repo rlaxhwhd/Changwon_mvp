@@ -302,7 +302,7 @@ def test_stored_course_skill_reaches_many_jobs_without_asking_again(taught, monk
 
 def test_target_focus_splits_gaps_and_tags_courses(taught):
     conn, uid, keys = taught
-    course_skills.store(conn, 'TST103', '시험 API', 'h3', [('API 설계', 3, 'REST API 를 만든다.'), ('SQL', 2, None)], keys)
+    course_skills.store(conn, 'TST103', '시험 API', 'h3', [('API 설계', 3, 'REST API 를 만든다.'), ('SQL', 3, None), ('데이터베이스 설계', 2, None)], keys)
     focus = job_skills.target_focus(conn, uid, ' 백엔드 개발자 ')
     state = {s['name']: s['source'] for s in focus['skills'].values()}
     assert state['SQL'] == state['데이터베이스 설계'] == '시험 데이터베이스' and state['API 설계'] is None
@@ -331,8 +331,7 @@ def test_extraction_spreads_candidates_over_sentences_and_keeps_only_taught_skil
     goal = '수요예측 기법과 재고관리 모형을 실제 자료로 계산하며 배운다.\n이 수업의 강의와 발표는 모두 영어로 진행한다고 학생에게 안내한다.'
     found = course_skills.extract([('생산관리', goal), ('생산관리', goal)], ['재고 관리', '영어교육', '품질관리'])
     assert len(asked) == 1 and set(asked[0]) == {'재고 관리', '영어교육', '품질관리'}
-    # 먼 역량은 LLM 이 「직접」이라 해도 바탕 이론으로 낮춘다.
-    assert found[0] == found[1] and {(s, level) for s, level, _ in found[0]} == {('재고 관리', 3), ('품질관리', 2)}
+    assert found[0] == found[1] and {(s, level) for s, level, _ in found[0]} == {('재고 관리', 3), ('품질관리', 3)}
 
 
 def test_same_named_course_that_was_not_extracted_stays_as_evidence(taught):
