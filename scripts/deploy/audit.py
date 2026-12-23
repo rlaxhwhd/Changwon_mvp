@@ -1,9 +1,9 @@
 """Read-only release schema/data audit; no row payloads or secrets are printed."""
-import sys,json
+import sys,json,os
 from pathlib import Path
 sys.path.insert(0,'/app')
 import importlib.util
-parity = Path(__file__).with_name('release_parity.py')
+parity = Path(os.environ['DC_RELEASE_PARITY_FILE']) if 'DC_RELEASE_PARITY_FILE' in os.environ else Path(__file__).with_name('release_parity.py')
 if not parity.is_file():
  raise RuntimeError('Reviewed release parity helper missing')
 spec = importlib.util.spec_from_file_location('reviewed_release_parity', parity)

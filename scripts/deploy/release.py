@@ -310,7 +310,8 @@ def local_audit(path, args):
              '-e', 'DC_DB_NAME=dreamcatch', '-e', 'DC_DB_USER=postgres',
              '-e', 'DC_DB_PASSWORD_FILE=/run/secrets/postgres_password',
              '-v', str(path) + ':/audit', '-v', str(TOOLS) + ':/release-tools:ro',
-             '-v', str(ROOT / 'backend/scripts/release_parity.py') + ':/release-tools/release_parity.py:ro',
+             '-e', 'DC_RELEASE_PARITY_FILE=/reviewed/release_parity.py',
+             '-v', str(ROOT / 'backend/scripts/release_parity.py') + ':/reviewed/release_parity.py:ro',
              args.audit_image, 'python', '/release-tools/audit.py', '/audit/local-structure.json'])
 
 
