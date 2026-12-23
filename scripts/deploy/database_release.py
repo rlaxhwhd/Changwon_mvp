@@ -45,6 +45,10 @@ def data_contract(plan):
     if versions == {215, 216, 217}:
         return ('portal215-217', {'dc.schema_migration'},
                 {'dc.main_banner', 'dc.portal_post', 'dc.portal_content_event'})
+    if versions == {221, 222, 223, 224, 225, 226, 227}:
+        return ('knowledge221-227', {'dc.schema_migration'},
+                {'job_kg.' + table for table in ('source', 'job', 'job_alias', 'skill',
+                  'department_candidate', 'department_job', 'job_skill', 'course_profile', 'course_skill', 'skill_cover')})
     require(versions == {218, 219, 220}, 'Unreviewed migration data contract')
     return ('qualification218-220', {'dc.schema_migration', 'dc.menu', 'dc.menu_auth', 'dc.auth_role', 'dc.metadata_revision'},
             {'dc.qualification', 'dc.qualification_source', 'dc.qualification_request', 'dc.qualification_event'})
@@ -62,6 +66,15 @@ SEEDS = {'qualification218-220': ({'dc.qualification', 'dc.qualification_source'
     f'SELECT count(*) FROM (({LANGUAGE_ROWS} EXCEPT {LANGUAGE_SEED}) UNION ALL ({LANGUAGE_SEED} EXCEPT {LANGUAGE_ROWS})) d',
     "SELECT 1-count(*) FROM dc.menu WHERE menu_code='system.qualifications' AND route='/system/qualifications'",
     "SELECT 1-count(*) FROM dc.menu_auth WHERE menu_code='system.qualifications' AND role_code='AUTH0006'"])}
+
+
+# SQL224/226/227 contain only draft catalog seeds. Courses are a separate reviewed load.
+KG_COUNTS = {'source': 4, 'job': 285, 'skill': 962, 'department_candidate': 271,
+             'department_job': 2032, 'job_skill': 1710, 'skill_cover': 617}
+SEEDS['knowledge221-227'] = ({'job_kg.' + table for table in KG_COUNTS}, {},
+    ['SELECT count(*)-' + str(count) + ' FROM job_kg.' + table for table, count in KG_COUNTS.items()] +
+    ["SELECT count(*) FROM job_kg." + table + " WHERE state<>'draft'"
+     for table in ('job', 'department_job', 'job_skill', 'skill_cover')])
 
 
 def migrate(server):

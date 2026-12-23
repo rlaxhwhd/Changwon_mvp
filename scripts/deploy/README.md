@@ -13,8 +13,8 @@
   카탈로그 동등성 예외는 과거 승인된 특정 객체에만 적용한다. 배포 runner의 활성화 조건은 더 엄격한 원본 구조 hash 일치다.
 - 기본 배포 경로는 **DB 마이그레이션을 자동 실행하지 않는다.** 승인된 DB 계획이 없으면 새 SQL의 사전 점검/전환을 거부한다.
   DB가 포함된 릴리스는 Astra 승인·백업·쓰기 중지·정상 migration runner·예상 데이터 지문 대조를
-  담당하는 공통 migration 단계를 사용한다. `database_release.py`의 현재 데이터 계약은 211~214 전용이며,
-  다른 SQL은 해당 계약을 다시 검토한다. 기본 runner는 SQL 집합이 같은
+  담당하는 공통 migration 단계를 사용한다. `database_release.py`는 별도 검토한 정확한 배치
+  211~214, 215~217, 218~220, 221~227만 지원한다. 다른 SQL은 해당 계약을 다시 검토한다. 기본 runner는 SQL 집합이 같은
   웹/API/RAG 릴리스만 지원한다. 이미 DB만 먼저 올렸어도 옛 API 이미지의 SQL 집합이 다르면 차단된다.
   이를 편법으로 우회하거나 별도 임시 Python을 양산하지 않는다.
   RAG는 아래 공통 절차로 지원한다. 새벽 복제·비밀 설정 변경은 별도 범위이며 필요 시 공통 도구에 검토된 기능을 추가한다.
@@ -22,6 +22,16 @@
   자동으로 서버를 종료하거나 이미지를 삭제하지 않는다.
 
 ## 실행 예시 (PowerShell)
+
+DB221~227은 `knowledge221-227` Astra 승인 계획과 기존220 원장을 고정한다.
+전체 업무 데이터 및 새 `job_kg` 스키마를 같은 parity helper로 검사한다. 새 표10개 중
+지정 시드 표7개의 정확한 건수와 draft 상태를 확인하고 나머지는 비어 있어야 한다.
+`prepare → probe → fetch-bases → build → local-audit → transfer → migrate → load-courses → deploy → verify` 순서다.
+강의 추출 자료는 묶음의 `course-data.jsonl`로 보관하고 `course-approval.json`에 승인 커밋·자료 SHA·worker SHA를 고정한다.
+`load-courses`는 API 중지·nightly flock 상태에서 빈 표만 대상으로 서버 강의 원본 해시를 확인한다.
+모델을 호출하지 않고 기존 `course_skills.store`로 적재하며, 먼저 복원 DB에서 실행한 뒤 운영 결과와 정확히 비교한다.
+강의 두 표 외의 전체 업무 데이터 지문을 보존한다. 실패 시 API를 재개하거나 데이터를 덮어쓰지 말고 원인을 조사한다.
+기존 모델·비밀·복제 설정은 유지하고 RAG를 함께 배포할 때는 `--components web,api,rag`와 실제 `--rag-base`를 지정한다.
 
 AI 맞춤채용 키를 새로 연결할 때는 사용자의 환경별 키 재사용 승인을 받은 뒤
 `prepare → configure-job-reco --password-prompt → probe` 순서로 실행한다.

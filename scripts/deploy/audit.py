@@ -2,7 +2,13 @@
 import sys,json
 from pathlib import Path
 sys.path.insert(0,'/app')
-import scripts.release_parity as rp
+import importlib.util
+parity = Path(__file__).with_name('release_parity.py')
+if not parity.is_file():
+ raise RuntimeError('Reviewed release parity helper missing')
+spec = importlib.util.spec_from_file_location('reviewed_release_parity', parity)
+rp = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(rp)
 from canonical_schema import canonical_hash
 original=json.dumps;definitions=[]
 def capture(obj,*args,**kwargs):

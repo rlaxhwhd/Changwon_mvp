@@ -129,6 +129,8 @@ class ReleaseSafety(unittest.TestCase):
             root = Path(directory)
             for folder in ('backend/app', 'backend/migrations'):
                 (root / folder).mkdir(parents=True)
+            (root / 'backend/scripts').mkdir(parents=True)
+            (root / 'backend/scripts/release_parity.py').write_text('# audit fixture')
             (root / 'backend/app/main.py').write_text('original')
             (root / 'backend/migrations/001.sql').write_text('-- fixture')
             subprocess.run(['git', 'init', '-q', str(root)], check=True)
@@ -211,5 +213,46 @@ class ReleaseSafety(unittest.TestCase):
                 self.assertEqual(docker.call_count, 1)  # Read-only runtime inspection; no build/save.
 
 
+class KnowledgeMigrationTests(unittest.TestCase):
+    def test_exact_knowledge_batch_and_seed_contract(self):
+        from database_release import data_contract, SEEDS, KG_COUNTS
+        profile, allowed, tables = data_contract({'migrations': {str(i)+'_fixture.sql': 'h' for i in range(221,228)}})
+        self.assertEqual(profile, 'knowledge221-227')
+        self.assertEqual(allowed, {'dc.schema_migration'})
+        self.assertEqual(len(tables), 10)
+        seeded, deltas, checks = SEEDS[profile]
+        self.assertEqual(tables - seeded, {'job_kg.job_alias','job_kg.course_profile','job_kg.course_skill'})
+        self.assertEqual(deltas, {})
+        self.assertEqual(KG_COUNTS['skill_cover'], 617)
+        self.assertEqual(len(checks), 11)
+        with self.assertRaisesRegex(RuntimeError, 'Unreviewed'):
+            data_contract({'migrations': {str(i)+'_fixture.sql': 'h' for i in range(221,229)}})
+
+    def test_knowledge_schema_covered_by_shared_audit(self):
+        import ast
+        source = (release.ROOT / 'backend/scripts/release_parity.py').read_text(encoding='utf-8')
+        queries = [node.value for node in ast.walk(ast.parse(source)) if isinstance(node, ast.Constant) and isinstance(node.value, str) and ' IN (' in node.value and 'SELECT' in node.value]
+        self.assertGreaterEqual(sum("'job_kg'" in q for q in queries), 9)
+        self.assertFalse(any("('dc','academic','eco')" in q for q in queries))
+
 if __name__ == '__main__':
     unittest.main()
+
+
+class CourseInputTests(unittest.TestCase):
+    def test_malformed_and_duplicate_evidence_rejected(self):
+        from course_data_release import validate
+        row = dict(curi_num='1',name='Course',hash='a'*64,load='9ef15ac7',skills=[['Skill',2,None]])
+        validate([row])
+        for rows in (None, [], [None], [row,row], [{**row,'skills':[[]]}], [{**row,'skills':[[{},2,None]]}], [{**row,'skills':[['Skill',True,None]]}], [{**row,'load':'wrong'}], [{**row,'hash':'x'*64}]):
+            with self.assertRaises(RuntimeError):
+                validate(rows)
+
+    def test_course_activation_gate(self):
+        with tempfile.TemporaryDirectory() as directory:
+            server = object.__new__(release.Server)
+            server.path = Path(directory)
+            (server.path / 'course-approval.json').write_text('{}')
+            server.m = {'stages':[]}
+            with self.assertRaisesRegex(RuntimeError,'course load'):
+                server.deploy()

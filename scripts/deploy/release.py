@@ -25,7 +25,7 @@ import tarfile
 TOOLS = Path(__file__).resolve().parent
 ROOT = TOOLS.parents[1]
 WORKSPACE = ROOT / '_workspace'
-HELPERS = ('audit.py', 'canonical_schema.py', 'compare_release.py')
+HELPERS = ('audit.py', 'canonical_schema.py', 'compare_release.py', 'release_parity.py')
 SAFE_TAG = re.compile(r'[a-z0-9][a-z0-9._-]*-20\d{6}\Z')
 SAFE_IMAGE = re.compile(r'dreamcatch-(?:api|web|rag):[a-zA-Z0-9][a-zA-Z0-9._-]*\Z')
 COMPONENTS = ('web', 'api', 'web,api', 'rag', 'api,rag', 'web,api,rag')
@@ -206,6 +206,7 @@ def prepare(args, path):
         'sourceHash': tree_hash(source),
         'apiFiles': file_hashes(source / 'backend/app', '*.py'),
         'migrations': file_hashes(source / 'backend/migrations', '*.sql'),
+        'parityHelperSha256': sha(ROOT / 'backend/scripts/release_parity.py'),
         'tools': {p.name: sha(p) for p in TOOLS.iterdir()
                   if p.suffix == '.py' or p.name.startswith('Dockerfile.')},
         'archives': {}, 'stages': [],
@@ -309,11 +310,15 @@ def local_audit(path, args):
              '-e', 'DC_DB_NAME=dreamcatch', '-e', 'DC_DB_USER=postgres',
              '-e', 'DC_DB_PASSWORD_FILE=/run/secrets/postgres_password',
              '-v', str(path) + ':/audit', '-v', str(TOOLS) + ':/release-tools:ro',
-             '-v', str(ROOT / 'backend/scripts/release_parity.py') + ':/app/scripts/release_parity.py:ro',
+             '-v', str(ROOT / 'backend/scripts/release_parity.py') + ':/release-tools/release_parity.py:ro',
              args.audit_image, 'python', '/release-tools/audit.py', '/audit/local-structure.json'])
 
 
 class Server:
+    def load_courses(self):
+        from course_data_release import load_courses
+        load_courses(self)
+
     def configure_job_reco(self):
         from configuration_release import configure_job_reco
         configure_job_reco(self)
@@ -410,7 +415,7 @@ class Server:
             self.run('cp -p ' + source + ' ' + self.remote + '/' + name +
                      ' && chmod 600 ' + self.remote + '/' + name)
         for name in HELPERS:
-            self.upload(TOOLS / name, 'tools/' + name)
+            self.upload(ROOT / 'backend/scripts/release_parity.py' if name == 'release_parity.py' else TOOLS / name, 'tools/' + name)
         for kind in self.m['base']:
             require(self.image(kind) == self.m['base'][kind], 'Current server base differs; re-prepare.')
         if self.m.get('syncBase'):
@@ -509,6 +514,8 @@ class Server:
         return flat
 
     def deploy(self):
+        if (self.path / 'course-approval.json').exists():
+            require('load-courses' in self.m['stages'], 'Approved course load must complete before service activation')
         if (self.path / 'database-approval.json').exists():
             require('migrate' in self.m['stages'], 'Approved migrations must complete before service activation')
         local = read(self.path / 'local-structure.json')
@@ -590,7 +597,7 @@ class Server:
 
 def main():
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument('stage', choices=('prepare', 'build', 'local-audit', 'configure-job-reco', 'probe', 'fetch-bases', 'image-plan', 'image-cleanup', 'transfer', 'sync-deploy', 'migrate', 'deploy', 'verify'))
+    p.add_argument('stage', choices=('prepare', 'build', 'local-audit', 'configure-job-reco', 'probe', 'fetch-bases', 'image-plan', 'image-cleanup', 'transfer', 'sync-deploy', 'migrate', 'load-courses', 'deploy', 'verify'))
     p.add_argument('--name', required=True)
     p.add_argument('--ref', default='origin/dev')
     p.add_argument('--components', choices=COMPONENTS, default='web')
@@ -618,7 +625,8 @@ def main():
         require(bool(SAFE_IMAGE.fullmatch(manifest['base'][kind])) and
                 manifest['base'][kind].startswith('dreamcatch-' + kind + ':'), 'Invalid base image.')
     require(all(sha(TOOLS / n) == h for n, h in manifest['tools'].items()), 'Shared tool changed since prepare; use a new bundle.')
-    prerequisites = {'fetch-bases': 'probe', 'image-plan': 'probe', 'image-cleanup': 'image-plan', 'transfer': 'probe', 'sync-deploy':'transfer', 'migrate':'transfer', 'deploy': 'transfer', 'verify': 'deploy'}
+    require(manifest.get('parityHelperSha256') == sha(ROOT / 'backend/scripts/release_parity.py'), 'Reviewed parity helper changed; use a new bundle.')
+    prerequisites = {'fetch-bases': 'probe', 'image-plan': 'probe', 'image-cleanup': 'image-plan', 'transfer': 'probe', 'sync-deploy':'transfer', 'migrate':'transfer', 'load-courses':'migrate', 'deploy': 'transfer', 'verify': 'deploy'}
     if args.stage in prerequisites:
         require(prerequisites[args.stage] in manifest['stages'], 'Previous stage incomplete.')
     if args.stage in ('transfer', 'deploy'):

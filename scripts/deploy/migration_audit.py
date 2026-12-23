@@ -10,14 +10,14 @@ from app.settings import settings
 
 
 def snapshot(profile='legacy211-214'):
-    if profile not in ('legacy211-214', 'portal215-217', 'qualification218-220'):
+    if profile not in ('legacy211-214', 'portal215-217', 'qualification218-220', 'knowledge221-227'):
         raise ValueError('Unreviewed data audit profile')
     out = {}
     with psycopg.connect(**settings.connection_kwargs()) as conn:
         conn.execute('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY')
         conn.execute("SET LOCAL statement_timeout='120s'")
         tables = conn.execute("""SELECT schemaname,tablename FROM pg_tables
-            WHERE schemaname IN ('dc','academic','eco') ORDER BY 1,2""").fetchall()
+            WHERE schemaname IN ('dc','academic','eco','job_kg') ORDER BY 1,2""").fetchall()
         for schema, table in tables:
             key = schema + '.' + table
             omitted = []
