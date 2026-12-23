@@ -81,16 +81,21 @@ def checked(answer, content, jobs):
     return list(picked.values()), broken
 
 
+def course_level(conn, uid):
+    """학사 과정(학부·대학원). 학사 학년은 과정마다 1부터 센다 — 대학원생을 학부 신입생으로 보지 않게 과정을 함께 알린다."""
+    row = conn.execute('''SELECT d.course FROM dc.student_login_source l JOIN dc.department d USING(college_code,dept_code)
+      WHERE l.intg_uid=%s LIMIT 1''', (uid,)).fetchone()
+    return row and row['course']
+
+
 def recommend(conn, student, counsel, before_network=None):
     uid = student['intg_uid']
     snapshot = {**generation_input(conn, student, counsel, ''), 'targetRole': ''}
     courses = {' '.join((course['name'] or '').split())[:100] for course in snapshot['courses']}
     activities = [title for title in job_graph.student_evidence(conn, uid) if title not in courses]
-    # 학사 학년은 과정마다 1부터 센다 — 대학원생을 학부 신입생으로 보지 않게 과정을 함께 알린다.
-    level = conn.execute('''SELECT d.course FROM dc.student_login_source l JOIN dc.department d USING(college_code,dept_code)
-      WHERE l.intg_uid=%s LIMIT 1''', (uid,)).fetchone()
+    level = course_level(conn, uid)
     graph = job_graph.recommend_jobs(conn, student, before_network, CANDIDATES)
-    content = build_input(snapshot, activities, graph['jobs'], level and level['course'])
+    content = build_input(snapshot, activities, graph['jobs'], level)
     try:
         jobs, broken = checked(job_graph.ask(PROMPT, content, 'job_advice', schema(graph['jobs']), MAX_TOKENS), content, graph['jobs'])
         if broken:

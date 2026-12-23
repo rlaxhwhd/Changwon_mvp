@@ -119,12 +119,16 @@ def college_jobs(conn, uid):
 def ask(system, content, name, schema, max_tokens):
     """로컬 LLM 1회 호출 → 스키마에 맞춘 JSON. 잘린 답은 ValueError."""
     with httpx.Client(timeout=settings.chatbot_timeout_seconds, trust_env=False) as client:
-        response = client.post(settings.chatbot_api_url,
+        request = client.build_request('POST', settings.chatbot_api_url,
             headers={'Host': settings.chatbot_api_host_header} if settings.chatbot_api_host_header else {},
             json={'model': settings.chatbot_model, 'stream': False, 'reasoning_effort': 'none',
                   'temperature': 0, 'max_tokens': max_tokens,
                   'messages': [{'role': 'system', 'content': system}, {'role': 'user', 'content': content}],
                   'response_format': {'type': 'json_schema', 'json_schema': {'name': name, 'strict': True, 'schema': schema}}})
+        response = client.send(request)
+        if response.status_code >= 500:
+            # 쉬던 모델 프로세스가 죽어 있으면 첫 호출만 500 이고 다음 호출이 모델을 다시 올린다(2026-12-23 확인).
+            response = client.send(request)
         response.raise_for_status()
     choice = response.json()['choices'][0]
     if choice.get('finish_reason') != 'stop':

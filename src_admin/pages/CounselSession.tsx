@@ -21,6 +21,7 @@ import EmptyState from '../components/EmptyState'
 import { PageTitle } from '../components/PageCrumb'
 import StudentDetailView, { type TabKey } from '../components/StudentDetailView'
 import CounselRecordFields from '../components/CounselRecordFields'
+import CounselQuestionWing from '../components/CounselQuestionWing'
 import PsychJournalFields from '../components/PsychJournalFields'
 import CounselRecordPreview from '../components/CounselRecordPreview'
 import CounselAttachments from '../components/CounselAttachments'
@@ -303,6 +304,9 @@ function CounselSessionContent({ studentId }: { studentId?: string }) {
               {recordExpanded ? <LuChevronRight /> : <LuChevronLeft />}
             </button>
           </div>
+          {/* 유형별 정해진 질문 밖에서 이 학생에게 물어볼 만한 질문 3개 — 진행 중인 진로취업상담에만 띄운다. */}
+          {targetRequest?.type === '진로취업' && (targetRequest.status === '확정' || targetRequest.status === '대기') &&
+            <CounselQuestionWing requestId={targetRequest.id} />}
           <div className="admin-card-head">
             <h2>
               <LuSquarePen /> 상담 기록지

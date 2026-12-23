@@ -11,6 +11,7 @@ from psycopg.types.json import Jsonb
 
 from .auth import principal, require_staff
 from .counsel import get_request
+from .counsel_questions import question_input, write_questions
 from .counsel_template import CounselTemplate, journal_input, journal_type, validate_completed_template, validate_template_scope
 from .chatbot import complete, provider_client, stream_reply, WebToolError
 from .db import connection, pool
@@ -104,6 +105,27 @@ def journal(body: JournalRequest, user=Depends(principal, scope='function'), con
         await progress('생성 이력을 저장하고 있습니다.')
         return await asyncio.to_thread(save_journal, body, user, context, reply)
     return stream_reply(user['intg_uid'], run, persist_after_disconnect=True)
+
+
+class QuestionRequest(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+    requestId: str
+
+
+@router.post('/counsel-questions')
+def questions(body: QuestionRequest, user=Depends(principal, scope='function'), conn=Depends(connection, scope='function')):
+    """상담 진행 화면 AI 추천질문 3개 — 상담일지 작성과 같은 권한. 저장하지 않는다(화면 캐시 전용)."""
+    if not settings.chatbot_enabled:
+        raise HTTPException(503, 'AI 추천질문 서비스를 준비 중입니다.')
+    require_staff(user)
+    request = get_request(conn, user, body.requestId)
+    if request['legacy_type'] != '진로취업' or (user['profile'].get('role') != 'career' and request['counselor_uid'] != user['intg_uid']):
+        raise HTTPException(403, '진로취업 상담 기록 작성 권한이 필요합니다.')
+    if request['status_code'] not in ('REQ', 'CONFIRMED'):
+        raise HTTPException(409, '진행 중인 상담에서 추천질문을 받을 수 있습니다.')
+    content = question_input(conn, request)
+    # 화면을 열면 저절로 부르므로 같은 상담사의 AI 상담일지·코멘트 요청을 막지 않게 자리를 따로 쓴다.
+    return stream_reply(f"{user['intg_uid']}:questions", lambda progress: write_questions(content, progress))
 
 
 def enqueue_refresh(conn, request, user):

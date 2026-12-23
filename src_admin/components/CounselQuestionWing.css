@@ -1,0 +1,33 @@
+/* 상담 기록지 AI 추천질문 윙배너. 높이 0 의 sticky 레일이라 기록지를 길게 내려도 화면 같은 자리에 머문다. */
+.cq-rail { position: sticky; top: calc(var(--gnb-height) + 40px); height: 0; z-index: 2; }
+/* 좁은 화면(1280~)은 기록지 오른쪽 안쪽 여백(--pad)에 걸쳐 입력칸을 가리지 않는다. 넓으면 기록지 밖에 붙는다. */
+.cq-wing { position: absolute; left: 100%; width: 28px; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 8px 0;
+  border: 1px solid var(--color-primary); border-radius: var(--radius-sm); background: var(--color-bg); }
+.cq-title { display: grid; justify-items: center; gap: 4px; font-size: 12px; font-weight: 700; line-height: 1.35; text-align: center; word-break: keep-all; color: var(--color-primary); }
+.cq-title > span { display: none; }
+.cq-title svg { width: 16px; height: 16px; }
+.cq-num { width: 24px; height: 36px; display: grid; place-items: center; padding: 0; border: 0; border-radius: var(--radius-xs);
+  background: var(--color-primary-bg); color: var(--color-primary); font-size: 14px; font-weight: 800; cursor: pointer; }
+.cq-num:hover, .cq-num.is-open { background: var(--color-primary); color: #fff; }
+.cq-num:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; }
+.cq-item { position: relative; }
+/* 오른쪽 padding 이 번호와 말풍선 사이를 이어, 마우스를 말풍선으로 옮겨도 닫히지 않는다. */
+.cq-bubble { position: absolute; top: -8px; right: 100%; padding-right: 14px; }
+.cq-bubble > div { position: relative; width: 300px; padding: 16px; border: 1px solid var(--color-primary); border-radius: var(--radius-md); background: var(--color-bg); }
+.cq-bubble > div::after { content: ''; position: absolute; top: 19px; right: -7px; width: 12px; height: 12px; transform: rotate(45deg);
+  border: solid var(--color-primary); border-width: 1px 1px 0 0; background: var(--color-bg); }
+.cq-question { margin: 0; font-size: 15px; font-weight: 700; line-height: 1.55; word-break: keep-all; color: var(--color-text); }
+.cq-why { margin: 8px 0 0; font-size: 13px; line-height: 1.6; word-break: keep-all; color: var(--color-text-secondary); }
+.cq-loading { display: grid; gap: 6px; padding: 8px 0; }
+.cq-loading i { width: 6px; height: 6px; border-radius: 50%; background: var(--color-primary); animation: cq-blink 1.2s infinite; }
+.cq-loading i:nth-child(2) { animation-delay: .2s; }
+.cq-loading i:nth-child(3) { animation-delay: .4s; }
+.cq-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+@keyframes cq-blink { 0%, 100% { opacity: .25; } 40% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .cq-loading i { animation: none; } }
+@media (min-width: 1620px) {
+  .cq-wing { left: calc(100% + var(--pad) + 10px); width: 64px; padding: 12px 0; gap: 8px; }
+  .cq-title > span { display: block; width: 48px; }
+  .cq-num { width: 40px; height: 40px; }
+}
+@media (max-width: 1000px) { .cq-rail { display: none; } }
