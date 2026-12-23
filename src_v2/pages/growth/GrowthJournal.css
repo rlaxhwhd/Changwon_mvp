@@ -142,7 +142,7 @@
 .gj-stat:nth-child(5) { --gj-stat-ink: var(--gj-lilac); --gj-stat-soft: var(--gj-lilac-soft); --gj-stat-border: var(--gj-lilac-border); }
 .gj-stat:hover { box-shadow: var(--shadow-md); transform: translateY(-2px); }
 .gj-stat-label {
-  font-size: 12px;
+  font-size: 14px;
   font-weight: 600;
   color: var(--color-text-sub);
   display: flex;
@@ -151,8 +151,6 @@
   gap: 5px;
   letter-spacing: 0.02em;
 }
-/* 아이콘 색은 칸 색을 따른다 — TSX 인라인 색을 두지 않는다. */
-.gj-stat-label i { font-size: 13px; color: var(--gj-stat-ink); }
 .gj-stat-val {
   font-size: 28px;
   font-weight: 800;

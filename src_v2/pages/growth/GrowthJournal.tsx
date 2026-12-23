@@ -134,31 +134,19 @@ export default function GrowthJournal() {
             <span className="gj-stat-val">{total} <span className="gj-stat-unit">건</span></span>
           </div>
           <div className="gj-stat">
-            <span className="gj-stat-label">
-              <i className="fa-solid fa-bag-shopping" />
-              아르바이트
-            </span>
+            <span className="gj-stat-label">아르바이트</span>
             <span className="gj-stat-val">{entries.filter(e => e.category === 'PARTTIME').length} <span className="gj-stat-unit">건</span></span>
           </div>
           <div className="gj-stat">
-            <span className="gj-stat-label">
-              <i className="fa-solid fa-people-group" />
-              팀프로젝트
-            </span>
+            <span className="gj-stat-label">팀프로젝트</span>
             <span className="gj-stat-val">{entries.filter(e => e.category === 'TEAM_PROJECT').length} <span className="gj-stat-unit">건</span></span>
           </div>
           <div className="gj-stat">
-            <span className="gj-stat-label">
-              <i className="fa-solid fa-star" />
-              기타 활동
-            </span>
+            <span className="gj-stat-label">기타 활동</span>
             <span className="gj-stat-val">{entries.filter(e => e.category === 'ETC').length} <span className="gj-stat-unit">건</span></span>
           </div>
           <div className="gj-stat">
-            <span className="gj-stat-label">
-              <i className="fa-regular fa-file-lines" />
-              자소서 활용
-            </span>
+            <span className="gj-stat-label">자소서 활용</span>
             <span className="gj-stat-val">{resumeUsed} <span className="gj-stat-unit">건</span></span>
           </div>
         </div>
