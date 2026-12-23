@@ -9,6 +9,7 @@ if not parity.is_file():
 spec = importlib.util.spec_from_file_location('reviewed_release_parity', parity)
 rp = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(rp)
+rp.ROOT = Path('/app')  # The uploaded helper still audits the image's actual API/SQL.
 from canonical_schema import canonical_hash
 original=json.dumps;definitions=[]
 def capture(obj,*args,**kwargs):
