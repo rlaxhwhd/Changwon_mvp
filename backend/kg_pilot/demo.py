@@ -3,13 +3,13 @@ import json
 from pathlib import Path
 
 from .compile_graph import key
-from .ranking import rank
+from app.job_ranking import rank
 
 HERE=Path(__file__).parent
 
 
 def inputs():
-    load=lambda name: json.loads((HERE/name).read_text())
+    load=lambda name: json.loads((HERE/name).read_text(encoding='utf-8'))
     catalog,graph=load('department_jobs_draft.json'),load('skill_graph_draft.json')
     names={j['id']:j['name'] for j in catalog['jobs']}
     nodes={n['id']:n for n in graph['nodes']}

@@ -128,23 +128,30 @@ export async function generateRoadmap(studentId: string, counselRequestId: strin
   jobRecommendationCache.delete(studentId)
 }
 
-/** AI 추천직무 1건 — 적합도(0~100) 높은 순으로 서버가 정렬해 준다. */
-export interface JobRecommendation { title: string; fit: number; reasons: string[] }
+/** 직무 지식그래프 추천 1건 — 서버가 순서대로 준다. MAJOR = 역량 근거 없이 전공 연결로 채운 직무라 적합도가 없다. */
+export interface JobRecommendation {
+  title: string; fit: number | null; basis: 'EVIDENCE' | 'MAJOR'
+  reasons: string[]
+  /** 아직 근거를 확인하지 못한 필수 역량. 「없다」는 뜻이 아니다. */
+  gaps: string[]
+}
+/** draft = 담당자 검토 전 초안 그래프로 계산했다. */
+export interface JobRecommendations { jobs: JobRecommendation[]; draft: boolean }
 
 // 추천직무는 DB 에 저장하지 않는다(사용자 확정 2026-10-28) — 이 탭의 메모리에만 두어
 // 같은 세션에서 화면을 다시 열면 그대로 보이고, 로드맵 생성이 끝나면 지운다. 새로고침하면 사라진다.
-const jobRecommendationCache = new Map<string, JobRecommendation[]>()
+const jobRecommendationCache = new Map<string, JobRecommendations>()
 
-export function cachedJobRecommendations(studentId: string): JobRecommendation[] | null {
+export function cachedJobRecommendations(studentId: string): JobRecommendations | null {
   return jobRecommendationCache.get(studentId) ?? null
 }
 
-export async function recommendJobs(studentId: string, counselRequestId: string): Promise<JobRecommendation[]> {
-  const result = await api<{ jobs: JobRecommendation[] }>(
+export async function recommendJobs(studentId: string, counselRequestId: string): Promise<JobRecommendations> {
+  const result = await api<JobRecommendations>(
     `/students/${encodeURIComponent(studentId)}/roadmap/job-recommendations`,
     { method: 'POST', body: JSON.stringify({ counselRequestId }) })
-  jobRecommendationCache.set(studentId, result.jobs)
-  return result.jobs
+  jobRecommendationCache.set(studentId, result)
+  return result
 }
 
 /** 로드맵 이행률(%) — 목록·KPI·브리핑이 전부 이 한 곳을 쓴다. 로드맵이 없으면 0. */

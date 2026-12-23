@@ -27,7 +27,8 @@ from pydantic import BaseModel, ConfigDict, Field, PrivateAttr, model_validator
 
 from .auth import principal, require_staff
 from .db import connection
-from .roadmap_generator import available, provider_name, generate_outcome, unavailable, recommend_jobs
+from .job_graph import recommend_jobs
+from .roadmap_generator import available, provider_name, generate_outcome, unavailable
 from .gates import MESSAGES, is_care7_request, program_gate
 from .roadmap_candidates import PROGRAM_WINDOWS_SQL, eco_title, http_url
 # 0035 선택형 편집·요청 — 생성과 같은 후보 함수를 exclude_plan=True 로 쓴다(§6).
@@ -650,7 +651,7 @@ class JobRecommend(BaseModel):
 @router.post('/students/{identity}/roadmap/job-recommendations')
 def job_recommendations(identity: str, body: JobRecommend, user=Depends(principal, scope='function'),
                         conn=Depends(connection, scope='function')):
-    """AI 추천직무 5개 — 생성과 같은 권한·상담 근거를 요구하고 아무것도 저장하지 않는다(화면 캐시 전용)."""
+    """직무 지식그래프 추천 최대 5개 — 생성과 같은 권한·상담 근거를 요구하고 아무것도 저장하지 않는다(화면 캐시 전용)."""
     student = resolve_student(conn, user, identity)
     require_plan_staff(conn, user)
     # 추천은 생성이 아니라 참고 자료다 — 재검사 주기 같은 생성 게이트는 생성 버튼이 맡고,
@@ -660,7 +661,7 @@ def job_recommendations(identity: str, body: JobRecommend, user=Depends(principa
     if not counsel or not is_care7_request(counsel) or counsel['status_code'] not in ('CONFIRMED', 'DONE'):
         fail(422, 'INVALID_COUNSEL_BASIS', '확정된 CARE 7+ 상담에서 추천직무를 받을 수 있습니다.')
     # LLM 대기 동안 읽기 트랜잭션을 잡고 있지 않는다(generate 와 같은 이유).
-    return recommend_jobs(conn, student, counsel, before_network=conn.commit)
+    return recommend_jobs(conn, student, before_network=conn.commit)
 
 
 @router.post('/students/{identity}/roadmap/generate', status_code=201)

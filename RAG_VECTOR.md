@@ -112,7 +112,7 @@ CLI의 현재 옵션은 먼저 `npx skills --help`로 확인한다. 재설치·�
 | AI 코멘트(진단·상담·종합·로드맵) | `ai_comments.py` | 종류별 고정 질의 | 1회, 긴 상담 기록은 묶음 수만큼 추가 |
 | AI 상담일지 | `counsel_ai.py` | 고정 질의 | 1회 |
 | 로드맵 생성(`local-rag`) | `roadmap_generator.py` `generate_local_rag` | 목표 직무·희망 기업 | 1회(JSON 스키마) |
-| AI 추천직무 | `roadmap_generator.py` | 고정 질의 | 1회 |
+| AI 추천직무 | `job_graph.py` `recommend_jobs` | 직무 지식그래프 역량 962개 ↔ 학생 근거 제목(RAG `/match`, 하한 0.42·역량당 3건) | 1회(후보 글자 선택). 점수·순위는 `job_ranking.py` 결정론 계산 |
 
 DeepResume 자소서·면접은 외부 서비스라 이 문서의 범위가 아니다.
 

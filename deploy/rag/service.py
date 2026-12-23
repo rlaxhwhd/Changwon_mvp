@@ -12,7 +12,7 @@ import uuid
 from collections import OrderedDict
 from contextlib import asynccontextmanager
 from pathlib import Path
-from typing import Literal
+from typing import Annotated, Literal
 
 import httpx
 from fastapi import Depends, FastAPI, Header, HTTPException
@@ -24,6 +24,9 @@ OLLAMA = os.environ.get('OLLAMA_URL', 'http://ollama:11434').rstrip('/')
 QUERY_TASK = 'Given a question from a university student or career counselor, retrieve the guidance passage that answers it'
 # Direct FAQ answers match the question against each approved document's example questions (its title).
 FAQ_TASK = 'Given a question from a university student, retrieve questions that ask the same thing'
+# Job graph: which student evidence (course, certificate, activity titles) is closest to each skill name.
+SKILL_TASK = 'Given a university course, certificate or activity title, retrieve the job skill or knowledge it develops'
+MATCH_THRESHOLD, MATCH_TOP = 0.42, 3
 SCORE_THRESHOLD = float(os.environ.get('SCORE_THRESHOLD', '0.35'))
 CHUNK_CHARS = 600
 CHUNKER = 'sentences-600-v1'
@@ -38,6 +41,8 @@ slots = threading.Semaphore(4)
 cache_lock = threading.Lock()
 query_cache: OrderedDict[tuple[str, str], list[float]] = OrderedDict()
 faq_vectors: list[tuple[str, list[float]]] = []
+label_lock = threading.Lock()
+label_vectors: dict[str, list[float]] = {}
 ready = False
 index_error = ''
 
@@ -216,6 +221,57 @@ def search(body: Search):
         # The caller decides whether the match is close enough to answer without generation.
         return {'documents': results, 'version': VERSION, 'model': MODEL,
                 'faq': faq_match(faq_vector[0]) if faq_vector else None}
+    finally:
+        slots.release()
+
+
+class Match(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+    queries: list[Annotated[str, Field(min_length=1, max_length=100)]] = Field(min_length=1, max_length=150)
+    labels: list[Annotated[str, Field(min_length=1, max_length=100)]] = Field(min_length=1, max_length=3000)
+
+
+def normalized(vector):
+    size = math.sqrt(math.sumprod(vector, vector))
+    if not math.isfinite(size) or size <= 0:
+        raise RuntimeError('Invalid embedding vector')
+    return [x / size for x in vector]
+
+
+def embed_all(texts):
+    vectors = []
+    for offset in range(0, len(texts), 64):
+        vectors += [normalized(vector) for vector in embed(texts[offset:offset + 64])]
+    if len({len(vector) for vector in vectors}) > 1:
+        raise RuntimeError('Embedding dimension mismatch')
+    return vectors
+
+
+@app.post('/match', dependencies=[Depends(authenticated)])
+def match(body: Match):
+    """Closest queries per label. Label vectors stay in memory; queries are student data and are never cached."""
+    if not slots.acquire(timeout=10):
+        raise HTTPException(429, 'Retrieval is busy; retry shortly')
+    try:
+        try:
+            with label_lock:
+                missing = [label for label in dict.fromkeys(body.labels) if label not in label_vectors]
+                label_vectors.update(zip(missing, embed_all(missing)))
+                for stale in label_vectors.keys() - set(body.labels):
+                    del label_vectors[stale]
+                labels = {label: label_vectors[label] for label in body.labels}
+            queries = embed_all(['Instruct: ' + SKILL_TASK + '\nQuery: ' + text for text in body.queries])
+            if len(queries[0]) != len(next(iter(labels.values()))):
+                raise RuntimeError('Embedding dimension mismatch')
+        except (httpx.HTTPError, RuntimeError, KeyError, ValueError, TypeError) as exc:
+            raise HTTPException(503, 'Embedding service unavailable') from exc
+        matches = {}
+        for label, vector in labels.items():
+            scored = sorted(((math.sumprod(query, vector), -index) for index, query in enumerate(queries)), reverse=True)
+            hits = [{'query': -index, 'score': round(score, 4)} for score, index in scored[:MATCH_TOP] if score >= MATCH_THRESHOLD]
+            if hits:
+                matches[label] = hits
+        return {'matches': matches, 'model': MODEL}
     finally:
         slots.release()
 

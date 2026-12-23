@@ -68,13 +68,3 @@ def rank(rows, evidence, academic=(), limit=5):
             matched=matched,unconfirmed=unknown)))
     ranked.sort(key=lambda row: (-row[0],-row[1],row[2]))
     return [x[-1] for x in ranked[:limit]]
-
-
-def rank_local(conn, evidence, college_code, dept_code):
-    """Read only the approved graph and academic relationships with verified codes."""
-    from psycopg.rows import dict_row
-    with conn.cursor(row_factory=dict_row) as cur:
-        rows = cur.execute('SELECT * FROM job_kg.approved_requirements').fetchall()
-        affinity = cur.execute('SELECT job_key FROM job_kg.approved_academic_affinity WHERE college_code=%s AND dept_code=%s',
-                               (college_code,dept_code)).fetchall()
-        return rank(rows,evidence,[row['job_key'] for row in affinity])

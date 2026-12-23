@@ -10,7 +10,7 @@ HERE = Path(__file__).parent
 
 class PilotTests(unittest.TestCase):
     def setUp(self):
-        payload = json.loads((HERE / 'synthetic.json').read_text())
+        payload = json.loads((HERE / 'synthetic.json').read_text(encoding='utf-8'))
         self.rows = payload['synthetic_requirements']
         self.evidence = payload['synthetic_evidence']
 
@@ -38,7 +38,7 @@ class PilotTests(unittest.TestCase):
         path = HERE / 'department_jobs_draft.json'
         if not path.exists():
             self.skipTest('department mapping not delivered')
-        report = validate(json.loads(path.read_text()))
+        report = validate(json.loads(path.read_text(encoding="utf-8")))
         self.assertEqual(report['active'], 80)
         self.assertEqual(report['planned'], 17)
         self.assertGreaterEqual(report['mappings'], 640)

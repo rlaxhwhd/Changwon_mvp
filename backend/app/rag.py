@@ -41,6 +41,15 @@ async def retrieve(query: str, kind: str = 'chat'):
     return sources(await search(query, kind))
 
 
+def match_sync(queries, labels):
+    """{label: [{query: index, score}…]} — the closest student evidence titles for each skill name."""
+    with httpx.Client(timeout=60, trust_env=False) as client:
+        response = client.post(settings.rag_url + '/match', headers=headers(),
+                               json={'queries': queries, 'labels': labels})
+        response.raise_for_status()
+        return response.json()['matches']
+
+
 def retrieve_sync(query: str, kind: str):
     with httpx.Client(timeout=15, trust_env=False) as client:
         response = client.post(settings.rag_url + '/search', headers=headers(),

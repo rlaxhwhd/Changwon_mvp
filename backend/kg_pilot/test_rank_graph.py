@@ -3,7 +3,7 @@ from collections import Counter
 
 from .compile_graph import key
 from .demo import inputs, sample
-from .ranking import rank
+from app.job_ranking import rank
 
 
 def row(j,s,required=True):

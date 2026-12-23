@@ -7,7 +7,7 @@ import type { StudentData } from '../../src_v2/data/students'
 import { ensurePortfolio, growthSpecDetail, type GrowthEntry, type PortfolioDTO } from '../../shared/growthStore'
 import { getActiveCounselorId } from '../data/counselors'
 import { getRecordsByStudent } from '../data/counselRecords'
-import { cachedJobRecommendations, generateRoadmap, getStudentRoadmap, recommendJobs, type JobRecommendation } from '../data/roadmap'
+import { cachedJobRecommendations, generateRoadmap, getStudentRoadmap, recommendJobs, type JobRecommendations } from '../data/roadmap'
 import { isCare7 } from '../../src_v2/data/counselTrack'
 import { roadmapEnvelope } from '../../shared/roadmapStore'
 import { useStore } from '../../shared/useRoadmapStore'
@@ -224,7 +224,7 @@ export default function RoadmapCreatePanel({
   }
 
   // AI 추천직무 — 같은 탭 세션에서는 메모리 캐시로 다시 보인다(생성 완료 시 비워진다).
-  const [jobs, setJobs] = useState<JobRecommendation[] | null>(() => cachedJobRecommendations(student.id))
+  const [recommended, setRecommended] = useState<JobRecommendations | null>(() => cachedJobRecommendations(student.id))
   const [recommending, setRecommending] = useState(false)
   const [recommendError, setRecommendError] = useState('')
   const handleRecommend = async () => {
@@ -232,7 +232,7 @@ export default function RoadmapCreatePanel({
     generating.current = true
     setRecommending(true); setRecommendError('')
     try {
-      setJobs(await recommendJobs(student.id, basisRequest.id))
+      setRecommended(await recommendJobs(student.id, basisRequest.id))
     } catch (cause) {
       setRecommendError(cause instanceof Error ? cause.message : 'AI 추천직무를 받지 못했습니다. 다시 시도해 주세요.')
     } finally {
@@ -278,7 +278,7 @@ export default function RoadmapCreatePanel({
       <AiProgressModal open={phase === 'generating' || recommending}
         title={recommending ? 'AI가 추천직무를 분석하고 있습니다' : 'AI가 로드맵을 생성하고 있습니다'}
         progress={recommending
-          ? '전공·진단·상담·성장 기록을 바탕으로 적합한 직무를 고르고 있습니다.'
+          ? '전공·수강 과목·자격·활동을 직무별 요구 역량과 비교하고 있습니다.'
           : '진단·상담·수강 정보를 분석해 맞춤형 로드맵을 만들고 있습니다.'}
         description={recommending ? '추천이 완료되면 직무 목록을 표시합니다. 잠시 기다려 주세요.' : '로드맵 생성과 저장이 완료되면 결과를 표시합니다. 잠시 기다려 주세요.'} />
       {temporary && <p className="rcp-warn">현재는 <b>개발용 임시 로드맵</b>을 생성합니다. 선택한 직무의 예시이며 RAG·LLM 분석 결과가 아닙니다.</p>}
@@ -454,33 +454,38 @@ export default function RoadmapCreatePanel({
           <div className="air-flow-card rcp-job-rec">
             <div className="rcp-job-rec-head">
               <h4><AirIcon name="spark" />AI 추천직무</h4>
-              {jobs && (
+              {recommended && (
                 <button type="button" className="admin-btn sm" disabled={recommending || !basisRequest}
                   onClick={() => { void handleRecommend() }}>재추천</button>
               )}
             </div>
             {recommending ? (
               <p className="rcp-job-rec-note" role="status" aria-live="polite">
-                전공·수강·자격·어학·진단·상담·성장 기록을 분석해 직무를 고르고 있습니다.
+                전공·수강 과목·자격·활동을 직무별 요구 역량과 비교하고 있습니다.
               </p>
-            ) : jobs ? (
+            ) : recommended ? (
+              <>
+              {recommended.draft && <p className="rcp-job-rec-note">검토 전 초안 직무 지식그래프 기준입니다. 적합도는 확인된 근거만으로 계산하므로 근거가 적으면 낮게 나옵니다.</p>}
+              {recommended.jobs.length === 0 && <p className="rcp-job-rec-note">추천할 근거가 부족합니다. 목표 직무를 직접 입력해 주세요.</p>}
               <ol className="rcp-job-list">
-                {jobs.map(job => (
+                {recommended.jobs.map(job => (
                   <li key={job.title}>
                     {/* 고르면 왼쪽 목표 직무 칸에 채운다 — 상담사가 다듬어 생성한다. */}
                     <button type="button" className={`rcp-job${targetRole.trim() === job.title ? ' is-on' : ''}`}
                       aria-pressed={targetRole.trim() === job.title}
                       onClick={() => { setTargetRole(job.title); setGenerateError('') }}>
-                      <span className="rcp-job-title">{job.title}<b className="rcp-job-fit">적합도 {job.fit}%</b></span>
-                      {job.reasons.slice(0, 3).map(reason => <span key={reason} className="rcp-job-reason">{reason}</span>)}
+                      <span className="rcp-job-title">{job.title}<b className="rcp-job-fit">{job.fit === null ? '전공 기준' : `적합도 ${job.fit}%`}</b></span>
+                      {job.reasons.map(reason => <span key={reason} className="rcp-job-reason">{reason}</span>)}
+                      {job.gaps.length > 0 && <span className="rcp-job-reason">확인 필요한 필수 역량: {job.gaps.join(', ')}</span>}
                     </button>
                   </li>
                 ))}
               </ol>
+              </>
             ) : (
               <>
                 <p className="rcp-job-rec-note">
-                  학생의 전공·수강 내역·자격증·어학·진단 유형·상담 코멘트·성장 기록을 바탕으로 AI가 직무 5개를 적합도 순으로 추천합니다.
+                  학생의 전공·수강 과목·자격증·어학·수료 비교과·성장 기록을 직무 지식그래프의 요구 역량과 비교해 직무 5개를 추천합니다.
                   이름·학번·연락처 등 개인정보는 보내지 않습니다.
                 </p>
                 <button type="button" className="admin-btn admin-btn-primary" disabled={!basisRequest}
