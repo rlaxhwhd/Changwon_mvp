@@ -154,7 +154,7 @@ export default function RoadmapStatus() {
         </div>
         {check.error && <p className="rs-check-error" role="alert">{check.error}</p>}
         <RoadmapAxisBoard axes={axes} origin={origin} programLink={id => `/program/${encodeURIComponent(id)}`}
-                          onCheck={toggle} checkBusy={check.saving} />
+                          onCheck={toggle} checkBusy={check.saving} readable />
       </section>
 
       {/* ── 하단 안내 ───────────────────────────────────────────── */}

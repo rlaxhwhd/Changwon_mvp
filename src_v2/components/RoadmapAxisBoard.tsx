@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { ROADMAP_AXIS_MAP, axisProgress } from '../data/schema/roadmap'
@@ -47,6 +47,9 @@ interface RoadmapAxisBoardProps {
   onCheck?: (cell: RoadmapCell) => void
   /** 체크 저장 중 — 체크박스를 잠근다 */
   checkBusy?: boolean
+  /** 학생 로드맵 진행 현황(/v2/roadmap/status) 읽기 모드 — 글자를 키우고, 잘린 제목·근거를 칸에서 펼치고,
+   *  수강 중 강의 칸에 테두리를 그린다(2026-12-23). 칸 자체가 버튼인 화면(onCellClick)에서는 펼치기를 붙이지 않는다. */
+  readable?: boolean
 }
 
 /** 축별 칸 목록이 MAX_ROWS 를 넘으면 MAX_ROWS 칸 높이까지만 보이고 세로 스크롤한다.
@@ -59,6 +62,8 @@ export function useAxisRowCap<T extends HTMLElement>(count: number) {
     if (!el) return
     const apply = () => {
       const rows = el.children
+      // 칸이 펼쳐져 높아지면(상세 근거 펼치기) 다시 잰다 — 목록 상자는 max-height 에 묶여 크기가 안 바뀐다.
+      for (const row of Array.from(rows)) observer.observe(row)
       if (count <= MAX_ROWS || rows.length <= MAX_ROWS) { el.style.maxHeight = ''; el.classList.remove('is-row-capped'); return }
       const top = rows[0].getBoundingClientRect().top
       const bottom = rows[MAX_ROWS - 1].getBoundingClientRect().bottom
@@ -66,8 +71,8 @@ export function useAxisRowCap<T extends HTMLElement>(count: number) {
       el.style.maxHeight = `${Math.ceil(bottom - top)}px`
       el.classList.add('is-row-capped')
     }
-    apply()
     const observer = new ResizeObserver(apply)
+    apply()
     observer.observe(el)
     return () => observer.disconnect()
   }, [count])
@@ -82,6 +87,7 @@ export function AxisCells({ count, className = 'rab-cells', children }: { count:
 
 export default function RoadmapAxisBoard({
   axes, origin, onCellClick, axisFooter, selectedIds, showEntry = true, programLink, onCheck, checkBusy = false,
+  readable = false,
 }: RoadmapAxisBoardProps) {
   const selecting = Boolean(selectedIds)
   if (axes.length === 0) {
@@ -89,7 +95,7 @@ export default function RoadmapAxisBoard({
   }
 
   return (
-    <div className="rab">
+    <div className={readable ? 'rab is-readable' : 'rab'}>
       {axes.map(axis => {
         const meta = ROADMAP_AXIS_MAP[axis.axis]
         const prog = axisProgress(axis)
@@ -123,6 +129,7 @@ export default function RoadmapAxisBoard({
                   onCheck={onCheck && axis.axis === 'GROWTH' && cell.origin !== 'AUTO_PROGRAM' && !cell.link
                     ? () => onCheck(cell) : undefined}
                   checkBusy={checkBusy}
+                  expandable={readable && !onCellClick}
                 />
               ))}
               {/* IAP 는 조건에 맞는 비교과가 없으면 0칸이다 — 글로 채우지 않는다(Q2) */}
@@ -204,18 +211,39 @@ function CellMeta({ cell, interactive, programLink }: {
   )
 }
 
+/** 제목·근거가 한 줄 말줄임으로 잘렸는지 — 잘린 칸에만 「펼치기」를 붙인다. 폭이 바뀌면(창 크기·3열↔1열) 다시 잰다. */
+function useClipped(enabled: boolean, open: boolean) {
+  const ref = useRef<HTMLSpanElement>(null)
+  const [clipped, setClipped] = useState(false)
+  useLayoutEffect(() => {
+    const el = ref.current
+    if (!enabled || open || !el) return
+    const measure = () => setClipped(Array.from(el.querySelectorAll(':scope > b, :scope > small'))
+      .some(node => node.scrollWidth > node.clientWidth + 1))
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [enabled, open])
+  return { ref, clipped }
+}
+
 function RoadmapCellRow({
-  cell, onClick, showEntry, selected, programLink, onCheck, checkBusy = false,
+  cell, onClick, showEntry, selected, programLink, onCheck, checkBusy = false, expandable = false,
 }: {
   cell: RoadmapCell; onClick?: () => void; showEntry: boolean; selected?: boolean
-  programLink?: (programId: string) => string; onCheck?: () => void; checkBusy?: boolean
+  programLink?: (programId: string) => string; onCheck?: () => void; checkBusy?: boolean; expandable?: boolean
 }) {
   const done = cell.status === 'DONE'
+  const [open, setOpen] = useState(false)
+  const { ref: copyRef, clipped } = useClipped(expandable, open)
   const cls = [
     'rab-cell',
     done ? 'is-done' : '',
     onClick ? 'is-clickable' : '',
     selected ? 'is-picked' : '',
+    cell.link?.kind === 'COURSE' && cell.link.courseState === 'ENROLLED' ? 'is-enrolled' : '',
+    open ? 'is-open' : '',
   ].filter(Boolean).join(' ')
   // 학생 체크 칸 — 상담사가 닫은 옛 칸(MANUAL·LEGACY)은 학생이 풀 수 없다(서버도 409).
   const checkbox = onCheck && !onClick && !cell.qualificationKind
@@ -227,9 +255,15 @@ function RoadmapCellRow({
         ? <input type="checkbox" className="rab-cell-check" checked={done} disabled={locked}
                  onChange={onCheck} aria-label={`${cell.title} ${done ? '완료 해제' : '완료 체크'}`} />
         : <span className="rab-cell-box" aria-hidden="true" />}
-      <span className="rab-cell-copy">
+      <span className="rab-cell-copy" ref={copyRef}>
         <b>{cell.title}</b>
         {cell.why && <small>{cell.why}</small>}
+        {expandable && (clipped || open) && (
+          <button type="button" className="rab-cell-more" aria-expanded={open} onClick={() => setOpen(v => !v)}>
+            {open ? '접기' : '근거 펼쳐 보기'}
+            <i className={`fa-solid fa-chevron-${open ? 'up' : 'down'}`} aria-hidden="true" />
+          </button>
+        )}
         {cell.qualificationKind && <a href="/v2/growth#qualification-proof-section">증빙 등록·인증 내역</a>}
         <CellMeta cell={cell} interactive={!onClick} programLink={programLink} />
       </span>

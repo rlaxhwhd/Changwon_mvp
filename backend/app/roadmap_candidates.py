@@ -163,7 +163,7 @@ COURSE_SQL = '''WITH lect AS (
          CASE WHEN o.year=%(cur_y)s AND o.smt=%(cur_s)s THEN 'CUR' ELSE 'NEXT' END AS slot
     FROM dc.roadmap_lecture_open o
    WHERE o.grad_div=%(gd)s AND COALESCE(o.open_stat,'')<>'03'
-     AND ((o.year=%(cur_y)s AND o.smt=%(cur_s)s) OR (o.year=%(src_y)s AND o.smt=%(src_s)s))
+     AND ((o.year=%(cur_y)s AND o.smt=%(cur_s)s) OR (%(with_next)s AND o.year=%(src_y)s AND o.smt=%(src_s)s))
 ), scoped AS (
   -- 소속 전공(1) = 학생 학과가 연 과목이거나 학생 학과 교과과정에 있는 과목. 대상학과 목록으로만 맞는 다른 학과
   -- 전공(4)은 범위가 넓어 무관한 과목(예: 성악 실기)이 섞이므로 따로 두고 교양 뒤로 보낸다(로컬 검증 2026-12-03).
@@ -229,15 +229,28 @@ SELECT * FROM ranked
           CASE WHEN grp=3 THEN comdiv_cd END, curi_nm, curi_num'''
 
 
+def final_semester(conn, ctx, current):
+    """학부 마지막 학기(2학기이고 학년 ≥ 학과 교과과정 연한)면 다음 학기 강의를 후보에 넣지 않는다 — 졸업한다
+    (2026-12-23 사용자 확정: 4학년 2학기는 다음 학기 추천 불필요, 1학기는 2학기 추천 유지).
+    연한 = 소속 학과 교과과정의 최대 권장학년(5년제 학과 5), 자료가 없으면 4. 대학원은 연한 자료가 없어 그대로 둔다."""
+    if ctx['graduate'] or ctx['grade'] is None or current[1] != 2:
+        return False
+    years = conn.execute('SELECT max(rec_grade) AS n FROM dc.roadmap_curriculum WHERE dept_cd=ANY(%s)',
+                         (ctx['ownCodes'],)).fetchone()['n'] if ctx['ownCodes'] else None
+    return ctx['grade'] >= max(years or 4, 4)
+
+
 def course_candidates(conn, ctx, now, exclude_plan=False, wide=False):
     """이번 학기 + 다음 학기 개설 과목(다음 학기 자료가 없으면 작년 같은 학기 = 「개설 예정」) 중
     소속 전공·부/복수전공·교양 범위, 이수한 과목 제외, 과목 단위로 묶어 순위대로. 계절학기 제외.
+    학부 마지막 학기(final_semester)는 다음 학기 개설을 빼고 이번 학기만 본다.
     wide=True(선택 창·요청, 2026-12-18 사용자 확정) = 다른 단과대학 개설 강의도 맨 뒤에 붙인다(scope OTHER).
     생성기는 wide 를 쓰지 않는다 — 자동 생성 범위는 그대로다."""
     if not ctx['academic']:
         return []
     current, upcoming = terms(now)
-    has_next = conn.execute('''SELECT EXISTS(SELECT 1 FROM dc.roadmap_lecture_open WHERE year=%s AND smt=%s
+    with_next = not final_semester(conn, ctx, current)
+    has_next = with_next and conn.execute('''SELECT EXISTS(SELECT 1 FROM dc.roadmap_lecture_open WHERE year=%s AND smt=%s
       AND grad_div=%s AND COALESCE(open_stat,'')<>'03') AS ok''',
       (str(upcoming[0]), str(upcoming[1]), ctx['gradDiv'])).fetchone()['ok']
     source = upcoming if has_next else (upcoming[0] - 1, upcoming[1])
@@ -253,7 +266,7 @@ def course_candidates(conn, ctx, now, exclude_plan=False, wide=False):
         'major': list(MAJOR_COMDIV), 'second_comdiv': list(SECOND_COMDIV), 'liberal': list(LIBERAL_LETTER_COMDIV),
         'required': list(REQUIRED_COMDIV), 'excluded': list(EXCLUDED_COMDIV),
         'grade': grade, 'next_grade': None if grade is None else grade + (1 if upcoming[1] == 1 else 0),
-        'curri_year': ctx['curriYear'], 'wide': wide}).fetchall()
+        'curri_year': ctx['curriYear'], 'wide': wide, 'with_next': with_next}).fetchall()
     scopes = {1: 'MAJOR', 2: 'SECOND', 3: 'LIBERAL', 4: 'OPEN_MAJOR', 5: 'OTHER'}
     # 선택 창 필터·표시용 개설 단과대학·학과(dc.department). 교양은 여러 학과가 개설해 학과가 의미 없으므로
     # 「교양」 아래 교양 영역(이수구분)으로 묶는다.
