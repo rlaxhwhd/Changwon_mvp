@@ -4,7 +4,7 @@ services:
     environment:
       DC_CHATBOT_ENABLED: "true"
       DC_CHATBOT_API_URL: ${DC_LOCAL_LLM_API_URL:-http://192.168.0.230:11435/v1/chat/completions}
-      DC_CHATBOT_MODEL: ${DC_LOCAL_LLM_MODEL:-qwen3-32b-chat}
+      DC_CHATBOT_MODEL: ${DC_LOCAL_LLM_MODEL:-qwen3.8-27b-chat}
       DC_CHATBOT_SEARXNG_URL: http://searxng:8080
       DC_RAG_ENABLED: "true"
       DC_RAG_URL: http://rag:8090

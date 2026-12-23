@@ -32,7 +32,7 @@ class Settings(BaseSettings):
     chatbot_enabled: bool = False
     chatbot_api_url: str = 'http://llm-tunnel:11435/v1/chat/completions'
     chatbot_api_host_header: str = ''
-    chatbot_model: str = 'qwen3-32b-chat'
+    chatbot_model: str = 'qwen3.8-27b-chat'
     chatbot_searxng_url: str = 'http://searxng:8080'
     chatbot_timeout_seconds: float = Field(default=120, ge=10, le=180)
     rag_enabled: bool = False

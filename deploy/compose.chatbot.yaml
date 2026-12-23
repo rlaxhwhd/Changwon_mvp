@@ -7,7 +7,7 @@ services:
       DC_CHATBOT_API_URL: http://llm-tunnel:11435/v1/chat/completions
       # Ollama's loopback listener validates Host even across an SSH tunnel.
       DC_CHATBOT_API_HOST_HEADER: 127.0.0.1:11435
-      DC_CHATBOT_MODEL: qwen3-32b-chat
+      DC_CHATBOT_MODEL: qwen3.8-27b-chat
       DC_CHATBOT_SEARXNG_URL: http://searxng:8080
       DC_RAG_ENABLED: "true"
       DC_RAG_URL: http://rag:8090

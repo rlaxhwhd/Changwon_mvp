@@ -61,8 +61,10 @@ GPU 192.168.0.230
   /home/llm-test, deep owner, llm-test.service, Ollama loopback 11435
   Enabled at boot with Restart=on-failure; configuration reload did not restart
   the running LLM process. Models load on demand, not at server boot.
-  qwen3-32b-chat: Qwen3 32B Q4_K_M, context 8192, no thinking
-  CPU 4 cores, RAM+swap ceiling 64 GiB, NVIDIA MPS 50%, per-client GPU 21 GiB.
+  qwen3.8-27b-chat (2026-12-23~): Qwen3.8 27B Q4_K_M, context 8192, no thinking,
+  Ollama 0.40.25. Replaced qwen3-32b-chat, whose weights read back corrupted.
+  CPU 4 cores, RAM+swap ceiling 64 GiB, NVIDIA MPS 100%, per-client GPU 24 GiB,
+  two models resident (LLM + embedding). See docs/LOCAL_AI_WORKFLOW.md 2026-12-23.
   Existing Apache/MySQL/Jupyter services are separate.
   Host: 127.0.0.1:11435 is required through the tunnel by Ollama validation.
 

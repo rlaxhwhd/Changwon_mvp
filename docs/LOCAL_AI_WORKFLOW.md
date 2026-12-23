@@ -1,5 +1,33 @@
 # 로컬 개발과 CentOS 배포
 
+## 2026-12-23 생성 LLM Qwen3.8 27B 전환 · Ollama 0.40.25 · 동시 적재 (운영 반영, 사용자 승인)
+
+- **전환 이유:** `qwen3-32b-chat`이 단순한 질문에도 "vidéos", "Deus ex machina" 같은 무의미한 토큰을 섞어 답했다. 운영 챗봇과 AI 코멘트도 같은 모델을 쓴다.
+  - 원인은 GPU 서버(192.168.0.230)의 하드웨어다. 큰 파일을 읽을 때마다 내용이 달라진다.
+  - 32B blob을 세 번 해시하니 세 번 다른 값이 나왔고, 원래 digest와 맞는 값은 하나도 없었다.
+  - 검증을 통과한 Qwen3.8 blob도 다시 읽으면 매번 값이 달랐다.
+  - NVMe에 만든 16GB 시험 파일도 직접 읽기(O_DIRECT) 3회 중 1회가 달랐다.
+  - 커널에는 I/O, EDAC, MCE 기록이 없다. RAM은 ECC가 아니다. 그래서 디스크보다 **메모리(또는 메모리 컨트롤러) 불량**으로 추정한다.
+  - 현장 점검(memtest86 등)은 아직 하지 않았다.
+- **GPU 서버:** Ollama 0.35.0 → 0.40.25로 올렸다. GitHub 릴리스의 SHA256과 대조했고, 옛 런타임은 `/home/llm-test/runtime-0.35.0`에 보관했다.
+  - 동시 적재를 적용했다: MPS 24G, `OLLAMA_MAX_LOADED_MODELS=2`. LLM과 임베딩이 함께 올라간다.
+  - systemd(PID 1)가 11-14부터 응답하지 않아 `config/launch-llm-manual.sh`(root)로 직접 띄웠다. 서비스와 같은 사용자, 환경변수, cgroup(CPU 400%·RAM 64G)을 쓴다. 마운트 샌드박스는 빠진다. 재부팅하면 unit과 drop-in 80 그대로 systemd가 띄운다.
+  - `qwen3.8:27b`는 Ollama pull이 digest 불일치로 실패해, 레지스트리 blob을 받아 SHA256 검증과 구간 복구를 거쳐 설치했다(`config/install-qwen3.8-27b.py`).
+  - 파생 모델 `qwen3.8-27b-chat` 설정: num_ctx 8192, num_predict 768, num_batch 256, num_thread 4, temperature 0.7, top_p 0.8, top_k 20. MTP(`draft_num_predict 4`)는 기본값 그대로다.
+  - 옛 모델 `qwen3-32b-chat`/`-test`/`qwen3:32b`는 하드웨어 점검 뒤에 지운다.
+- **코드:** `settings.chatbot_model` 기본값, `compose.ai.yaml`, `deploy/compose.chatbot.yaml`의 모델 이름만 바꿨다. 호출 계약(`reasoning_effort: none`, `/no_think`, 도구, JSON 스키마)은 그대로다.
+  - 3.8에서 확인한 것: reasoning 0자, `<think>` 없음, `search_web` 도구 호출, `json_schema` 출력. 회귀 테스트(ai_comment, chatbot, roadmap_generator, counsel_ai) 65개가 통과했다.
+- **운영 CentOS:** `/opt/dreamcatch/compose.chatbot.yaml`의 `DC_CHATBOT_MODEL`만 바꾸고 `up -d --no-deps api`로 api만 다시 만들었다. 이미지는 `kpi-stats-v2-20261222` 그대로이고, 컨테이너는 healthy다.
+  - 운영 api 컨테이너에서 터널로 호출하니 3.8이 정상으로 답했다(1.3초).
+  - 백업과 복구용 파일은 `ai/llm-qwen38-20261223/`에 있다. 복구할 때는 compose를 되돌리고 api만 다시 만들면 되지만, 옛 모델은 깨진 상태라 되돌려도 의미가 없다.
+- **로컬:** `npm run docker:up` 후 api가 `qwen3.8-27b-chat`을 쓴다.
+  - 9문항 측정 결과: LLM 답변 첫 글자 1.3~2.7초, 전체 3.8~8.6초, FAQ 바로 답변 0.1초.
+  - 모델이 내려간 뒤의 첫 질문은 적재 때문에 6.1초 걸렸다(KEEP_ALIVE 5m).
+- **남은 위험:** 모델을 다시 올릴 때마다 가중치가 조금씩 다르게 읽힌다.
+  - temperature 0으로 같은 질문을 보냈을 때, 적재를 세 번 하면 답이 세 번 달랐고 적재 없이 네 번 보내면 네 번 모두 같았다.
+  - 지금까지 3.8의 답은 정상이지만, 하드웨어를 고치기 전까지는 적재 때 크게 깨질 수 있다.
+  - 강의 역량 추출(`course_skills`)은 이 전환 뒤 처음부터 다시 돌린다. 32B로 뽑은 결과는 쓰지 않는다.
+
 ## 2026-12-22 KPI통계 지표 정리 API/웹 배포 · 웹 베이스 레이어 통합
 
 - 원격 `dev`의 `db0ccb6`까지 고정해 `dreamcatch-{api,web}:kpi-stats-v2-20261222`로 배포했다. 런타임 변경은 KPI통계
@@ -1165,7 +1193,7 @@ RAG·Qdrant·검색 서비스에는 호스트 공개 포트를 만들지 않는�
 ```ini
 DC_LOCAL_AI_ENABLED=true
 DC_LOCAL_LLM_API_URL=http://192.168.0.230:11435/v1/chat/completions
-DC_LOCAL_LLM_MODEL=qwen3-32b-chat
+DC_LOCAL_LLM_MODEL=qwen3.8-27b-chat
 ```
 
 ```powershell
