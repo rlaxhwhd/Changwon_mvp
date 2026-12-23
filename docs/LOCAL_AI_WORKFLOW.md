@@ -1,5 +1,27 @@
 # 로컬 개발과 CentOS 배포
 
+## 2026-12-23 긴 학생 근거의 로드맵500 수정·AI 직무 설명 API/웹 배포
+
+- 사용자 신고500의 실제 서버 traceback은 `regenerate → generate_outcome → build_input → student_section`의
+  `NameError: name '_clip' is not defined`였다. 모델 연결과 설정은 정상이며, 4000자를 넘는 학생 근거에서만 실행되는
+  분기가 미정의 함수를 호출했다. 짧은 로컬 검증 입력에서는 이 분기가 실행되지 않아 발견되지 않은 조건이다.
+- `fdea32f`에서 중첩 JSON의 긴 문자열을 줄이고 숫자/논리/NULL/원본 입력을 보존하는 helper를 보완했다.
+  학생 근거 및 새 직무추천의 공용 경로 회귀2개와 격리 DB의 관련75개 시험 통과(검증 DB 종료 시 삭제).
+  Astra가 `a8cbc33`의 새 직무추천 DB조회·권한·트랜잭션 계약을 정적 승인했다. 새 SQL 없음.
+- `a8cbc33` AI 추천직무 선택·한국어 근거 설명과 수정본을 함께 `dreamcatch-{api,web}:roadmap-evidence-20261223`로 배포했다.
+  API101파일·SQL227개·원장·로컬/서버 구조·서비스 health·nginx/실제 Plus 경로/HTML·기존 설정 보존 검사 통과.
+  RAG `knowledge-course-v3-20261223`·Qwen3.8·DB227·6157과목/17936연결은 유지했다.
+- 로컬 `docker:up`의 빌드·백업 `local-before-migrate-20261223065136748.dump`·227 no-op·전체 정상 기동 확인.
+  EgoLite에서 서버 `/admin/roadmap/create` 화면/스크린샷·인증된 로드맵 GET200 및 CDP 응답을 확인했다.
+  실제 공용 API와 같은 X-DC-Portal/Identity 헤더 없이 직접 fetch하면401이므로 이를 로그인 장애로 해석하지 않았다.
+- 서버에서 신고 로그의 실패 대상 자료를 사용해 `default_transaction_read_only=on` 연결로 생성 함수를 실행했다.
+  실제 모델 `qwen3.8-27b-chat`, 입력9752자, 22.71초, 3축/11칸 반환 및 기존 로드맵 version/lock_version 불변 확인.
+  이 검증은 실제 모델 생성이며 기존 계획을 저장/재생성하는 POST는 호출하지 않았다. 수치는 이1회 검증 결과다.
+  개인정보/모델 원문을 남기지 않고 집계만 `generation-readonly.json`에 기록했다.
+- 증거/복구 compose는 `/opt/dreamcatch/ai/roadmap-evidence-20261223/`에 보존한다.
+  복구 태그는 API `knowledge-course-v3-20261223`·웹 `course-repair-design-20261223`, DB/업무 데이터는 유지한다.
+  Atlas 도구 미제공으로 공유 기억 조회·저장은 미수행이다.
+
 ## 2026-12-23 서버 원천 기준21과목 보완·성장경험일지 디자인 배포
 
 - 사용자가 서버 기준으로 필요한 과목만 재추출해 반영하도록 명시했다. 이전 불일치21과목을 실제 원문으로 대조했다.
