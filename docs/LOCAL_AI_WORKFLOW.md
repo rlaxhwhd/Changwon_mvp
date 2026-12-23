@@ -12,8 +12,14 @@
 - v2 묶음 `prepare/build/local-audit(API96·SQL220)/probe/transfer/deploy/verify` 완료. 배포 후 서버 읽기 전용 확인: 두 컨테이너 healthy,
   `/api/v1/stats/kpi` 무인증 401, 추천채용 집계 쿼리 서버 실행(지원 3·합격 2). 화면은 사이트 로그인 게이트로 서버에서 브라우저 확인하지 않았다.
 - 서버 증거/복구 compose는 `/opt/dreamcatch/ai/kpi-stats-v2-20261222/`. 복구 태그는 API·웹 `qualification-20261222`, DB·업무 데이터 유지.
-  실패 묶음이 올린 `dreamcatch-api:kpi-stats-20261222`는 미사용 이미지로 남아 있다. 서버 루트 디스크 사용률 93%(여유 8.1G).
+  실패 묶음이 올린 `dreamcatch-api:kpi-stats-20261222`는 실행 중 v2 API와 같은 이미지 ID라 추가 용량이 없다. 서버 루트 디스크 사용률 93%(여유 8.1G).
   Atlas 도구 미제공으로 공유 기억 조회·저장은 미수행이다.
+- 2026-12-23 사용자 요청으로 같은 묶음에서 `image-plan`→`image-cleanup`을 실행해 미사용 API/web 태그 20개를 지웠다(이미지 62→42개).
+  보존: 실행 컨테이너 7개 참조 + 최신 미사용 5개(API·웹 `qualification-20261222`·`counsel-journal-20261222`, 현재 웹의 베이스 `runtime-kpi-stats-v2-20261222`).
+  지운 태그는 대부분 보존 이미지의 조상 레이어라 실제 확보 용량은 약 36MB다(`docker system df` 5.311→5.275GB). 강제 삭제·전체 prune은 쓰지 않았다.
+  **Docker 저장소는 별도 30G 루프 볼륨**(`/var/lib/docker`, 69%)이라 이미지 정리로는 루트 93%가 줄지 않는다.
+  루트 104G 중 `/univ` 59G(드림캐치 외), `/opt/dreamcatch/ai` 묶음 137개 19G(11월 묶음의 200MB 이상 전송 tar만 약 7.2G), `/var` 14G.
+  묶음 정리·이동(`/backup1~3` 여유 수 TB)은 복구 증거라 사용자 결정 전에는 하지 않았다. 계획/삭제 결과는 로컬 묶음 `server-image-{plan,cleanup}.json`.
 
 ## 2026-12-22 자격증·어학 증빙 인증 API/웹/DB218~220 배포
 
