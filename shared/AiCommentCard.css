@@ -19,7 +19,10 @@
 .dc-ai-comment [role=alert] { color: #a32d35; }
 .dc-ai-comment-saved { margin: 0 0 12px; color: #1c6027; font-size: 12px; }
 .dc-ai-comment-audience { display: block; margin-bottom: 6px; color: var(--ai-deep); }
-.dc-ai-comment-stale { padding: 10px 12px; background: #f0f1f3; color: #343e4b; border-radius: 6px; }
+/* 생성 뒤 참고 기록이 바뀐 코멘트 — 회색 상자는 「정보」로 읽혀 지나친다(2026-12-23). 주황 경고색 + 깜빡이는 점으로 눈에 띄게 한다. */
+.dc-ai-comment-stale { display: flex; align-items: center; gap: 8px; margin: 0 0 12px; padding: 10px 12px; border: 1px solid #f5c26b; border-radius: 6px; background: #fff7e6; color: #a14a00; font-weight: 700; }
+.dc-ai-comment-stale::before { content: ''; flex-shrink: 0; width: 8px; height: 8px; border-radius: 50%; background: #e8890c; animation: dc-ai-blink 1.2s ease-in-out infinite; }
+@keyframes dc-ai-blink { 50% { opacity: .15; } }
 .dc-ai-comment-loading { margin-top: 18px; padding: 16px; border-radius: 8px; background: #f0f1f3; }
 .dc-ai-comment-progress { display: flex; align-items: center; gap: 10px; color: var(--ai-deep); }
 .dc-ai-spinner { display: inline-block; flex-shrink: 0; width: 16px; height: 16px; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: dc-ai-spin .85s linear infinite; }
@@ -33,5 +36,5 @@
 @keyframes dc-ai-spin { to { transform: rotate(360deg); } }
 @keyframes dc-ai-pulse { 50% { opacity: .4; } }
 @keyframes dc-ai-bar { from { transform: translateX(-100%); } to { transform: translateX(265%); } }
-@media (prefers-reduced-motion: reduce) { .dc-ai-spinner, .dc-ai-comment-skeleton span, .dc-ai-comment-caret, .dc-ai-comment-bar span { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .dc-ai-spinner, .dc-ai-comment-skeleton span, .dc-ai-comment-caret, .dc-ai-comment-bar span, .dc-ai-comment-stale::before { animation: none; } }
 @media (max-width: 600px) { .dc-ai-comment { padding: 16px; } .dc-ai-comment-head { flex-direction: column; } .dc-ai-comment-head button { width: 100%; } }

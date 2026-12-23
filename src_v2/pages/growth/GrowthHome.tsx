@@ -1,9 +1,9 @@
-import QualificationRecords from '../../components/QualificationRecords'
+import QualificationRecords, { type QualificationRecordsHandle } from '../../components/QualificationRecords'
 // ★ 이 화면에 있던 공통 초기 상수(SKILLS·PROJECTS·QUALIFICATIONS·GROWTH_RECORDS)를 걷었다.
 //   useStoredList 가 mount 직후 그 상수를 **학생별 키에 그대로 저장**해서, 아무도 쓴 적 없는
 //   실적이 모든 학생에게 자기 것처럼 보였다. 정본은 서버(dc.growth_entry)이고, 소유자가
 //   증명되지 않은 자료는 이관하지 않았다. 비어 있으면 비어 있는 것이 사실이다.
-import { useState, type FormEvent } from 'react'
+import { useRef, useState, type FormEvent } from 'react'
 import { Link } from 'react-router-dom'
 import Modal from '../../components/Modal'
 import { getActiveStudent } from '../../data/students'
@@ -82,6 +82,7 @@ export default function GrowthHome() {
   const qualifications = certRows.map(toQualification)
   const activity = useActivityLog(student.id)
   const [editor, setEditor] = useState<EditorState | null>(null)
+  const proofRef = useRef<QualificationRecordsHandle>(null)
   // 저장 실패는 사실대로 보여 준다 — 성공 토스트를 먼저 띄우거나 로컬로 되돌리지 않는다.
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
@@ -316,8 +317,8 @@ export default function GrowthHome() {
         </article>
 
         <article className="gh-card gh-qualifications">
-          <header className="gh-card-head"><div><span className="gh-section-kicker">CERTIFICATES</span><h2>자격·어학</h2><p>취득한 자격과 공인 어학 성적입니다.</p></div><button type="button" className="gh-add-btn" onClick={() => (document.querySelector('#qualification-proof-section .qa-primary') as HTMLButtonElement)?.click()}><i className="fa-solid fa-plus" /> 기록 등록</button></header>
-          <div id="qualification-proof-section"><QualificationRecords /></div>{qualifications.length > 0 && <p>기존 직접 입력 기록은 미인증 기록입니다.</p>}<div className="gh-qualification-list">
+          <header className="gh-card-head"><div><span className="gh-section-kicker">CERTIFICATES</span><h2>자격·어학</h2><p>취득한 자격과 공인 어학 성적입니다.</p></div><button type="button" className="gh-add-btn" onClick={() => proofRef.current?.open()}><i className="fa-solid fa-plus" /> 기록 등록</button></header>
+          <div id="qualification-proof-section"><QualificationRecords ref={proofRef} /></div>{qualifications.length > 0 && <p>기존 직접 입력 기록은 미인증 기록입니다.</p>}<div className="gh-qualification-list">
             {qualifications.map((item, index) => <div key={item.id}><span className="gh-record-icon"><i className={`fa-solid ${item.icon}`} /></span><div><strong>{item.title}</strong><small>{item.detail}</small></div><time>{item.date}</time><div className="gh-item-actions"><button type="button" onClick={() => openEdit('qualification', index)} aria-label={`${item.title} 수정`}><i className="fa-solid fa-pen" /></button><button type="button" onClick={() => removeItem('qualification', index, item.title)} aria-label={`${item.title} 삭제`}><i className="fa-regular fa-trash-can" /></button></div></div>)}
             {qualifications.length === 0 && <p className="gh-empty">등록된 자격·어학 기록이 없습니다.</p>}
           </div>

@@ -1,30 +1,47 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useImperativeHandle, useRef, useState, type FormEvent, type Ref } from 'react'
 import { api, apiResponse } from '../../shared/api'
 import { Badge, endpoint, Modal, Preview, type Listing, type Proof, type Kind } from '../../shared/Qualification'
+import { validateUpload } from '../../shared/uploadPolicy'
 
-export default function QualificationRecords({ initialLabel='', triggerLabel='증빙 등록', onSaved }: {initialLabel?:string;triggerLabel?:string;onSaved?:()=>void}) {
+const PROOF_ACCEPT = '.pdf,.jpg,.jpeg,.png'
+const PROOF_MAX = 5 * 1024 * 1024
+const sizeLabel = (bytes: number) => `${Math.max(1, Math.round(bytes / 1024)).toLocaleString()} KB`
+
+/** 신청 창은 카드 머리의 「기록 등록」 한 곳에서만 연다(2026-12-23) — 이 컴포넌트는 버튼을 따로 두지 않는다. */
+export interface QualificationRecordsHandle { open: () => void }
+
+export default function QualificationRecords({ initialLabel='', onSaved, ref }: {initialLabel?:string;onSaved?:()=>void;ref?:Ref<QualificationRecordsHandle>}) {
  const [data,setData]=useState<Listing>({catalog:[],rows:[]})
  const [open,setOpen]=useState(false),[preview,setPreview]=useState<Proof>()
  const [error,setError]=useState(''),[loading,setLoading]=useState(true),[busy,setBusy]=useState(false)
  const [kind,setKind]=useState<Kind>('CERTIFICATE'),[label,setLabel]=useState(initialLabel)
  const [retry,setRetry]=useState<Proof>()
+ const [file,setFile]=useState<File|null>(null)
+ const fileRef=useRef<HTMLInputElement>(null)
  const load=()=>{setLoading(true);api<Listing>(endpoint).then(setData).catch(e=>setError(e.message)).finally(()=>setLoading(false))}
  useEffect(load,[])
- const show=(r?:Proof)=>{setRetry(r);setKind(r?.kind??'CERTIFICATE');setLabel(r?.label??initialLabel);setError('');setOpen(true)}
+ const show=(r?:Proof)=>{setRetry(r);setKind(r?.kind??'CERTIFICATE');setLabel(r?.label??initialLabel);setFile(null);setError('');setOpen(true)}
+ useImperativeHandle(ref,()=>({open:()=>show()}))
+ // 형식·크기는 고르는 순간 알려 준다. 실제 바이트·이름·MIME 대조는 서버가 다시 한다(qualifications.check_declared).
+ const pick=(picked?:File)=>{
+   if(!picked)return
+   try{validateUpload(picked,PROOF_ACCEPT);if(picked.size>PROOF_MAX)throw new Error('증빙파일은 5 MB 이하만 올릴 수 있습니다.')}
+   catch(e){setError(`${picked.name}: ${(e as Error).message}`);return}
+   setError('');setFile(picked)
+ }
  const submit=async(e:FormEvent<HTMLFormElement>)=>{
-   e.preventDefault();const form=e.currentTarget;const f=new FormData(form)
-   const file=f.get('file') as File
-   if(!file.size||file.size>5*1024*1024){setError('5 MB 이하의 증빙파일을 선택하세요.');return}
+   e.preventDefault();const f=new FormData(e.currentTarget)
+   if(!file){setError('증빙파일을 선택하세요.');return}
    setBusy(true);setError('')
    try{
-     await apiResponse(endpoint,{method:'POST',headers:{'Content-Type':'application/octet-stream','X-Qualification':encodeURIComponent(JSON.stringify({
-       kind,label,issuer:f.get('issuer')||'',serial:f.get('serial')||'',score:f.get('score')||'',acquired:f.get('acquired'),expires:f.get('expires')||null
+     await apiResponse(endpoint,{method:'POST',headers:{'Content-Type':file.type||'application/octet-stream','X-Qualification':encodeURIComponent(JSON.stringify({
+       kind,label,issuer:f.get('issuer')||'',serial:f.get('serial')||'',score:f.get('score')||'',acquired:f.get('acquired'),expires:f.get('expires')||null,name:file.name
      }))},body:file})
-     setOpen(false);load();onSaved?.()
+     setOpen(false);setFile(null);load();onSaved?.()
    }catch(e){setError((e as Error).message)}finally{setBusy(false)}
  }
  return <section className="qa">
-   <div className="qa-header"><p>증빙 승인 후 로드맵과 퀘스트에 반영됩니다.</p><button className="qa-primary" onClick={()=>show()}>{triggerLabel}</button></div>
+   <div className="qa-header"><p>증빙 승인 후 로드맵과 퀘스트에 반영됩니다.</p></div>
    {!open&&error&&<p role="alert" className="qa-error">{error} <button onClick={load}>다시 조회</button></p>}
    {loading?<p>인증 내역을 불러오는 중입니다.</p>:!data.rows.length?<p className="qa-empty">신청한 인증이 없습니다. 취득한 자격과 성적을 증빙해주세요.</p>:data.rows.map(r=><div className="qa-record" key={r.id}>
     <div><strong>{r.canonical||r.label}</strong> <Badge row={r}/><small>{r.tier&&r.tier+' · '}{r.score&&r.score+' · '}{r.acquired}{r.expires&&' · 만료 '+r.expires}</small>{r.reason&&<small>심사 사유 · {r.reason}</small>}</div>
@@ -39,11 +56,22 @@ export default function QualificationRecords({ initialLabel='', triggerLabel='�
      {kind==='CERTIFICATE'?<label className="qa-span">자격번호 · 선택<input name="serial" maxLength={100} defaultValue={retry?.serial}/></label>:<>
      <label>점수·등급<input name="score" required maxLength={32} placeholder="예 850, IH, N2" defaultValue={retry?.score}/></label>
      <label>유효기간 만료일 · 선택<input type="date" name="expires" defaultValue={retry?.expires||''}/></label></>}
-     <label className="qa-span">증빙파일<input name="file" type="file" accept=".pdf,.jpg,.jpeg,.png" required/><small>PDF, JPG, PNG · 최대 5 MB. 이름·자격명·취득일을 확인할 수 있는 파일을 제출하세요.</small></label>
+     {/* 첨부파일 업로드 칸 — 채용 지원 「추가 서류」와 같은 모양(+ 파일선택 → 목록 한 줄·빼기). */}
+     <section className="qa-span qa-file" aria-label="증빙파일">
+      <div className="qa-file-head">
+       <span><strong>증빙파일</strong><small>PDF · JPG · PNG, 최대 5 MB · 이름·자격명·취득일이 보이는 파일</small></span>
+       <button type="button" className="qa-file-pick" disabled={busy} onClick={()=>fileRef.current?.click()}><i className="fa-solid fa-plus" aria-hidden="true"/> 파일선택</button>
+      </div>
+      <input ref={fileRef} type="file" hidden accept={PROOF_ACCEPT} onChange={e=>{pick(e.target.files?.[0]);e.target.value=''}}/>
+      {file?<ul className="qa-file-list"><li>
+        <span className="qa-file-name" title={file.name}>{file.name} ({sizeLabel(file.size)})</span>
+        <small>{busy?'업로드 중…':'업로드 준비'}</small>
+        <button type="button" className="qa-file-remove" disabled={busy} aria-label={`${file.name} 빼기`} onClick={()=>setFile(null)}><i className="fa-solid fa-xmark" aria-hidden="true"/></button>
+       </li></ul>:<p className="qa-file-empty">선택한 증빙파일이 없습니다.</p>}
+     </section>
     </div>{error&&<p className="qa-error" role="alert">{error}</p>}
-    <div className="qa-actions" style={{marginTop:22}}><button type="button" disabled={busy} onClick={()=>setOpen(false)}>취소</button><button className="qa-primary" disabled={busy}>{busy?'제출 중…':'인증 신청'}</button></div>
+    <div className="qa-actions" style={{marginTop:22}}><button type="button" disabled={busy} onClick={()=>setOpen(false)}>취소</button><button className="qa-primary" disabled={busy||!file}>{busy?'제출 중…':'인증 신청'}</button></div>
     </form></Modal>}
    {preview&&<Modal title={preview.label} close={()=>setPreview(undefined)}><Preview id={preview.id}/></Modal>}
  </section>
 }
-

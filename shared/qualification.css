@@ -28,5 +28,16 @@
 .qa-table-wrap{overflow:auto}.qa table{width:100%;border-collapse:collapse;text-align:left;min-width:760px;table-layout:fixed}
 .qa th{background:#f7f9fc;color:#526079;font-weight:600}.qa th,.qa td{padding:14px 16px;border-bottom:1px solid var(--qa-line);vertical-align:middle;overflow-wrap:anywhere;text-align:left}
 .qa th:last-child,.qa td:last-child{text-align:right;width:105px}.qa td small{margin-top:4px}.qa-date{font-variant-numeric:tabular-nums;white-space:nowrap}
+/* 증빙파일 칸 — 채용 지원 추가 서류(.jam-docs)와 같은 모양: 머리(설명 + 「+ 파일선택」) → 목록 상자 한 줄 */
+.qa-file-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:10px}
+.qa-file-head strong{display:block;font-size:14px;font-weight:700}.qa-file-head small{margin-top:2px;font-size:12px}
+.qa .qa-file-pick{flex-shrink:0;display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 14px;border:0;background:var(--qa-primary);color:white;font-weight:700}
+.qa .qa-file-empty{margin:0;padding:18px 14px;border:1px dashed #cbd5e1;border-radius:8px;font-size:13px;text-align:center}
+.qa-file-list{list-style:none;margin:0;padding:10px;border:1px solid var(--qa-line);border-radius:8px}
+.qa-file-list li{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;column-gap:10px;padding:8px 10px;border:1px solid var(--qa-line);border-radius:8px;background:#f8fafc}
+.qa-file-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px;font-weight:600}
+.qa-file-list small{grid-column:1;font-size:12px}
+.qa .qa-file-remove{grid-column:2;grid-row:1/span 2;width:28px;height:28px;padding:0;border:0;background:none;color:#dc4444}
+.qa .qa-file-remove:hover{background:#fff0f0}
 @media(max-width:720px){.qa-stats{grid-template-columns:1fr 1fr}.qa-panel,.qa-modal{padding:16px}.qa-review,.qa-grid{grid-template-columns:1fr}.qa-header{align-items:flex-start}.qa-record{grid-template-columns:1fr}.qa-preview img,.qa-preview iframe{height:320px}}
 

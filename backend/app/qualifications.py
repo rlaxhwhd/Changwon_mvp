@@ -16,7 +16,8 @@ from pypdf import PdfReader
 from .administration import administrator
 from .auth import principal
 from .db import connection
-from .files import read_body, store, claim, stream, location
+from .files import read_body, store, claim, stream, location, extension
+from .upload_security import SCRIPT
 
 router = APIRouter(prefix='/qualifications')
 db = Depends(connection, scope='function')
@@ -43,6 +44,9 @@ class Submission(Fields):
     expires: date | None = None
     serial: str = Field(default='', max_length=100)
     score: str = Field(default='', max_length=32)
+    # 학생이 고른 파일의 원래 이름 — 저장 이름은 서버가 proof.<실제 형식> 으로 다시 붙이고,
+    # 이 값은 스크립트 이름·확장자 위장 판정에만 쓴다.
+    name: str = Field(default='', max_length=300)
 
 
 class Catalog(Fields):
@@ -141,13 +145,27 @@ def validate_file(data):
     raise HTTPException(422,'열 수 있는 PDF, JPG, PNG 파일을 제출하세요.')
 
 
+EXTENSIONS = {'application/pdf': {'pdf'}, 'image/png': {'png'}, 'image/jpeg': {'jpg', 'jpeg'}}
+
+
+def check_declared(mime, name, declared):
+    """다른 업로드(files.store)처럼 이름과 선언 MIME 도 본다 — 실제 바이트 형식과 하나라도 다르면 거절한다.
+    `shell.php.png`·`a.pdf` 로 이름 붙인 PNG·image/png 로 선언한 PDF 같은 위장을 막는다."""
+    if name and (SCRIPT.search(name) or extension(name) not in EXTENSIONS[mime]):
+        raise HTTPException(422,'파일 이름의 확장자와 실제 형식이 다르거나 허용되지 않는 파일입니다. PDF, JPG, PNG 파일을 제출하세요.')
+    declared = declared.split(';')[0].strip().lower()
+    if declared not in ('', 'application/octet-stream', mime):
+        raise HTTPException(422,'파일 형식(MIME)이 실제 내용과 다릅니다. PDF, JPG, PNG 파일을 제출하세요.')
+
+
 def record(conn, rid, user_id, status, reason=''):
     conn.execute('INSERT INTO dc.qualification_event(request_id,actor,status,reason) VALUES(%s,%s,%s,%s)',
                  (rid,user_id,status,reason))
 
 
-def submit(conn,uid,b,data):
+def submit(conn,uid,b,data,declared=''):
     mime = validate_file(data)
+    check_declared(mime,b.name,declared)
     q = lookup(conn,b.kind,b.label)
     if q and not q['active']:
         raise HTTPException(422,'사용이 중지된 항목입니다.')
@@ -187,7 +205,7 @@ async def upload(request: Request, x_qualification: str=Header(), uid=Depends(st
     data=await read_body(request)
     if len(data)>5242880:
         raise HTTPException(413,'5 MB 이하의 파일을 선택하세요.')
-    return await run_in_threadpool(submit,conn,uid,b,data)
+    return await run_in_threadpool(submit,conn,uid,b,data,request.headers.get('content-type',''))
 
 
 def evidence(conn,rid,uid=None):

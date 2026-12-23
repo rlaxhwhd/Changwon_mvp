@@ -69,6 +69,25 @@ def test_submit_approve_revoke_and_private_evidence(client):
             q.location(file_id).unlink(missing_ok=True)
 
 
+def test_proof_name_and_declared_mime_must_match_bytes(client):
+    with pool.connection() as conn, conn.transaction(force_rollback=True):
+        uid, _ = actors(conn)
+        def attempt(data, name, declared=''):
+            body = q.Submission(kind='CERTIFICATE', label='Test qualification ' + uuid4().hex,
+                                issuer='Test issuer', acquired=date(2020, 1, 1), name=name)
+            with pytest.raises(HTTPException) as error, conn.transaction():
+                q.submit(conn, uid, body, data, declared)
+            assert error.value.status_code == 422
+        attempt(png(), 'shell.php.png')
+        attempt(png(), 'proof.pdf')
+        attempt(png(), 'proof.jsp')
+        attempt(png(), 'proof.png', 'text/html')
+        attempt(png(), 'proof.png', 'application/pdf')
+        attempt(b'<?php system($_GET[1]); ?>', 'proof.pdf', 'application/pdf')
+        assert conn.execute('SELECT count(*) AS n FROM dc.qualification_request WHERE student_uid=%s AND label LIKE %s',
+                            (uid, 'Test qualification %')).fetchone()['n'] == 0
+
+
 def test_language_approval_limits_expiration_and_grade(client):
     file_id = None
     try:
