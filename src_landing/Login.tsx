@@ -1,7 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { LuUser, LuLock, LuEye, LuEyeOff } from 'react-icons/lu'
-import { STAFF_USERS } from '../src_admin/data/staff'
 import { api } from '../shared/api'
 import './Login.css'
 
@@ -25,15 +24,20 @@ async function tryLogin(rawId: string, pw: string): Promise<boolean> {
     if (!(error instanceof Error && 'status' in error && error.status === 401)) throw error
   }
   if (pw !== DEMO_PW) return false
-  // 교직원 로그인 — 사번(empNo)으로 상담사·교수·조교 조회 후 교직원 포털(/admin)로
-  const staff = STAFF_USERS.find(u => u.empNo === id)
-  if (staff) {
-    await api('/auth/student/logout', {method:'POST'}).catch(() => undefined)
-    try { localStorage.setItem('dc_active_staff', staff.id) } catch { /* noop */ }
-    window.location.href = '/admin'
-    return true
+  // 교직원 로그인 — 서버가 사번으로 데모 계정 또는 학사 재직 교직원을 찾아 역할을 정한다(228).
+  // 교수·조교는 신분으로, 상담사·관리자는 부여 권한으로 정해지고 교직원 포털(/admin)이 역할별 화면을 연다.
+  // 권한 없는 직원은 403 — 서버 안내 문구를 그대로 보인다.
+  let staff: { id: string }
+  try {
+    staff = await api<{ id: string }>('/auth/staff/login', { method: 'POST', body: JSON.stringify({ empNo: id, password: pw }) })
+  } catch (error) {
+    if (error instanceof Error && 'status' in error && error.status === 401) return false
+    throw error
   }
-  return false
+  await api('/auth/student/logout', {method:'POST'}).catch(() => undefined)
+  try { localStorage.setItem('dc_active_staff', staff.id); localStorage.removeItem('dc_active_student') } catch { /* noop */ }
+  window.location.href = '/admin'
+  return true
 }
 
 export default function Login() {
@@ -62,7 +66,8 @@ export default function Login() {
       if (await tryLogin(id, pw)) return
       setError('아이디 또는 비밀번호가 올바르지 않습니다.')
     } catch (error) {
-      setError(tab === 'external' && error instanceof Error ? error.message : '로그인 서버에 연결할 수 없습니다. 잠시 후 다시 시도해 주세요.')
+      const denied = error instanceof Error && 'status' in error && error.status === 403
+      setError((tab === 'external' || denied) && error instanceof Error ? error.message : '로그인 서버에 연결할 수 없습니다. 잠시 후 다시 시도해 주세요.')
     } finally { setPending(false) }
   }
 

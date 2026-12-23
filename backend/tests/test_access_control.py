@@ -19,8 +19,8 @@ def test_admin_role_grant_makes_counselor_switchable_and_is_audited(client):
     assert client.get('/api/v1/metadata', headers=headers('career_kim')).json()['administrator'] is False
     # 관리자가 아니면 부여할 수 없다.
     assert client.put(url, headers=headers('career_kim'), json={'reason': 'self'}).status_code == 403
-    # 신분 역할은 여기서 부여하지 않는다.
-    assert client.put(f'/api/v1/system/auth-users/{counselor}/roles/career', headers=ADMIN, json={'reason': 'x'}).status_code == 422
+    # 신분 역할(교수·조교)은 여기서 부여하지 않는다. 상담사는 228 부터 부여 역할이다(현행 AUTH0012).
+    assert client.put(f'/api/v1/system/auth-users/{counselor}/roles/professor', headers=ADMIN, json={'reason': 'x'}).status_code == 422
     try:
         granted = client.put(url, headers=ADMIN, json={'reason': '운영 담당 지정'})
         assert granted.status_code == 200, granted.text

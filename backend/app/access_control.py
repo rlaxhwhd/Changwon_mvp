@@ -6,6 +6,7 @@
   관리자 IP관리                     → dc.admin_ip_allow (+ dc.admin_event 이력)
   그룹관리(그룹별 사용자)·권한변경이력 → dc.auth_user (+ dc.auth_user_event)
 신분으로 자동 부여되는 역할(auth_role.base_group)은 dc.staff.role_code 가 정하므로 여기서 부여·회수하지 않는다.
+상담사(진로·심리)는 228 부터 여기서 부여한다(현행 AUTH0012). 학사 교직원은 부여·회수 뒤 역할을 다시 맞춘다(staff_identity).
 """
 import ipaddress
 import re
@@ -20,6 +21,7 @@ from psycopg.types.json import Jsonb
 from pydantic import BaseModel, ConfigDict, Field
 
 from .administration import Change, admin_ip_covered, administrator, audit, client_ip, page_result
+from . import staff_identity
 from .auth import principal
 from .db import connection
 from .xlsx_export import workbook_sheets
@@ -416,7 +418,11 @@ def grantable(conn, person_uid, role_code):
         raise HTTPException(422, '신분으로 정해지는 역할은 여기서 부여·회수하지 않습니다.')
     if not conn.execute("SELECT 1 FROM dc.person p JOIN dc.staff s USING(intg_uid) WHERE p.intg_uid=%s AND p.kind='STAFF'",
                         (person_uid,)).fetchone():
-        raise HTTPException(404, '교직원을 찾을 수 없습니다.')
+        # 아직 로그인한 적 없는 학사 재직 교직원 — 부여하려면 먼저 드림캐치 교직원 행을 만든다(228).
+        academic = staff_identity.academic_staff(conn, uid=person_uid)
+        if not academic:
+            raise HTTPException(404, '교직원을 찾을 수 없습니다.')
+        staff_identity.sync(conn, academic)
 
 
 def log_auth_event(conn, user, request, person_uid, role_code, action, before, after, reason):
@@ -452,6 +458,7 @@ def grant_role(person_uid: str, role_code: str, data: GrantIn, request: Request,
           RETURNING valid_from,valid_to''', (person_uid, role_code, end)).fetchone()
     previous = before and dict(valid_from=before['valid_from'], valid_to=before['valid_to'])
     log_auth_event(conn, user, request, person_uid, role_code, action, previous, after, data.reason)
+    staff_identity.resync(conn, person_uid)
     return dict(action=action, **after)
 
 
@@ -474,6 +481,7 @@ def revoke_role(person_uid: str, role_code: str, data: RevokeIn, request: Reques
     after = conn.execute('''UPDATE dc.auth_user SET valid_from=least(valid_from,now()-interval '1 microsecond'),valid_to=now()
       WHERE person_uid=%s AND role_code=%s RETURNING valid_from,valid_to''', (person_uid, role_code)).fetchone()
     log_auth_event(conn, user, request, person_uid, role_code, 'REVOKE', before, after, data.reason)
+    staff_identity.resync(conn, person_uid)
     return dict(action='REVOKE', **after)
 
 
@@ -482,6 +490,13 @@ def person_roles(person_uid: str, user=Depends(administrator, scope='function'),
     """한 사람의 권한: 신분 역할 + 명시 부여 역할(유효 기간 포함)."""
     person = conn.execute('''SELECT p.intg_uid,p.name,p.alias,p.kind,s.role_code AS base_role,s.profile->>'empNo' AS emp_no
       FROM dc.person p LEFT JOIN dc.staff s USING(intg_uid) WHERE p.intg_uid=%s''', (person_uid,)).fetchone()
+    if not person:
+        # 아직 로그인한 적 없는 학사 재직 교직원 — 행은 부여할 때 만든다.
+        academic = staff_identity.academic_staff(conn, uid=person_uid)
+        if academic:
+            person = dict(intg_uid=academic['intg_uid'], name=academic['name'], alias=academic['emp_no'], kind='STAFF',
+                          base_role=staff_identity.resolve_role(conn, academic['intg_uid'], academic['user_ty_cd']),
+                          emp_no=academic['emp_no'])
     if not person or person['kind'] != 'STAFF':
         raise HTTPException(404, '교직원을 찾을 수 없습니다.')
     grants = conn.execute(f'''SELECT r.role_code,r.label,u.valid_from,u.valid_to,coalesce({ACTIVE},false) AS active

@@ -33,6 +33,10 @@ def principal(request: Request, x_dc_identity: str = Header(default=''), x_dc_to
         raise HTTPException(401, '사용자를 확인할 수 없습니다.')
     if user['kind'] == 'STUDENT' and user['source'] != 'fixture':
         raise HTTPException(401, '학번과 비밀번호로 로그인하세요.')
+    # 권한 없는 학사 직원(228) — 행은 남지만 어떤 API 도 쓰지 못한다. 정본은 dc.staff.role_code 다.
+    if user['kind'] == 'STAFF' and user.get('source') == 'academic' and conn.execute(
+            "SELECT 1 FROM dc.staff WHERE intg_uid=%s AND role_code='staff'", (user['intg_uid'],)).fetchone():
+        raise HTTPException(403, '드림캐치 사용 권한이 없습니다.')
     return user
 
 

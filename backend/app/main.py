@@ -166,8 +166,11 @@ def health():
 
 
 @app.get('/api/v1/development/identities')
-def development_identities(x_dc_token:str=Header(default=''),conn=Depends(connection,scope='function')):
+def development_identities(x_dc_token:str=Header(default=''),x_dc_identity:str=Header(default=''),conn=Depends(connection,scope='function')):
     validate_development_token(x_dc_token)
     students=conn.execute("SELECT p.alias AS id,p.name,s.major_label AS major,s.grade FROM dc.person p JOIN dc.student s USING(intg_uid) WHERE p.source='fixture' AND s.detail ? 'phases' ORDER BY p.alias").fetchall()
-    staff=conn.execute("SELECT p.alias AS id,p.name,s.role_code AS role,s.profile FROM dc.staff s JOIN dc.person p USING(intg_uid) WHERE s.profile ? 'roleLabel' ORDER BY s.profile->>'empNo' NULLS LAST,p.alias").fetchall()
+    # 데모 계정 전체 + 사번으로 로그인한 학사 교직원 본인 한 명(228). 학사 교직원 전원을 전환 목록에 싣지 않는다.
+    staff=conn.execute("""SELECT p.alias AS id,p.name,s.role_code AS role,s.profile FROM dc.staff s JOIN dc.person p USING(intg_uid)
+      WHERE s.profile ? 'roleLabel' AND (p.source<>'academic' OR (p.alias=%s AND s.role_code<>'staff'))
+      ORDER BY p.source='academic' DESC,s.profile->>'empNo' NULLS LAST,p.alias""",(x_dc_identity,)).fetchall()
     return {'students':students,'staff':[{**x['profile'],'id':x['id'],'name':x['name'],'role':x['role']} for x in staff]}

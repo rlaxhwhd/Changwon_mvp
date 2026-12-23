@@ -16,7 +16,7 @@ type Staff = { intg_uid: string; role_code: string; alias: string; name: string 
 type Grant = { role_code: string; label: string; valid_from: string | null; valid_to: string | null; active: boolean }
 type PersonRoles = { person: { intg_uid: string; name: string; alias: string; base_role: string; emp_no: string | null }; grants: Grant[] }
 
-const BASE_ROLE_LABELS: Record<string, string> = { career: '진로·취업 상담사', psych: '심리 상담사', professor: '교수', assistant: '조교', admin: '시스템관리자 전용 계정' }
+const BASE_ROLE_LABELS: Record<string, string> = { career: '진로·취업 상담사', psych: '심리 상담사', professor: '교수', assistant: '조교', admin: '시스템관리자 전용 계정', staff: '직원(권한 없음)' }
 
 /** valid_to 는 「마지막 날 다음 0시」라 화면에는 하루 전 날짜(마지막 유효일)로 보인다. */
 function lastDay(validTo: string | null) {
@@ -67,7 +67,8 @@ function StaffSearch({ onPick }: { onPick: (staff: Staff) => void }) {
   const [draft, setDraft] = useState('')
   const [q, setQ] = useState('')
   const [page, setPage] = useState(1)
-  const query = useQuery<Page<Staff>>(q ? `/system/staff?${queryString({ q, page })}` : '', EMPTY)
+  // academic — 아직 로그인하지 않은 학사 재직 교직원도 찾는다(부여할 때 교직원 행이 생긴다, 228).
+  const query = useQuery<Page<Staff>>(q ? `/system/staff?${queryString({ q, page, academic: 'true' })}` : '', EMPTY)
   return <div className="sa-panel">
     <h2>교직원 찾기</h2>
     <form className="sa-form" onSubmit={e => { e.preventDefault(); setQ(draft.trim()); setPage(1) }}>

@@ -72,3 +72,51 @@ def test_employee_number_is_unique(client, emp_no):
     make_staff(emp_no)
     with pytest.raises(psycopg.errors.UniqueViolation):
         make_staff(emp_no)
+
+
+# ── 학사 재직 교직원 사번 로그인(228·229·230) ─────────────────────────────
+
+def academic_staff(user_ty_cd, status='0006', with_dept=True):
+    """학사 사본에 재직 교직원 한 명을 넣는다. 학과는 시드의 실제 학과 하나."""
+    uid, emp = 'acs' + uuid.uuid4().hex[:10], 'e' + uuid.uuid4().hex[:8]
+    with pool.connection() as conn:
+        dept = conn.execute('SELECT college_code,dept_code FROM dc.department ORDER BY dept_code LIMIT 1').fetchone()
+        conn.execute('''INSERT INTO academic.dc_v_usr_inf(intg_uid,emp_no,usr_nm,user_ty_cd,hofc_sta_cd,hakbu_cd)
+          VALUES(%s,%s,'학사교직원',%s,%s,%s)''', (uid, emp, user_ty_cd, status, dept['dept_code'] if with_dept else None))
+    return uid, emp, dept
+
+
+def test_academic_professor_logs_in_with_own_department_scope(client):
+    uid, emp, dept = academic_staff('0002')
+    body = login(client, emp).json()
+    assert body['id'] == emp and body['role'] == 'professor'
+    with pool.connection() as conn:
+        grant = conn.execute('SELECT college_code,dept_code FROM dc.department_academic_grant WHERE staff_uid=%s', (uid,)).fetchall()
+        person = conn.execute('SELECT source,kind FROM dc.person WHERE intg_uid=%s', (uid,)).fetchone()
+    assert grant == [dict(dept)] and person == {'source': 'academic', 'kind': 'STAFF'}
+    # 두 번째 로그인도 같은 행을 쓴다(중복 없음).
+    assert login(client, emp).status_code == 200
+
+
+def test_academic_assistant_and_retired_staff(client):
+    _, emp, _ = academic_staff('0004')
+    assert login(client, emp).json()['role'] == 'assistant'
+    _, retired, _ = academic_staff('0002', status='00007')
+    assert login(client, retired).status_code == 401
+
+
+def test_plain_employee_needs_an_admin_grant(client):
+    """직원(0003)은 막힌다 — 관리자가 상담사를 부여하면 들어오고, 회수하면 로그인·API 모두 막힌다."""
+    from test_access_control import ADMIN
+    uid, emp, _ = academic_staff('0003', with_dept=False)
+    denied = login(client, emp)
+    assert denied.status_code == 403 and '권한' in denied.json()['detail']
+    # 로그인한 적 없어도 권한관리에서 찾고 부여할 수 있다.
+    found = client.get('/api/v1/system/staff', headers=ADMIN, params={'q': emp, 'academic': 'true'}).json()['items']
+    assert [s['intg_uid'] for s in found] == [uid]
+    url = f'/api/v1/system/auth-users/{uid}/roles/career'
+    assert client.put(url, headers=ADMIN, json={'reason': '진로상담 담당'}).status_code == 200
+    assert login(client, emp).json()['role'] == 'career'
+    assert client.post(f'{url}/revoke', headers=ADMIN, json={'reason': '담당 종료'}).status_code == 200
+    assert login(client, emp).status_code == 403
+    assert client.get('/api/v1/metadata', headers={**token_headers(), 'X-DC-Identity': emp}).status_code == 403

@@ -229,9 +229,19 @@ def organizations(page: int=Query(1,ge=1),pageSize: int=Query(20,ge=1,le=100),q:
 
 @router.get('/system/staff')
 def staff(page: int=Query(1,ge=1),pageSize: int=Query(20,ge=1,le=100),q: str=Query('',max_length=100),
+          academic: bool=False,
           user=Depends(administrator,scope='function'),conn=Depends(connection,scope='function')):
-    return page_result(conn,'(SELECT s.intg_uid,s.role_code,p.alias,p.name FROM dc.staff s JOIN dc.person p USING(intg_uid)) v',
-                       "concat_ws(' ',intg_uid,name) ILIKE %s",['%'+q+'%'],page,pageSize,'name,intg_uid')
+    table='(SELECT s.intg_uid,s.role_code,p.alias,p.name FROM dc.staff s JOIN dc.person p USING(intg_uid)) v'
+    where="concat_ws(' ',intg_uid,name) ILIKE %s"
+    if academic:
+        # 권한관리 — 아직 로그인하지 않은 학사 재직 교직원도 사번·이름으로 찾는다(228). 신분 표시는 교원·조교·직원.
+        from .staff_identity import ACADEMIC_STAFF
+        table=f'''(SELECT s.intg_uid,s.role_code,p.alias,p.name FROM dc.staff s JOIN dc.person p USING(intg_uid)
+          UNION ALL SELECT a.intg_uid,CASE a.user_ty_cd WHEN '0002' THEN 'professor' WHEN '0004' THEN 'assistant' ELSE 'staff' END,
+            a.emp_no,a.name FROM ({ACADEMIC_STAFF}) a
+          WHERE NOT EXISTS (SELECT 1 FROM dc.person p WHERE p.intg_uid=a.intg_uid)) v'''
+        where="concat_ws(' ',intg_uid,alias,name) ILIKE %s"
+    return page_result(conn,table,where,['%'+q+'%'],page,pageSize,'name,intg_uid')
 
 
 @router.get('/system/org-assignments')
