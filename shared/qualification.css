@@ -33,7 +33,7 @@
 .qa-file-head strong{display:block;font-size:14px;font-weight:700}.qa-file-head small{margin-top:2px;font-size:12px}
 .qa .qa-file-pick{flex-shrink:0;display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 14px;border:0;background:var(--qa-primary);color:white;font-weight:700}
 .qa .qa-file-empty{margin:0;padding:18px 14px;border:1px dashed #cbd5e1;border-radius:8px;font-size:13px;text-align:center}
-.qa-expiry{display:grid;grid-template-columns:1fr 1fr;gap:10px 16px}.qa-expiry .qa-check{grid-column:1/-1}.qa-grid .qa-check{flex-direction:row;align-items:center;gap:8px;min-height:20px;margin-top:2px;cursor:pointer}.qa-check input{width:16px;height:16px;margin:0}
+.qa-grid .qa-check{flex-direction:row;align-items:center;gap:8px;min-height:20px;margin-top:2px;cursor:pointer}.qa-check input{width:16px;height:16px;margin:0}
 .qa-combo{position:relative}.qa-combo>input{width:100%;box-sizing:border-box}
 .qa-combo-list{position:absolute;z-index:5;top:calc(100% + 4px);left:0;right:0;max-height:220px;overflow-y:auto;margin:0;padding:4px;list-style:none;border:1px solid var(--qa-line);border-radius:8px;background:white;box-shadow:0 8px 20px #0f172a1f}
 .qa-combo-list li{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 10px;border-radius:6px;cursor:pointer}
@@ -44,5 +44,5 @@
 .qa-file-list small{grid-column:1;font-size:12px}
 .qa .qa-file-remove{grid-column:2;grid-row:1/span 2;width:28px;height:28px;padding:0;border:0;background:none;color:#dc4444}
 .qa .qa-file-remove:hover{background:#fff0f0}
-@media(max-width:720px){.qa-stats{grid-template-columns:1fr 1fr}.qa-panel,.qa-modal{padding:16px}.qa-review,.qa-grid,.qa-expiry{grid-template-columns:1fr}.qa-header{align-items:flex-start}.qa-record{grid-template-columns:1fr}.qa-preview img,.qa-preview iframe{height:320px}}
+@media(max-width:720px){.qa-stats{grid-template-columns:1fr 1fr}.qa-panel,.qa-modal{padding:16px}.qa-review,.qa-grid{grid-template-columns:1fr}.qa-grid .qa-expires,.qa-grid .qa-check~*{order:1}.qa-header{align-items:flex-start}.qa-record{grid-template-columns:1fr}.qa-preview img,.qa-preview iframe{height:320px}}
 
