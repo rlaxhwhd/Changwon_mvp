@@ -18,6 +18,9 @@ export default function QualificationRecords({ initialLabel='', onSaved, ref }: 
  const [retry,setRetry]=useState<Proof>()
  const [file,setFile]=useState<File|null>(null)
  const fileRef=useRef<HTMLInputElement>(null)
+ const [listOpen,setListOpen]=useState(false)
+ const typed=label.replace(/\s/g,'').toLowerCase()
+ const names=!listOpen?[]:data.catalog.filter(c=>c.kind===kind&&c.label.replace(/\s/g,'').toLowerCase().includes(typed)&&c.label!==label)
  const load=()=>{setLoading(true);api<Listing>(endpoint).then(setData).catch(e=>setError(e.message)).finally(()=>setLoading(false))}
  useEffect(load,[])
  const show=(r?:Proof)=>{setRetry(r);setKind(r?.kind??'CERTIFICATE');setLabel(r?.label??initialLabel);setFile(null);setError('');setOpen(true)}
@@ -43,14 +46,21 @@ export default function QualificationRecords({ initialLabel='', onSaved, ref }: 
  return <section className="qa">
    <div className="qa-header"><p>증빙 승인 후 로드맵과 퀘스트에 반영됩니다.</p></div>
    {!open&&error&&<p role="alert" className="qa-error">{error} <button onClick={load}>다시 조회</button></p>}
-   {loading?<p>인증 내역을 불러오는 중입니다.</p>:!data.rows.length?<p className="qa-empty">신청한 인증이 없습니다. 취득한 자격과 성적을 증빙해주세요.</p>:data.rows.map(r=><div className="qa-record" key={r.id}>
+   {loading?<p>인증 내역을 불러오는 중입니다.</p>:data.rows.map(r=><div className="qa-record" key={r.id}>
     <div><strong>{r.canonical||r.label}</strong> <Badge row={r}/><small>{r.tier&&r.tier+' · '}{r.score&&r.score+' · '}{r.acquired}{r.expires&&' · 만료 '+r.expires}</small>{r.reason&&<small>심사 사유 · {r.reason}</small>}</div>
     <div className="qa-actions"><button onClick={()=>setPreview(r)}>증빙 보기</button>{['REJECTED','REVOKED'].includes(r.status)&&<button onClick={()=>show(r)}>재신청</button>}</div>
    </div>)}
    {open&&<Modal title={retry?'증빙 다시 제출':'자격·어학 인증 신청'} close={()=>{if(!busy)setOpen(false)}}>
     <form onSubmit={submit}><div className="qa-grid">
      <label>구분<select value={kind} onChange={e=>{setKind(e.target.value as Kind);setLabel('')}}><option value="CERTIFICATE">자격증</option><option value="LANGUAGE">어학성적</option></select></label>
-     <label>자격·시험명<input list="qualification-names" required maxLength={200} value={label} onChange={e=>setLabel(e.target.value)} autoFocus/><datalist id="qualification-names">{data.catalog.filter(c=>c.kind===kind).map(c=><option key={c.id} value={c.label}>{c.tier||'어학시험'}</option>)}</datalist><small>목록에 없으면 정확한 명칭을 입력하세요.</small></label>
+     {/* 브라우저 datalist 는 입력칸 오른쪽으로 펼쳐져서(2026-12-23) 입력칸 바로 아래로 여는 목록을 직접 그린다. */}
+     <label>자격·시험명<div className="qa-combo">
+      <input role="combobox" aria-autocomplete="list" aria-expanded={names.length>0} aria-controls="qualification-names" autoComplete="off" required maxLength={200} value={label}
+       onChange={e=>{setLabel(e.target.value);setListOpen(true)}} onClick={()=>setListOpen(true)} onBlur={()=>setListOpen(false)}
+       onKeyDown={e=>{if(e.key==='ArrowDown')setListOpen(true);else if(e.key==='Escape'&&names.length){e.preventDefault();setListOpen(false)}}} autoFocus/>
+      {names.length>0&&<ul id="qualification-names" role="listbox" className="qa-combo-list">{names.map(c=><li key={c.id} role="option" aria-selected={c.label===label}
+        onMouseDown={e=>{e.preventDefault();setLabel(c.label);setListOpen(false)}}><span>{c.label}</span><small>{c.tier||'어학시험'}</small></li>)}</ul>}
+     </div><small>목록에 없으면 정확한 명칭을 입력하세요.</small></label>
      <label>발급기관<input name="issuer" maxLength={150} required={kind==='CERTIFICATE'} defaultValue={retry?.issuer}/></label>
      <label>취득일·응시일<input type="date" name="acquired" required defaultValue={retry?.acquired} max={new Date().toLocaleDateString('sv-SE',{timeZone:'Asia/Seoul'})}/></label>
      {kind==='CERTIFICATE'?<label className="qa-span">자격번호 · 선택<input name="serial" maxLength={100} defaultValue={retry?.serial}/></label>:<>
