@@ -1,6 +1,6 @@
 # 강의별 역량·역량 포함 관계·학과 보충 작업지시서
 
-Revision: 3 · 2026-12-23 · 상태: ASTRA_APPROVED(225·226·227 — 격리 `*_test`·로컬 `dreamcatch`) · 전체 회귀 1,307 통과·로컬 적용 완료 · 서버 미배포
+Revision: 3 · 2026-12-23 · 상태: ASTRA_APPROVED(225·226·227 — 격리 `*_test`·로컬 `dreamcatch`) · 전체 회귀 1,308 통과·로컬 적용 완료·추출은 qwen3.8-27b-chat(course-skill-v2) · 서버 미배포
 
 ## 사용자 확정 (2026-12-23)
 
