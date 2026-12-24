@@ -120,9 +120,16 @@ def assign(body: Assignment, user=Depends(administrator, scope='function'), conn
                          (body.collegeCode,body.deptCode,body.majorCode)).fetchone()
     if not target:
         raise HTTPException(422, '사용 중인 학과·전공을 선택해 주세요.')
+    # 사번은 재사용될 수 있다 — 열람 권한(235)은 등록 때 남긴 이 사람의 intg_uid 로만 이어진다.
+    academic = conn.execute('''SELECT DISTINCT intg_uid FROM dc.academic_staff
+      WHERE emp_no=%s AND user_ty_cd=%s AND name=%s AND intg_uid IS NOT NULL''',
+      (body.staffUid, '0004' if body.role == 'assistant' else '0002', person['name'])).fetchall()
+    if len(academic) > 1:
+        raise HTTPException(409, '같은 사번의 재직자가 둘 이상이라 배정할 수 없습니다. 학사 정보를 확인해 주세요.')
+    person = {**person, **(academic[0] if academic else {})}
     row = conn.execute('''INSERT INTO dc.department_staff_assignment(college_code,dept_code,major_code,staff_uid,role_code,snapshot,updated_by)
       VALUES(%s,%s,%s,%s,%s,%s,%s) ON CONFLICT DO NOTHING RETURNING *''',
-      (body.collegeCode,body.deptCode,body.majorCode,body.staffUid,body.role,Jsonb(dict(person)),user['intg_uid'])).fetchone()
+      (body.collegeCode,body.deptCode,body.majorCode,body.staffUid,body.role,Jsonb(person),user['intg_uid'])).fetchone()
     if not row:
         raise HTTPException(409, '이미 이 학과·전공에 배정된 인원입니다.')
     audit(conn,user,'department_staff_assignment',row['id'],None,row,'학과 담당 등록')

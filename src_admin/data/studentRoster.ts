@@ -81,10 +81,9 @@ const emptyMetadata: RosterMetadata = {
 const metadataCache = new Map<string, RosterMetadata>()
 export const rosterScopeKey = (departments: string[] = [], studentIds?: string[]) =>
   JSON.stringify([[...departments].sort(), studentIds === undefined ? null : [...studentIds].sort()])
-/** 화면이 읽는 범위만 — 담당 학과 전체와 학과 하나씩. 학과가 없을 때만 전체([])를 쓴다. */
+/** 화면이 읽는 범위만 — 담당 학과 전체 하나. 학과별로 따로 받으면 담당 학과 수만큼 호출이 는다. */
 export function rosterScopes(departments: string[]): string[][] {
-  const scopes = departments.length ? [departments, ...departments.map(d => [d])] : [[]]
-  return [...new Map(scopes.map(scope => [rosterScopeKey(scope), scope])).values()]
+  return [departments]
 }
 export async function loadStudentRoster(departments: string[] = []): Promise<void> {
   byId.clear(); metadataCache.clear()

@@ -107,7 +107,7 @@ def test_one_employee_number_keeps_both_roles(client):
         add_academic_dept(conn, college, 'Role College', dept, 'Role Department')
         add_academic_user(conn, 'asst-'+suffix, user_ty_cd='0004', emp_no=emp_no, usr_nm='Two Roles', hofc_sta_cd='00007')
         add_academic_user(conn, 'prof-'+suffix, user_ty_cd='0002', emp_no=emp_no, usr_nm='Two Roles', hofc_sta_cd='0006')
-        conn.execute("INSERT INTO dc.person(intg_uid,alias,name,kind,source) VALUES(%s,%s,'Two Roles','STAFF','academic')",(emp_no,'two-roles-'+suffix))
+        conn.execute("INSERT INTO dc.person(intg_uid,alias,name,kind,source) VALUES(%s,%s,'Two Roles','STAFF','local')",(emp_no,'two-roles-'+suffix))
         conn.execute("INSERT INTO dc.staff(intg_uid,role_code,profile) VALUES(%s,'professor','{}')",(emp_no,))
         conn.execute("INSERT INTO dc.person(intg_uid,alias,name,kind,source) VALUES(%s,%s,'Scope test','STUDENT','local')",(student,student))
         conn.execute("INSERT INTO dc.student(intg_uid,student_no,major_label,college_code,dept_code) VALUES(%s,%s,'Test',%s,%s)",(student,student,college,dept))

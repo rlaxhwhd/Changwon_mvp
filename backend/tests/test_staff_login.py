@@ -117,6 +117,26 @@ def test_academic_assistant_identity_carries_own_departments(client):
         assert next(s for s in staff if s['id'] == emp)['departments'] == ([name] if with_dept else [])
 
 
+def test_registered_department_reaches_assistant_after_login(client):
+    """관리자가 교수학과배정에 등록하면 로그인한 조교의 담당 학과에 바로 들어오고, 해제하면 빠진다(235)."""
+    from test_access_control import ADMIN
+    _, emp, home = academic_staff('0004')
+    assert login(client, emp).status_code == 200
+
+    def departments():
+        staff = client.get('/api/v1/development/identities', headers={**token_headers(), 'X-DC-Identity': emp}).json()['staff']
+        return next(s for s in staff if s['id'] == emp)['departments']
+    base = '/api/v1/system/department-assignments'
+    rows = client.get(base, headers=ADMIN, params={'role': 'assistant', 'pageSize': 100}).json()['items']
+    target = next(r for r in rows if r['dept_code'] != home['dept_code'] and r['dept_name'] not in departments())
+    made = client.post(base, headers=ADMIN, json={'role': 'assistant', 'collegeCode': target['college_code'], 'deptCode': target['dept_code'],
+                                                  'majorCode': target['major_code'], 'staffUid': emp})
+    assert made.status_code == 201, made.text
+    assert target['dept_name'] in departments()
+    assert client.post(f"{base}/{made.json()['id']}/release", headers=ADMIN, json={'expectedVersion': 1}).status_code == 200
+    assert target['dept_name'] not in departments()
+
+
 def test_plain_employee_needs_an_admin_grant(client):
     """직원(0003)은 막힌다 — 관리자가 상담사를 부여하면 들어오고, 회수하면 로그인·API 모두 막힌다."""
     from test_access_control import ADMIN

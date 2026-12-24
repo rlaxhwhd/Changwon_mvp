@@ -56,9 +56,6 @@ export async function queryAdvisorRoster(params: AdvisorParams = {}): Promise<Pa
 export function getAdvisorTabCounts(departments: string[]): { all: number; assigned: number; unassigned: number } {
   return summaries.get(rosterScopeKey(departments)) ?? empty
 }
-export function getProfessorAdvisorCounts(major: string): Map<string, number> {
-  return new Map((summaries.get(rosterScopeKey([major])) ?? empty).professors.map(p => [p.id, p.count]))
-}
 /** Only an explicit export fetches the complete filtered result. */
 export async function getAdvisorRosterForExport(params: AdvisorParams): Promise<AdvisorRosterRow[]> {
   const rows: AdvisorRosterRow[] = []

@@ -8,7 +8,7 @@ import pytest
 
 from test_api import headers
 from test_psych_referrals import db  # noqa: F401
-from academic_test_support import add_academic_dept, add_academic_user
+from academic_test_support import add_academic_dept, add_academic_user, update_academic_user
 
 LIST = '/api/v1/academic-students'
 
@@ -109,6 +109,51 @@ def test_rewrite_matches_student_login_source_semantics(db, w):
         'SELECT * FROM (' + REFERENCE + ') r WHERE staff_uid = ANY(%s)', (every,)).fetchall()}
     # 전체 범위 뷰: 학사 가지 + 기존 org_assignment×dc.student(서비스 전용 s6) 가지.
     assert {s for _, s in scope_rows(db, [w['prof']], 'dc.staff_student_scope')} == {w['s1'], w['s2'], w['s3'], w['s6']}
+
+
+def test_employee_number_assignment_reaches_the_logged_in_staff(db, w):
+    """235 — 배정은 사번, 로그인한 교직원 키는 intg_uid 다. 재직·같은 역할만 잇고, 전공 한정·해제를 지킨다."""
+    x, c = w['x'], w['college']
+    people = {  # 사번 → (신분, 재직상태, 드림캐치 역할)
+        'E1' + x: ('0004', '0006', 'assistant'), 'E2' + x: ('0004', '0007', 'assistant'),   # 재직 · 퇴직
+        'E3' + x: ('0002', '0006', 'career'), 'E4' + x: ('0002', '0006', 'professor')}       # 상담사 부여 교원 · 교수
+    for emp, (kind, status, role) in people.items():
+        uid = 'u' + emp
+        add_academic_user(db, uid, user_ty_cd=kind, emp_no=emp, usr_nm='Scope Staff', hofc_sta_cd=status)
+        staff(db, uid, role, alias=emp)
+        db.execute("UPDATE dc.person SET source='academic' WHERE intg_uid=%s", (uid,))
+        for assigned in ('assistant', 'professor'):
+            db.execute('''INSERT INTO dc.department_staff_assignment(college_code,dept_code,major_code,staff_uid,role_code,snapshot)
+              VALUES(%s,%s,%s,%s,%s,jsonb_build_object('intg_uid',%s::text))''',
+                       (c, w['d1'], w['m1'] if assigned == 'assistant' else '', emp, assigned, uid))
+    service_student(db, w['s1'], c, w['d1'])
+    uids = ['u' + emp for emp in people]
+    asst, prof = uids[0], uids[3]
+    assert scope_rows(db, uids) == {   # 조교는 전공 M1 만(교수 배정은 무시), 퇴직·상담사는 0
+        (asst, w['s1']), (asst, w['s3']), (prof, w['s1']), (prof, w['s2']), (prof, w['s3'])}
+    assert scope_rows(db, uids, 'dc.department_assignment_student_scope') == {
+        (asst, w['s1']), (prof, w['s1']), (prof, w['s6'])}       # dc.student 가지도 같은 배정을 읽는다
+    db.execute('UPDATE dc.department_staff_assignment SET is_active=false WHERE staff_uid=%s', ('E1' + x,))
+    assert {s for s, _ in scope_rows(db, uids, 'dc.staff_student_scope')} == {prof}
+
+
+def test_assignment_follows_the_same_active_person_not_the_cached_role(db, w):
+    """235 — 사번 재사용(이름이 같아도 다른 사람)은 잇지 않고, 로그인 뒤 퇴직·신분 변경은 다음 로그인을 기다리지 않고 배정·소속 권한을 닫는다."""
+    x, c = w['x'], w['college']
+    emp, by_uid, home = 'E5' + x, 'uE6' + x, 'uE7' + x
+    for uid, number, dept in (('uE5' + x, emp, None), (by_uid, 'E6' + x, None), (home, 'E7' + x, w['d1'])):
+        add_academic_user(db, uid, user_ty_cd='0004', emp_no=number, usr_nm='Scope Staff', hofc_sta_cd='0006', hakbu_cd=dept)
+        staff(db, uid, 'assistant', alias=number)
+        db.execute("UPDATE dc.person SET source='academic' WHERE intg_uid=%s", (uid,))
+    for key, person in ((emp, 'former-' + x), (by_uid, by_uid)):   # 앞 사람의 사번 배정 · intg_uid 로 등록된 배정
+        db.execute('''INSERT INTO dc.department_staff_assignment(college_code,dept_code,major_code,staff_uid,role_code,snapshot)
+          VALUES(%s,%s,'',%s,'assistant',jsonb_build_object('name','Scope Staff','intg_uid',%s::text))''', (c, w['d1'], key, person))
+    uids = ['uE5' + x, by_uid, home]
+    assert {s for s, _ in scope_rows(db, uids)} == {by_uid, home}
+    for change in ({'hofc_sta_cd': '00007'}, {'hofc_sta_cd': '0006', 'user_ty_cd': '0003'}):   # 퇴직 · 직원 전환
+        for uid in (by_uid, home):
+            update_academic_user(db, uid, **change)
+        assert scope_rows(db, uids, 'dc.staff_student_scope') == set()
 
 
 def test_app_role_reads_new_scope_views(db, w):
