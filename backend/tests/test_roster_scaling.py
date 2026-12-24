@@ -1,3 +1,5 @@
+from uuid import uuid4
+
 import pytest
 
 from app.db import connection, pool
@@ -93,6 +95,45 @@ def test_assistant_professor_stats_cover_department_professors(client):
     assert client.get('/api/v1/advisor-assignments/professor-stats/details', headers=head,
                       params={'deptCode': 'NO-SUCH-DEPT'}).status_code == 403
     assert client.get('/api/v1/advisor-assignments/professor-stats/details', headers=headers('cse-1')).status_code == 403
+
+
+def test_assistant_professor_stats_show_full_time_and_admin_registered_only(client):
+    # 전임(1001~1003)만 자동으로 나오고, 강사 등은 관리자가 교수학과배정에 등록하면 나오고 해제하면 빠진다.
+    head, admin = headers('asst_kim'), headers('system-admin')
+    stats = '/api/v1/advisor-assignments/professor-stats'
+    code = client.get(stats, headers=head).json()['departments'][0]['code']
+    full, by_uid, retired, no_uid, lecturer = everyone = ['r' + uuid4().hex[:9] for _ in range(5)]
+    no_uid2 = 'r' + uuid4().hex[:9]
+    everyone.append(no_uid2)
+    with pool.connection() as conn:
+        college = conn.execute('SELECT college_code FROM dc.department WHERE dept_code=%s', (code,)).fetchone()['college_code']
+        for emp in everyone:  # 학사에는 intg_uid 가 빈 강사도 있다
+            conn.execute('''INSERT INTO academic.dc_v_usr_inf(intg_uid,emp_no,usr_nm,user_ty_cd,hofc_sta_cd,hakbu_cd,rankid)
+              VALUES(%s,%s,'직급시험','0002',%s,%s,%s)''', (None if emp in (no_uid, no_uid2) else 'u' + emp, emp,
+              '00007' if emp == retired else '0006', code, '1001' if emp in (full, retired) else '1020'))
+
+    def shown():
+        return [p['id'] for p in client.get(stats, headers=head, params={'deptCode': code}).json()['professors']]
+    try:
+        ids = shown()
+        assert [emp for emp in everyone if emp in ids] == [full]
+        base = '/api/v1/system/department-assignments'
+        with pool.connection() as conn:  # 로그인한 교수는 배정에 사번 대신 intg_uid 가 남을 수 있다
+            conn.execute('''INSERT INTO dc.department_staff_assignment(college_code,dept_code,staff_uid,role_code)
+              VALUES(%s,%s,%s,'professor')''', (college, code, 'u' + by_uid))
+        for emp in (full, no_uid, no_uid2, lecturer):  # 이미 나오는 전임을 등록해도 한 행이다
+            person = client.get(base + '/candidates', headers=admin, params={'role': 'professor', 'q': emp}).json()['items'][0]
+            made = client.post(base, headers=admin, json={'role': 'professor', 'collegeCode': college, 'deptCode': code,
+                                                         'staffUid': person['staff_uid']})
+            assert made.status_code == 201, made.text
+        ids = shown()
+        assert all(ids.count(emp) == 1 for emp in (full, by_uid, no_uid, no_uid2, lecturer)) and retired not in ids
+        assert client.post(f"{base}/{made.json()['id']}/release", headers=admin, json={'expectedVersion': 1}).status_code == 200
+        assert lecturer not in shown()
+    finally:
+        with pool.connection() as conn:
+            conn.execute('UPDATE dc.department_staff_assignment SET is_active=false WHERE staff_uid=ANY(%s)', (everyone + ['u' + by_uid],))
+            conn.execute('DELETE FROM academic.dc_v_usr_inf WHERE emp_no=ANY(%s)', (everyone,))
 
 
 def test_professor_directory_uses_codes_and_marks_unresolved_members(client):

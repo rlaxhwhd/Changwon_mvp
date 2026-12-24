@@ -311,16 +311,30 @@ def assistant_departments(conn,user,deptCode):
     return departments,codes
 
 
-# 교수 = 학사 재직 교원(학사 소속 학과) + 학사 밖 데모·고정 계정(학과 배정). 상담사 권한을 받은 교원은 뺀다.
+# 교수 = ① 학사 재직 전임 교원(현행과 같은 직급 1001·1002·1003 — 강사·명예교수 등 제외, 학사 소속 학과)
+#      + ② 관리자가 「교수학과배정」에서 그 학과에 등록한 재직 교원(직급 무관) + ③ 학사 밖 데모·고정 계정(학과 배정).
+# 상담사 권한을 받은 교원은 뺀다. 여러 경로로 잡혀도 한 사람은 한 행(소속 학과 우선)이다.
+# 배정의 staff_uid 는 등록 후보에 따라 사번(department_staff_candidates) 또는 intg_uid(dc.staff)다.
+# 학사에 intg_uid 가 빈 재직 교원(주로 강사)이 있어 사람 구분은 COALESCE(intg_uid,사번)으로 한다.
 PROFESSORS='''prof AS MATERIALIZED (
-      SELECT a.intg_uid,a.emp_no AS alias,a.name,a.college_name,a.dept_name
-      FROM dc.academic_staff a LEFT JOIN dc.staff s ON s.intg_uid=a.intg_uid
-      WHERE a.user_ty_cd='0002' AND a.dept_code=ANY(%(codes)s) AND COALESCE(s.role_code,'professor')='professor'
-      UNION
-      SELECT g.staff_uid,p.alias,p.name,d.college_name,d.dept_name
-      FROM dc.department_academic_grant g JOIN dc.staff s ON s.intg_uid=g.staff_uid AND s.role_code='professor'
-      JOIN dc.person p ON p.intg_uid=g.staff_uid AND p.source IS DISTINCT FROM 'academic'
-      JOIN dc.department d ON d.dept_code=g.dept_code WHERE g.dept_code=ANY(%(codes)s))'''
+      SELECT DISTINCT ON (COALESCE(intg_uid,alias)) intg_uid,alias,name,college_name,dept_name FROM (
+        SELECT 1 AS priority,a.intg_uid,a.emp_no AS alias,a.name,a.college_name,a.dept_name
+        FROM dc.academic_staff a LEFT JOIN dc.staff s ON s.intg_uid=a.intg_uid
+        WHERE a.user_ty_cd='0002' AND a.rank_code IN ('1001','1002','1003') AND a.dept_code=ANY(%(codes)s)
+          AND COALESCE(s.role_code,'professor')='professor'
+        UNION ALL
+        SELECT 2,a.intg_uid,a.emp_no,a.name,d.college_name,d.dept_name
+        FROM dc.department_staff_assignment m JOIN dc.academic_staff a ON m.staff_uid IN (a.emp_no,a.intg_uid)
+        JOIN dc.department d ON d.college_code=m.college_code AND d.dept_code=m.dept_code
+        LEFT JOIN dc.staff s ON s.intg_uid=a.intg_uid
+        WHERE m.role_code='professor' AND m.is_active AND m.dept_code=ANY(%(codes)s)
+          AND a.user_ty_cd='0002' AND COALESCE(s.role_code,'professor')='professor'
+        UNION ALL
+        SELECT 3,g.staff_uid,p.alias,p.name,d.college_name,d.dept_name
+        FROM dc.department_academic_grant g JOIN dc.staff s ON s.intg_uid=g.staff_uid AND s.role_code='professor'
+        JOIN dc.person p ON p.intg_uid=g.staff_uid AND p.source IS DISTINCT FROM 'academic'
+        JOIN dc.department d ON d.dept_code=g.dept_code WHERE g.dept_code=ANY(%(codes)s)) found
+      ORDER BY COALESCE(intg_uid,alias),priority,dept_name,alias)'''
 
 
 class AssignBody(BaseModel):

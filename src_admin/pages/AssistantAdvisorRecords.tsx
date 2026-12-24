@@ -9,6 +9,7 @@ import {
   LuLoaderCircle,
   LuSearch,
 } from 'react-icons/lu'
+import DotDateRange from '../components/DotDateRange'
 import EmptyState from '../components/EmptyState'
 import { PageTitle } from '../components/PageCrumb'
 import type { Assistant } from '../data/assistants'
@@ -233,13 +234,7 @@ function ProfessorStatsSection() {
   }
   return <>
     <div className="admin-filterbar">
-      <label className="admin-field-inline"><span>기간검색</span>
-        <input type="date" value={draft.dateFrom} max={draft.dateTo || undefined} aria-label="시작일"
-          onChange={event => setDraft(current => ({ ...current, dateFrom: event.target.value }))} />
-        ~
-        <input type="date" value={draft.dateTo} min={draft.dateFrom || undefined} aria-label="종료일"
-          onChange={event => setDraft(current => ({ ...current, dateTo: event.target.value }))} />
-      </label>
+      <DotDateRange from={draft.dateFrom} to={draft.dateTo} onChange={patch => setDraft(current => ({ ...current, ...patch }))} />
       <label className="admin-select">
         <span>학과</span>
         <select value={draft.deptCode} onChange={event => setDraft(current => ({ ...current, deptCode: event.target.value, professorId: '' }))}>
