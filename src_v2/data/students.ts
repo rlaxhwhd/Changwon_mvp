@@ -135,6 +135,8 @@ export interface StudentCounselRequest {
   assignedCounselorId?: string
   /** 교수 상담 유형의 교수 풀 id이며 상담사 id 공간과 분리한다. */
   professorId?: string
+  /** 서버가 주는 교수 이름 — 교수 목록에서 빠진 교수와의 지난 상담에도 있다. */
+  professorName?: string
   /** 확정된 상담 슬롯 (확정/완료 시). */
   slot?: CounselSlot
   /** 신청 시 받은 문진표 답변. 템플릿이 없는 유형(심리·교수)은 비어 있다. */

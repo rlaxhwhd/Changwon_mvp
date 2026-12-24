@@ -9,7 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from .auth import principal, require_staff
 from .counsel_operations import audit, staff_row
 from .db import connection
-from .department_assignments import ACTIVE_PROFESSOR_ORGS
+from .department_assignments import ACTIVE_PROFESSOR_ORGS, CURRENT_FACULTY
 
 router = APIRouter()
 
@@ -25,8 +25,9 @@ def departments(user=Depends(principal, scope='function'), conn=Depends(connecti
 
 
 def public_professors(conn):
-    # 교수 = 학사 밖 데모·고정 계정(조직 배정 학과) + 학사 재직 교원 전원(로그인 전 포함, 학사 소속 학과).
-    # 상담사 권한을 받은 교원은 상담사로 들어오므로 뺀다. 저장한 상담 설정(counselAccept 등)은 dc.staff 에서 읽는다.
+    # 교수 = 학사 밖 데모·고정 계정(조직 배정 학과) + 현재 교수(CURRENT_FACULTY — 재직 전임 + 관리자 등록, 로그인 전 포함).
+    # 여러 학과에 등록된 교수는 학과마다 나온다. intg_uid 가 빈 교원은 상담·배정 행을 만들 수 없어 뺀다.
+    # 저장한 상담 설정(counselAccept 등)은 dc.staff 에서 읽는다.
     rows = conn.execute(f'''WITH active_org AS ({ACTIVE_PROFESSOR_ORGS})
       SELECT s.intg_uid,p.alias,p.name,s.profile,
       o.college_name AS college_name,o.dept_name AS dept_name
@@ -34,9 +35,9 @@ def public_professors(conn):
       LEFT JOIN active_org o ON o.staff_uid=s.intg_uid
       WHERE s.role_code='professor' AND p.source IS DISTINCT FROM 'academic'
       UNION ALL
-      SELECT a.intg_uid,a.emp_no,a.name,COALESCE(s.profile,'{{}}'::jsonb),a.college_name,a.dept_name
-      FROM dc.academic_staff a LEFT JOIN dc.staff s ON s.intg_uid=a.intg_uid
-      WHERE a.user_ty_cd='0002' AND COALESCE(s.role_code,'professor')='professor'
+      SELECT f.intg_uid,f.alias,f.name,COALESCE(s.profile,'{{}}'::jsonb),f.college_name,f.dept_name
+      FROM (SELECT DISTINCT intg_uid,alias,name,college_name,dept_name FROM ({CURRENT_FACULTY}) c WHERE intg_uid IS NOT NULL) f
+      LEFT JOIN dc.staff s ON s.intg_uid=f.intg_uid
       ORDER BY college_name,dept_name,alias''').fetchall()
     grouped = {}
     for row in rows:

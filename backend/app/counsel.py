@@ -100,7 +100,7 @@ def visibility(user):
 SELECT='''SELECT r.*,p.alias AS student_alias,p.name AS student_name,s.student_no,s.major_label,
  EXISTS(SELECT 1 FROM dc.advisor_assignment aa WHERE aa.student_uid=r.student_uid
    AND aa.professor_uid=r.counselor_uid AND aa.released_at IS NULL) AS is_advisee,
- a.alias AS counselor_alias FROM dc.counsel_request r JOIN dc.person p ON p.intg_uid=r.student_uid
+ a.alias AS counselor_alias,a.name AS counselor_name FROM dc.counsel_request r JOIN dc.person p ON p.intg_uid=r.student_uid
  JOIN dc.student s ON s.intg_uid=r.student_uid LEFT JOIN dc.person a ON a.intg_uid=r.counselor_uid'''
 
 
@@ -117,6 +117,8 @@ def dto(row):
             'requestedAt':row['requested_at'].isoformat(),'version':row['version']}
     if row['counselor_alias']:
         result['professorId' if row['type_code']=='PROF' else 'assignedCounselorId']=row['counselor_alias']
+        # 교수 목록은 현재 교수만 준다 — 목록에서 빠진 교수와의 지난 상담도 이름이 보이게 함께 싣는다.
+        if row['type_code']=='PROF': result['professorName']=row.get('counselor_name')
     # 교수 발의 기록(origin=PROF_RECORD)은 상담일만 있고 예약 시각이 없다.
     if row['slot_date'] and row['slot_start']:
         result['slot']={'date':row['slot_date'].isoformat(),'start':row['slot_start'].strftime('%H:%M'),
@@ -135,18 +137,19 @@ def get_request(conn,user,request_id,lock=False):
 
 
 def resolve_assignee(conn,alias,kind):
-    from .department_assignments import ACTIVE_PROFESSOR_ORGS
+    from .department_assignments import ACTIVE_PROFESSOR_ORGS, CURRENT_FACULTY
     if not alias:
         raise HTTPException(422,'담당자를 선택해 주세요.')
-    # 교수는 학사 재직 교원 전원이 대상 — 아직 로그인하지 않았으면 여기서 교직원 행을 만든다(staff_identity.ensure).
+    # 교수는 현재 교수(교수 목록과 같은 기준)가 대상 — 아직 로그인하지 않았으면 여기서 교직원 행을 만든다(staff_identity.ensure).
     row=staff_identity.ensure(conn,alias) if kind=='교수' else conn.execute(
         'SELECT s.*,p.alias FROM dc.staff s JOIN dc.person p USING(intg_uid) WHERE p.alias=%s OR p.intg_uid=%s',(alias,alias)).fetchone()
     if not row or row['role_code']!={'진로취업':'career','심리':'psych','교수':'professor'}[kind]:
         raise HTTPException(422,'상담 종류에 맞는 담당자를 선택해 주세요.')
-    # 소속 학과 = 조직·학과 배정(ACTIVE_PROFESSOR_ORGS) 또는 학사 소속 학과(dc.academic_staff.dept_name).
+    # 학사 밖 데모·고정 계정의 조직·학과 배정(ACTIVE_PROFESSOR_ORGS) 또는 현재 교수(CURRENT_FACULTY)이면서 학과가 있어야 한다.
     if kind == '교수' and (row['profile'].get('counselAccept') is False or not conn.execute(f'''
-        SELECT 1 FROM ({ACTIVE_PROFESSOR_ORGS}) a WHERE staff_uid=%s
-        UNION ALL SELECT 1 FROM dc.academic_staff u WHERE u.intg_uid=%s AND u.dept_name IS NOT NULL LIMIT 1''',
+        SELECT 1 FROM ({ACTIVE_PROFESSOR_ORGS}) a JOIN dc.person p ON p.intg_uid=a.staff_uid AND p.source IS DISTINCT FROM 'academic'
+          WHERE a.staff_uid=%s
+        UNION ALL SELECT 1 FROM ({CURRENT_FACULTY}) u WHERE u.intg_uid=%s AND u.dept_name IS NOT NULL LIMIT 1''',
         (row['intg_uid'],row['intg_uid'])).fetchone()):
         raise HTTPException(422, '현재 상담을 신청할 수 없는 교수입니다.')
     return row

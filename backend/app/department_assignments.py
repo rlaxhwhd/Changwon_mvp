@@ -36,6 +36,22 @@ ACTIVE_PROFESSOR_ORGS = f'''SELECT DISTINCT a.staff_uid,d.college_name,d.dept_na
    AND c.role_code=a.role_code AND NOT c.is_active)'''
 
 
+# 「현재 교수」(2026-12-24 사용자 확정) — 학생 교수상담·조교 전담교수 배정·상담실적이 같이 쓰는 한 기준. 상담사 권한을 받은 교원은 뺀다.
+#  1 = 학사 재직 전임 교원(현행과 같은 직급 1001·1002·1003 — 강사·명예교수 등 제외), 학사 소속 학과
+#  2 = 관리자가 「교수학과배정」에서 등록한 재직 교원(직급 무관), 등록한 학과
+# 배정의 staff_uid 는 등록 후보에 따라 사번(department_staff_candidates) 또는 intg_uid(dc.staff)다.
+# 학사에 intg_uid 가 빈 재직 교원(주로 강사)이 있다 — 사람 구분은 COALESCE(intg_uid,사번)으로 한다.
+CURRENT_FACULTY = '''SELECT 1 AS priority,a.intg_uid,a.emp_no AS alias,a.name,a.college_name,a.dept_name,a.dept_code
+ FROM dc.academic_staff a LEFT JOIN dc.staff s ON s.intg_uid=a.intg_uid
+ WHERE a.user_ty_cd='0002' AND a.rank_code IN ('1001','1002','1003') AND COALESCE(s.role_code,'professor')='professor'
+ UNION ALL SELECT 2,a.intg_uid,a.emp_no,a.name,d.college_name,d.dept_name,d.dept_code
+ FROM dc.department_staff_assignment m JOIN dc.academic_staff a ON m.staff_uid IN (a.emp_no,a.intg_uid)
+ JOIN dc.department d ON d.college_code=m.college_code AND d.dept_code=m.dept_code
+ LEFT JOIN dc.staff s ON s.intg_uid=a.intg_uid
+ WHERE m.role_code='professor' AND m.is_active AND a.user_ty_cd='0002'
+ AND COALESCE(s.role_code,'professor')='professor' '''
+
+
 def pattern(q):
     return '%' + q.strip().replace('\\', '\\\\').replace('%', '\\%').replace('_', '\\_') + '%'
 

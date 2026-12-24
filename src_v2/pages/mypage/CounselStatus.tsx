@@ -2,23 +2,13 @@ import '../StudentActivity.css'
 import CounselHistory, { type CounselHistoryRow } from '../../../shared/components/CounselHistory'
 import { getActiveStudentId, getStudentCounselRequests } from '../../data/students'
 import { getCounselorLabel } from '../../data/counselorsRead'
-import { PROFESSOR_GROUPS } from '../../data/professors'
+import { professorLabel } from '../../data/counselRequestsRead'
 import { counselRecords } from '../../../shared/counselStore'
 import { useStore } from '../../../shared/useRoadmapStore'
 import { cancelCounselRequest } from '../../data/counselRequestsWrite'
 import { usePageHead } from '../../components/PageCrumb'
 import AiCommentCard from '../../../shared/AiCommentCard'
 import CounselJournalBody from '../../../src_admin/components/CounselJournalBody'
-
-function professorLabel(id?: string): string {
-  for (const group of PROFESSOR_GROUPS) {
-    for (const professors of Object.values(group.divisions)) {
-      const found = professors.find(p => p.id === id)
-      if (found) return `${found.name} 교수`
-    }
-  }
-  return '교수 배정 중'
-}
 
 export default function CounselStatus() {
   usePageHead('상담 현황')
@@ -28,7 +18,7 @@ export default function CounselStatus() {
     const record = records.get(r.id)
     return {
       id: r.id, type: r.type, status: r.status,
-      counselor: r.type === '교수' ? professorLabel(r.professorId) : getCounselorLabel(r.assignedCounselorId),
+      counselor: r.type === '교수' ? professorLabel(r) : getCounselorLabel(r.assignedCounselorId),
       topic: r.topic, method: r.method, place: r.slot?.place ?? '', requestedAt: r.requestedAt,
       comment: r.status === '완료' ? record?.comment || r.counselorComment || '' : '',
       date: (r.status === '완료' ? record?.date : undefined) || r.slot?.date || (r.completedAt ? new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(r.completedAt)) : ''),

@@ -1,7 +1,10 @@
 from uuid import uuid4
 
 import pytest
+from fastapi import HTTPException
 
+from app import staff_identity
+from app.counsel import SELECT, dto, resolve_assignee
 from app.db import connection, pool
 from app.main import app
 from app.staff import public_professors
@@ -114,9 +117,25 @@ def test_assistant_professor_stats_show_full_time_and_admin_registered_only(clie
 
     def shown():
         return [p['id'] for p in client.get(stats, headers=head, params={'deptCode': code}).json()['professors']]
+
+    def listed():
+        groups = client.get('/api/v1/staff', headers=headers('chaewon'), params={'role': 'professor', 'groupBy': 'college'}).json()
+        ids = [p['id'] for group in groups for rows in group['divisions'].values() for p in rows]
+        return [emp for emp in everyone for _ in range(ids.count(emp))]
+
+    def accepted(emp):
+        with pool.connection() as conn, conn.transaction(force_rollback=True):
+            try:
+                return resolve_assignee(conn, emp, '교수')['alias'] == emp
+            except HTTPException as error:
+                assert error.status_code == 422
+                return False
     try:
         ids = shown()
         assert [emp for emp in everyone if emp in ids] == [full]
+        # 학생이 보는 교수 목록과 신청 때 서버 검사도 같은 기준이다.
+        assert listed() == [full]
+        assert accepted(full) and not any(accepted(emp) for emp in everyone if emp != full)
         base = '/api/v1/system/department-assignments'
         with pool.connection() as conn:  # 로그인한 교수는 배정에 사번 대신 intg_uid 가 남을 수 있다
             conn.execute('''INSERT INTO dc.department_staff_assignment(college_code,dept_code,staff_uid,role_code)
@@ -128,8 +147,18 @@ def test_assistant_professor_stats_show_full_time_and_admin_registered_only(clie
             assert made.status_code == 201, made.text
         ids = shown()
         assert all(ids.count(emp) == 1 for emp in (full, by_uid, no_uid, no_uid2, lecturer)) and retired not in ids
+        # 통합ID 가 없는 교원은 상담 행을 만들 수 없어 학생 목록·신청에서는 빠진다.
+        assert listed() == [full, by_uid, lecturer]
+        assert accepted(by_uid) and accepted(lecturer) and not accepted(no_uid)
         assert client.post(f"{base}/{made.json()['id']}/release", headers=admin, json={'expectedVersion': 1}).status_code == 200
         assert lecturer not in shown()
+        # 목록에서 빠진 교수와의 지난 상담도 학생에게 교수 이름을 준다.
+        with pool.connection() as conn, conn.transaction(force_rollback=True):
+            uid = staff_identity.ensure(conn, lecturer)['intg_uid']
+            row = conn.execute("SELECT id FROM dc.counsel_request WHERE legacy_type='교수' LIMIT 1").fetchone()
+            conn.execute('UPDATE dc.counsel_request SET counselor_uid=%s WHERE id=%s', (uid, row['id']))
+            result = dto(conn.execute(SELECT + ' WHERE r.id=%s', (row['id'],)).fetchone())
+            assert (result['professorId'], result['professorName']) == (lecturer, '직급시험')
     finally:
         with pool.connection() as conn:
             conn.execute('UPDATE dc.department_staff_assignment SET is_active=false WHERE staff_uid=ANY(%s)', (everyone + ['u' + by_uid],))

@@ -9,6 +9,7 @@ from psycopg.types.json import Jsonb
 from . import staff_identity
 from .auth import principal, require_staff
 from .db import connection
+from .department_assignments import CURRENT_FACULTY
 from .student_contact import ACADEMIC_GRADE, ACADEMIC_STATUS, STUDENT_ENROLLED
 from .student_login import ensure_student
 from .students import roster, scope
@@ -311,24 +312,11 @@ def assistant_departments(conn,user,deptCode):
     return departments,codes
 
 
-# 교수 = ① 학사 재직 전임 교원(현행과 같은 직급 1001·1002·1003 — 강사·명예교수 등 제외, 학사 소속 학과)
-#      + ② 관리자가 「교수학과배정」에서 그 학과에 등록한 재직 교원(직급 무관) + ③ 학사 밖 데모·고정 계정(학과 배정).
-# 상담사 권한을 받은 교원은 뺀다. 여러 경로로 잡혀도 한 사람은 한 행(소속 학과 우선)이다.
-# 배정의 staff_uid 는 등록 후보에 따라 사번(department_staff_candidates) 또는 intg_uid(dc.staff)다.
-# 학사에 intg_uid 가 빈 재직 교원(주로 강사)이 있어 사람 구분은 COALESCE(intg_uid,사번)으로 한다.
-PROFESSORS='''prof AS MATERIALIZED (
+# 교수 = 현재 교수(CURRENT_FACULTY — 재직 전임 + 관리자 등록) + 학사 밖 데모·고정 계정(학과 배정).
+# 여러 경로로 잡혀도 한 사람은 한 행(소속 학과 우선)이다.
+PROFESSORS=f'''prof AS MATERIALIZED (
       SELECT DISTINCT ON (COALESCE(intg_uid,alias)) intg_uid,alias,name,college_name,dept_name FROM (
-        SELECT 1 AS priority,a.intg_uid,a.emp_no AS alias,a.name,a.college_name,a.dept_name
-        FROM dc.academic_staff a LEFT JOIN dc.staff s ON s.intg_uid=a.intg_uid
-        WHERE a.user_ty_cd='0002' AND a.rank_code IN ('1001','1002','1003') AND a.dept_code=ANY(%(codes)s)
-          AND COALESCE(s.role_code,'professor')='professor'
-        UNION ALL
-        SELECT 2,a.intg_uid,a.emp_no,a.name,d.college_name,d.dept_name
-        FROM dc.department_staff_assignment m JOIN dc.academic_staff a ON m.staff_uid IN (a.emp_no,a.intg_uid)
-        JOIN dc.department d ON d.college_code=m.college_code AND d.dept_code=m.dept_code
-        LEFT JOIN dc.staff s ON s.intg_uid=a.intg_uid
-        WHERE m.role_code='professor' AND m.is_active AND m.dept_code=ANY(%(codes)s)
-          AND a.user_ty_cd='0002' AND COALESCE(s.role_code,'professor')='professor'
+        SELECT priority,intg_uid,alias,name,college_name,dept_name FROM ({CURRENT_FACULTY}) f WHERE f.dept_code=ANY(%(codes)s)
         UNION ALL
         SELECT 3,g.staff_uid,p.alias,p.name,d.college_name,d.dept_name
         FROM dc.department_academic_grant g JOIN dc.staff s ON s.intg_uid=g.staff_uid AND s.role_code='professor'
@@ -352,6 +340,10 @@ def assign(body:AssignBody,idempotency_key:str=Header(alias='Idempotency-Key',mi
     professor=staff_identity.ensure(conn,body.professorId)
     if not professor or professor['role_code']!='professor':
         fail(422,'INVALID_PROFESSOR','등록된 교수만 배정할 수 있습니다.')
+    # 학사 교원은 교수 목록과 같은 기준(현재 교수)만 — 데모·고정 계정은 종전대로.
+    if not conn.execute(f'''SELECT 1 FROM dc.person WHERE intg_uid=%s AND source IS DISTINCT FROM 'academic'
+      UNION ALL SELECT 1 FROM ({CURRENT_FACULTY}) f WHERE f.intg_uid=%s LIMIT 1''',(professor['intg_uid'],professor['intg_uid'])).fetchone():
+        fail(422,'INVALID_PROFESSOR','현재 교수만 배정할 수 있습니다. 목록에 없으면 관리자에게 교수 등록을 요청해 주세요.')
     # 0033: 범위 안 학사 재학·휴학생은 첫 로그인 전이어도 서비스 행을 만들어 배정한다.
     student=ensure_student(conn,body.studentId,user['intg_uid'])
     if not student:

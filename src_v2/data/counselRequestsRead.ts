@@ -8,7 +8,6 @@
 import { getActiveStudentId, getStudentCounselRequests } from './students'
 import type { CounselRequestType } from './students'
 import { getCounselorLabel } from './counselorsRead'
-import { PROFESSOR_GROUPS } from './professors'
 import { getCounselWeek } from '../lib/counselCalendar'
 
 /** 상태 색 기준 — 완료 민트 / 예정(확정) 파랑 / 대기 앰버 (수정.md §2-4 상태 사전) */
@@ -41,16 +40,9 @@ const TONE: Record<string, CounselWeekTone> = {
   완료: 'done',
 }
 
-/** 교수 id → 표시명. 교수 풀은 상담사 id 공간과 분리돼 있어 별도로 찾는다. */
-function professorLabel(id: string | undefined): string {
-  if (!id) return '교수 배정 중'
-  for (const group of PROFESSOR_GROUPS) {
-    for (const professors of Object.values(group.divisions)) {
-      const hit = professors.find(p => p.id === id)
-      if (hit) return `${hit.name} ${hit.title}`
-    }
-  }
-  return '교수 배정 중'
+/** 교수상담 상대 표시명. 이름은 신청 행이 들고 있다 — 교수 목록에는 현재 교수만 있다. */
+export function professorLabel(request: { professorName?: string }): string {
+  return request.professorName ? `${request.professorName} 교수` : '교수 배정 중'
 }
 
 /**
@@ -69,7 +61,7 @@ export function getMyCounselWeek(base: Date = new Date()): CounselWeekEntry[] {
       id: r.id,
       type: r.type,
       typeLabel: TYPE_LABEL[r.type] ?? r.type,
-      partner: r.type === '교수' ? professorLabel(r.professorId) : getCounselorLabel(r.assignedCounselorId),
+      partner: r.type === '교수' ? professorLabel(r) : getCounselorLabel(r.assignedCounselorId),
       dayLabel: dayByIso.get(r.slot!.date)!.label,
       iso: r.slot!.date,
       time: r.slot!.start,

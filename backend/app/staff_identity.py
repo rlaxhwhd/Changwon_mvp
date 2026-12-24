@@ -65,7 +65,7 @@ def ensure(conn, identity: str):
     if row:
         return row
     academic = academic_staff(conn, emp_no=identity) or academic_staff(conn, uid=identity)
-    if not academic:
+    if not academic or not academic['intg_uid']:  # 통합ID 가 빈 학사 교원은 교직원 행을 만들 수 없다
         return None
     sync(conn, academic)
     return conn.execute(STAFF_ROW, (academic['intg_uid'], academic['intg_uid'])).fetchone()
