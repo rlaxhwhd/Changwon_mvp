@@ -2,6 +2,8 @@ import { studentDisplayName } from '../../shared/studentDisplayName'
 import PageNumbers from '../../shared/components/PageNumbers'
 import { useEffect, useState } from 'react'
 import { downloadXlsx } from '../../shared/xlsx'
+import { queryString } from '../../shared/api'
+import { useNavigate } from 'react-router-dom'
 import {
   LuChevronLeft,
   LuChevronRight,
@@ -236,6 +238,11 @@ function ProfessorStatsSection() {
   }, [applied, page])
   const pages = Math.max(1, Math.ceil(data.totalCount / STAT_PAGE_SIZE))
   const search = () => { setApplied(draft); setPage(1) }
+  const navigate = useNavigate()
+  const openDetail = (professorId?: string) => {
+    const { deptCode, dateFrom, dateTo } = filterParams(applied)
+    navigate(`/assistant/advisor/records/detail?${queryString({ deptCode, dateFrom, dateTo, professorId })}`)
+  }
   const download = async () => {
     setDownloading(true); setError('')
     try {
@@ -277,6 +284,7 @@ function ProfessorStatsSection() {
       <button type="button" className="admin-btn admin-btn-ghost sm" disabled={downloading || !data.totalCount} onClick={() => { void download() }}>
         {downloading ? '내려받는 중…' : '현황 다운로드'}
       </button>
+      <button type="button" className="admin-btn admin-btn-ghost sm" onClick={() => openDetail()}>상세내역</button>
     </div>
     {error && <p role="alert" className="admin-form-hint-warn">{error}</p>}
     <p className="admin-field-hint">온라인·오프라인은 완료된 상담, 미참여는 아직 대기·확정 상태로 남은 신청입니다(기간 = 상담일, 없으면 신청일).</p>
@@ -289,7 +297,7 @@ function ProfessorStatsSection() {
             <tr><th rowSpan={2}>단과대학</th><th rowSpan={2}>학과</th><th rowSpan={2}>교수명</th><th colSpan={4}>상담실적</th></tr>
             <tr><th>온라인</th><th>오프라인</th><th>계</th><th>미참여</th></tr>
           </thead>
-          <tbody>{data.items.map(row => <tr key={row.professorId}>
+          <tbody>{data.items.map(row => <tr key={row.professorId} style={{ cursor: 'pointer' }} title="상세내역 보기" onClick={() => openDetail(row.professorId)}>
             <td>{row.college}</td><td>{row.dept}</td><td>{row.professorName}</td>
             <td>{row.online}</td><td>{row.offline}</td><td><strong>{row.total}</strong></td><td>{row.absent}</td>
           </tr>)}</tbody>

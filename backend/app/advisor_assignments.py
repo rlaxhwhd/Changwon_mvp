@@ -232,27 +232,9 @@ def professor_stats(deptCode:str|None=Query(None,max_length=20),professorId:str|
     현행처럼 지도학생 여부와 무관하게 그 교수의 교수상담 전체를 센다. 온라인·오프라인 = 완료(DONE),
     미참여 = 신청 상태로 남은 건(현행 STATUS='0001' → REQ·CONFIRMED). 기간은 상담일(없으면 신청일).
     학과 범위는 세션의 담당 학과(코드)만 — 현행의 HAKBU_CD 파라미터 신뢰(S8)를 되풀이하지 않는다."""
-    if staff_role(conn,user)!='assistant':
-        fail(403,'OUT_OF_SCOPE','조교만 전담교수 상담실적을 조회할 수 있습니다.')
-    departments=conn.execute('''SELECT DISTINCT d.dept_code AS code,d.dept_name AS name,d.college_name AS college
-      FROM dc.department_academic_grant g JOIN dc.department d ON d.dept_code=g.dept_code
-      WHERE g.staff_uid=%s ORDER BY d.dept_name,d.dept_code''',(user['intg_uid'],)).fetchall()
-    codes=[d['code'] for d in departments]
-    if deptCode:
-        if deptCode not in codes: fail(403,'OUT_OF_SCOPE','담당 학과만 조회할 수 있습니다.')
-        codes=[deptCode]
-    # 교수 = 학사 재직 교원(학사 소속 학과) + 학사 밖 데모·고정 계정(학과 배정). 상담사 권한을 받은 교원은 뺀다.
-    professors=f'''prof AS MATERIALIZED (
-      SELECT a.intg_uid,a.emp_no AS alias,a.name,a.college_name,a.dept_name
-      FROM dc.academic_staff a LEFT JOIN dc.staff s ON s.intg_uid=a.intg_uid
-      WHERE a.user_ty_cd='0002' AND a.dept_code=ANY(%(codes)s) AND COALESCE(s.role_code,'professor')='professor'
-      UNION
-      SELECT g.staff_uid,p.alias,p.name,d.college_name,d.dept_name
-      FROM dc.department_academic_grant g JOIN dc.staff s ON s.intg_uid=g.staff_uid AND s.role_code='professor'
-      JOIN dc.person p ON p.intg_uid=g.staff_uid AND p.source IS DISTINCT FROM 'academic'
-      JOIN dc.department d ON d.dept_code=g.dept_code WHERE g.dept_code=ANY(%(codes)s))'''
+    departments,codes=assistant_departments(conn,user,deptCode)
     values={'codes':codes,'from':dateFrom,'to':dateTo,'prof':professorId,'limit':pageSize,'offset':(page-1)*pageSize}
-    rows=conn.execute(f'''WITH {professors}, counts AS (
+    rows=conn.execute(f'''WITH {PROFESSORS}, counts AS (
       SELECT r.counselor_uid,
         count(*) FILTER(WHERE r.status_code='DONE' AND r.method_code='ONLINE') AS online,
         count(*) FILTER(WHERE r.status_code='DONE' AND r.method_code='OFFLINE') AS offline,
@@ -267,12 +249,78 @@ def professor_stats(deptCode:str|None=Query(None,max_length=20),professorId:str|
       FROM prof p LEFT JOIN counts c ON c.counselor_uid=p.intg_uid
       WHERE %(prof)s::text IS NULL OR p.alias=%(prof)s::text
       ORDER BY p.college_name,p.dept_name,p.name,p.alias LIMIT %(limit)s OFFSET %(offset)s''',values).fetchall()
-    options=conn.execute(f'WITH {professors} SELECT alias AS id,name FROM prof ORDER BY name,alias',values).fetchall()
+    options=conn.execute(f'WITH {PROFESSORS} SELECT alias AS id,name FROM prof ORDER BY name,alias',values).fetchall()
     return {'departments':[dict(d) for d in departments],'professors':[dict(o) for o in options],
             'items':[{'professorId':r['alias'],'professorName':r['name'],'college':r['college_name'] or '',
                       'dept':r['dept_name'] or '','online':r['online'],'offline':r['offline'],
                       'total':r['online']+r['offline'],'absent':r['absent']} for r in rows],
             'totalCount':rows[0]['total'] if rows else 0,'page':page,'pageSize':pageSize}
+
+
+@router.get('/professor-stats/details')
+def professor_stat_details(deptCode:str|None=Query(None,max_length=20),professorId:str|None=Query(None,max_length=100),
+                           dateFrom:date|None=None,dateTo:date|None=None,q:str=Query('',max_length=100),
+                           page:int=Query(1,ge=1),pageSize:int=Query(20,ge=1,le=5000),
+                           user=Depends(principal,scope='function'),conn=Depends(connection,scope='function')):
+    """조교 「전담교수 상담실적 — 학생 참여자 리스트」(현행 상세내역). 완료(DONE)된 교수상담 한 건이 한 행.
+    학생 표시는 신청 시점 스냅샷(이름·학번·학년·학과), 단과대학은 학사 사본. 전담여부 = 상담일에 그 교수에게 배정돼 있었나."""
+    departments,codes=assistant_departments(conn,user,deptCode)
+    term=q.strip().replace('%','\\%').replace('_','\\_')
+    values={'codes':codes,'from':dateFrom,'to':dateTo,'prof':professorId,'q':f'%{term}%' if term else None,
+            'limit':pageSize,'offset':(page-1)*pageSize}
+    rows=conn.execute(f'''WITH {PROFESSORS}, items AS (
+      SELECT p.alias,p.name AS professor_name,COALESCE(r.slot_date,r.requested_at::date) AS counsel_date,
+        r.id,r.method_code,r.topic_code,
+        COALESCE(r.snapshot->>'name',st.name) AS student_name,COALESCE(r.snapshot->>'studentNo',st.student_no) AS student_no,
+        r.snapshot->>'grade' AS grade,COALESCE(NULLIF(r.snapshot->>'major',''),src.dept_name) AS dept,src.college_name,
+        EXISTS(SELECT 1 FROM dc.advisor_assignment a WHERE a.student_uid=r.student_uid AND a.professor_uid=r.counselor_uid
+          AND a.assigned_on<=COALESCE(r.slot_date,r.requested_at::date)
+          AND (a.released_at IS NULL OR a.released_at::date>COALESCE(r.slot_date,r.requested_at::date))) AS advisee
+      FROM dc.counsel_request r JOIN prof p ON p.intg_uid=r.counselor_uid
+      LEFT JOIN dc.student_list st ON st.intg_uid=r.student_uid
+      LEFT JOIN LATERAL (SELECT s.college_name,NULLIF(s.dept_name,'') dept_name FROM dc.student_login_source s
+        WHERE s.intg_uid=r.student_uid LIMIT 1) src ON true
+      WHERE r.legacy_type='교수' AND r.status_code='DONE'
+        AND (%(prof)s::text IS NULL OR p.alias=%(prof)s::text)
+        AND (%(from)s::date IS NULL OR COALESCE(r.slot_date,r.requested_at::date)>=%(from)s::date)
+        AND (%(to)s::date IS NULL OR COALESCE(r.slot_date,r.requested_at::date)<=%(to)s::date))
+      SELECT count(*) OVER() AS total,* FROM items
+      WHERE %(q)s::text IS NULL OR concat_ws(' ',student_name,student_no) ILIKE %(q)s::text
+      ORDER BY professor_name,alias,student_name,counsel_date,id LIMIT %(limit)s OFFSET %(offset)s''',values).fetchall()
+    options=conn.execute(f'WITH {PROFESSORS} SELECT alias AS id,name FROM prof ORDER BY name,alias',values).fetchall()
+    return {'departments':[dict(d) for d in departments],'professors':[dict(o) for o in options],
+            'items':[{'id':str(r['id']),'professorId':r['alias'],'professorName':r['professor_name'],
+                      'college':r['college_name'] or '','dept':r['dept'] or '','grade':r['grade'] or '',
+                      'studentName':r['student_name'] or '','studentNo':r['student_no'] or '',
+                      'categoryCode':r['topic_code'],'method':r['method_code'],'advisee':r['advisee'],
+                      'date':r['counsel_date'].isoformat() if r['counsel_date'] else None} for r in rows],
+            'totalCount':rows[0]['total'] if rows else 0,'page':page,'pageSize':pageSize}
+
+
+def assistant_departments(conn,user,deptCode):
+    """조교 세션의 담당 학과(코드)와 조회 범위 — 학과 파라미터는 담당 학과 안에서만 받는다(현행 S8 반복 금지)."""
+    if staff_role(conn,user)!='assistant':
+        fail(403,'OUT_OF_SCOPE','조교만 전담교수 상담실적을 조회할 수 있습니다.')
+    departments=conn.execute('''SELECT DISTINCT d.dept_code AS code,d.dept_name AS name,d.college_name AS college
+      FROM dc.department_academic_grant g JOIN dc.department d ON d.dept_code=g.dept_code
+      WHERE g.staff_uid=%s ORDER BY d.dept_name,d.dept_code''',(user['intg_uid'],)).fetchall()
+    codes=[d['code'] for d in departments]
+    if deptCode:
+        if deptCode not in codes: fail(403,'OUT_OF_SCOPE','담당 학과만 조회할 수 있습니다.')
+        codes=[deptCode]
+    return departments,codes
+
+
+# 교수 = 학사 재직 교원(학사 소속 학과) + 학사 밖 데모·고정 계정(학과 배정). 상담사 권한을 받은 교원은 뺀다.
+PROFESSORS='''prof AS MATERIALIZED (
+      SELECT a.intg_uid,a.emp_no AS alias,a.name,a.college_name,a.dept_name
+      FROM dc.academic_staff a LEFT JOIN dc.staff s ON s.intg_uid=a.intg_uid
+      WHERE a.user_ty_cd='0002' AND a.dept_code=ANY(%(codes)s) AND COALESCE(s.role_code,'professor')='professor'
+      UNION
+      SELECT g.staff_uid,p.alias,p.name,d.college_name,d.dept_name
+      FROM dc.department_academic_grant g JOIN dc.staff s ON s.intg_uid=g.staff_uid AND s.role_code='professor'
+      JOIN dc.person p ON p.intg_uid=g.staff_uid AND p.source IS DISTINCT FROM 'academic'
+      JOIN dc.department d ON d.dept_code=g.dept_code WHERE g.dept_code=ANY(%(codes)s))'''
 
 
 class AssignBody(BaseModel):

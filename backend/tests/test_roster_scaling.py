@@ -85,6 +85,14 @@ def test_assistant_professor_stats_cover_department_professors(client):
     assert client.get('/api/v1/advisor-assignments/professor-stats', headers=head,
                       params={'deptCode': 'NO-SUCH-DEPT'}).status_code == 403
     assert client.get('/api/v1/advisor-assignments/professor-stats', headers=headers('cse-1')).status_code == 403
+    # 상세내역(학생 참여자 리스트) — 완료 건수 = 집계표의 온라인+오프라인 합, 같은 학과 범위 검사.
+    detail = client.get('/api/v1/advisor-assignments/professor-stats/details', headers=head, params={'pageSize': 5000})
+    assert detail.status_code == 200, detail.text
+    every = client.get('/api/v1/advisor-assignments/professor-stats', headers=head, params={'pageSize': 2000}).json()
+    assert detail.json()['totalCount'] == sum(row['total'] for row in every['items'])
+    assert client.get('/api/v1/advisor-assignments/professor-stats/details', headers=head,
+                      params={'deptCode': 'NO-SUCH-DEPT'}).status_code == 403
+    assert client.get('/api/v1/advisor-assignments/professor-stats/details', headers=headers('cse-1')).status_code == 403
 
 
 def test_professor_directory_uses_codes_and_marks_unresolved_members(client):

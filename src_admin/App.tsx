@@ -56,6 +56,7 @@ import SettingsAvailability from './pages/SettingsAvailability'
 import AssistantStudents from './pages/AssistantStudents'
 import AssistantAdvisor from './pages/AssistantAdvisor'
 import AssistantAdvisorRecords from './pages/AssistantAdvisorRecords'
+import AssistantAdvisorRecordDetails from './pages/AssistantAdvisorRecordDetails'
 import ProfessorAdvisees from './pages/ProfessorAdvisees'
 import ProfessorStudents from './pages/ProfessorStudents'
 import ProfessorCounselRequests from './pages/ProfessorCounselRequests'
@@ -301,6 +302,7 @@ const router = createBrowserRouter(
                 { path: '/assistant/students', element: <AssistantStudents /> },
                 { path: '/assistant/advisor', loader: staffPageLoader(['assistant'], 'advisorAssigns', 'professorGroups', 'departments'), element: <AssistantAdvisor /> },
                 { path: '/assistant/advisor/records', loader: staffPageLoader(['assistant'], 'roster', 'advisorAssigns', 'professorStats'), element: <AssistantAdvisorRecords /> },
+                { path: '/assistant/advisor/records/detail', element: <AssistantAdvisorRecordDetails /> },
                 { path: '/assistant/companies', element: <NotReady title="학과 추천기업 관리" /> },
               ],
             },

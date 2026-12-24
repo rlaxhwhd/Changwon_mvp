@@ -143,6 +143,17 @@ export function queryProfessorCounselStats(params: ProfessorStatsParams): Promis
   const { page, pageSize, deptCode, professorId, dateFrom, dateTo } = params
   return api(`/advisor-assignments/professor-stats?${queryString({ page, pageSize, deptCode, professorId, dateFrom, dateTo })}`)
 }
+export interface ProfessorCounselDetail {
+  id: string; professorId: string; professorName: string; college: string; dept: string; grade: string
+  studentName: string; studentNo: string; categoryCode: string | null; method: 'ONLINE' | 'OFFLINE' | null
+  advisee: boolean; date: string | null
+}
+export type ProfessorCounselDetails = Omit<ProfessorCounselStats, 'items'> & { items: ProfessorCounselDetail[] }
+/** 「전담교수 상담실적 — 학생 참여자 리스트」 — 완료된 교수상담 한 건이 한 행. */
+export function queryProfessorCounselDetails(params: ProfessorStatsParams & { q?: string }): Promise<ProfessorCounselDetails> {
+  const { page, pageSize, deptCode, professorId, dateFrom, dateTo, q } = params
+  return api(`/advisor-assignments/professor-stats/details?${queryString({ page, pageSize, deptCode, professorId, dateFrom, dateTo, q: q || undefined })}`)
+}
 export function getProfessorStats(departments: string[], professorId?: string): ProfessorStatRow[] {
   const rows = statsCache.get(rosterScopeKey(departments)) ?? []
   return professorId ? rows.filter(row => row.professorId === professorId) : rows
