@@ -368,13 +368,25 @@ def save_admin_ip(item_id: str, data: IpChange, request: Request,
 # ── 권한(역할) 부여 ────────────────────────────────────────────────────────
 
 ACTIVE = 'u.valid_from<=now() AND (u.valid_to IS NULL OR u.valid_to>now())'
+# 신분 그룹(교수·조교) 구성원 = 학사 재직 교원·조교 전체(로그인 전이어도) + 학사 밖 데모·고정 계정.
+# 상담사 권한을 받은 교원은 상담사로 들어오므로(staff_identity.resolve_role) 빠진다.
+BASE_MEMBERS = f'''(SELECT s.intg_uid AS person_uid,p.name,p.alias,s.profile->>'empNo' AS emp_no,
+    NULL::timestamptz AS valid_from,NULL::timestamptz AS valid_to,true AS active,s.role_code
+  FROM dc.staff s JOIN dc.person p USING(intg_uid) WHERE p.source IS DISTINCT FROM 'academic'
+  UNION ALL
+  SELECT a.intg_uid,a.name,a.emp_no,a.emp_no,NULL,NULL,true,
+    CASE a.user_ty_cd WHEN '0002' THEN 'professor' ELSE 'assistant' END
+  FROM dc.academic_staff a WHERE a.user_ty_cd IN ('0002','0004')
+    AND NOT EXISTS (SELECT 1 FROM dc.auth_user u WHERE u.person_uid=a.intg_uid
+                    AND u.role_code IN ('career','psych') AND {ACTIVE}))'''
 
 
 @router.get('/system/auth-groups')
 def auth_groups(user=Depends(administrator, scope='function'), conn=Depends(connection, scope='function')):
-    """그룹(역할) 목록과 현재 인원. 신분 역할은 dc.staff 인원, 명시 역할은 유효한 auth_user 인원."""
-    return conn.execute(f'''SELECT r.role_code,r.label,r.description,r.base_group,
-        CASE WHEN r.base_group THEN (SELECT count(*) FROM dc.staff s WHERE s.role_code=r.role_code)
+    """그룹(역할) 목록과 현재 인원. 신분 역할은 학사 재직 기준(BASE_MEMBERS), 명시 역할은 유효한 auth_user 인원."""
+    return conn.execute(f'''WITH base AS MATERIALIZED (SELECT role_code,count(*) AS n FROM {BASE_MEMBERS} b GROUP BY role_code)
+      SELECT r.role_code,r.label,r.description,r.base_group,
+        CASE WHEN r.base_group THEN coalesce((SELECT n FROM base WHERE base.role_code=r.role_code),0)
              ELSE (SELECT count(*) FROM dc.auth_user u WHERE u.role_code=r.role_code AND {ACTIVE}) END::int AS members
       FROM dc.auth_role r WHERE r.is_active AND r.portal='admin' ORDER BY r.base_group,r.sort_order,r.role_code''').fetchall()
 
@@ -388,9 +400,7 @@ def auth_group_members(role_code: str, q: str = Query('', max_length=100), page:
         raise HTTPException(404, '그룹을 찾을 수 없습니다.')
     values: list = [role_code]
     if role['base_group']:
-        table = '''(SELECT s.intg_uid AS person_uid,p.name,p.alias,s.profile->>'empNo' AS emp_no,
-            NULL::timestamptz AS valid_from,NULL::timestamptz AS valid_to,true AS active,s.role_code
-          FROM dc.staff s JOIN dc.person p USING(intg_uid)) v'''
+        table = f'{BASE_MEMBERS} v'
     else:
         table = f'''(SELECT u.person_uid,p.name,p.alias,s.profile->>'empNo' AS emp_no,u.valid_from,u.valid_to,
             ({ACTIVE}) AS active,u.role_code

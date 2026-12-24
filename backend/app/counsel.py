@@ -9,6 +9,7 @@ from fastapi import APIRouter, Depends, Header, HTTPException, Query
 from psycopg.types.json import Jsonb
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from . import staff_identity
 from .auth import principal, require_staff, student_access
 from .db import connection
 from .gates import COUNSEL_TYPE_CODE, diagnosis_gate, employment_gate, is_care7_request
@@ -137,11 +138,16 @@ def resolve_assignee(conn,alias,kind):
     from .department_assignments import ACTIVE_PROFESSOR_ORGS
     if not alias:
         raise HTTPException(422,'담당자를 선택해 주세요.')
-    row=conn.execute('SELECT s.*,p.alias FROM dc.staff s JOIN dc.person p USING(intg_uid) WHERE p.alias=%s OR p.intg_uid=%s',(alias,alias)).fetchone()
+    # 교수는 학사 재직 교원 전원이 대상 — 아직 로그인하지 않았으면 여기서 교직원 행을 만든다(staff_identity.ensure).
+    row=staff_identity.ensure(conn,alias) if kind=='교수' else conn.execute(
+        'SELECT s.*,p.alias FROM dc.staff s JOIN dc.person p USING(intg_uid) WHERE p.alias=%s OR p.intg_uid=%s',(alias,alias)).fetchone()
     if not row or row['role_code']!={'진로취업':'career','심리':'psych','교수':'professor'}[kind]:
         raise HTTPException(422,'상담 종류에 맞는 담당자를 선택해 주세요.')
+    # 소속 학과 = 조직·학과 배정(ACTIVE_PROFESSOR_ORGS) 또는 학사 소속 학과(dc.academic_staff.dept_name).
     if kind == '교수' and (row['profile'].get('counselAccept') is False or not conn.execute(f'''
-        SELECT 1 FROM ({ACTIVE_PROFESSOR_ORGS}) a WHERE staff_uid=%s LIMIT 1''', (row['intg_uid'],)).fetchone()):
+        SELECT 1 FROM ({ACTIVE_PROFESSOR_ORGS}) a WHERE staff_uid=%s
+        UNION ALL SELECT 1 FROM dc.academic_staff u WHERE u.intg_uid=%s AND u.dept_name IS NOT NULL LIMIT 1''',
+        (row['intg_uid'],row['intg_uid'])).fetchone()):
         raise HTTPException(422, '현재 상담을 신청할 수 없는 교수입니다.')
     return row
 

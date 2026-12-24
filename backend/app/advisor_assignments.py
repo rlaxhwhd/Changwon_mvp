@@ -6,6 +6,7 @@ from pydantic import BaseModel, Field
 from psycopg.errors import UniqueViolation
 from psycopg.types.json import Jsonb
 
+from . import staff_identity
 from .auth import principal, require_staff
 from .db import connection
 from .student_contact import ACADEMIC_GRADE, ACADEMIC_STATUS, STUDENT_ENROLLED
@@ -233,9 +234,9 @@ def assign(body:AssignBody,idempotency_key:str=Header(alias='Idempotency-Key',mi
            user=Depends(principal,scope='function'),conn=Depends(connection,scope='function')):
     if staff_role(conn,user)!='assistant': fail(403,'OUT_OF_SCOPE','조교만 배정할 수 있습니다.')
     # 입력 검증을 학생 행 생성보다 먼저 — 실패해도 같은 트랜잭션이라 만든 행은 롤백되지만 의도를 드러낸다.
-    professor=conn.execute('''SELECT s.intg_uid,p.alias,p.name FROM dc.staff s JOIN dc.person p USING(intg_uid)
-      WHERE (p.alias=%s OR s.intg_uid=%s) AND s.role_code='professor' ''',(body.professorId,body.professorId)).fetchone()
-    if not professor:
+    # 학사 재직 교원은 첫 로그인 전이어도 배정할 수 있다 — 교직원 행을 여기서 만든다(staff_identity.ensure).
+    professor=staff_identity.ensure(conn,body.professorId)
+    if not professor or professor['role_code']!='professor':
         fail(422,'INVALID_PROFESSOR','등록된 교수만 배정할 수 있습니다.')
     # 0033: 범위 안 학사 재학·휴학생은 첫 로그인 전이어도 서비스 행을 만들어 배정한다.
     student=ensure_student(conn,body.studentId,user['intg_uid'])

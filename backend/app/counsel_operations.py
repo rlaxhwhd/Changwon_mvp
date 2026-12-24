@@ -9,6 +9,7 @@ from fastapi.encoders import jsonable_encoder
 from psycopg.types.json import Jsonb
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from . import staff_identity
 from .auth import principal, require_staff, student_access
 from .db import connection
 
@@ -18,8 +19,19 @@ STATUS = {'PLANNED': '예정', 'DONE': '완료', 'CANCELLED': '취소'}
 
 
 @router.get('/counsel-slots')
-def public_slots(startDate: date, days: int = Query(5,ge=1,le=14), user=Depends(principal,scope='function'),conn=Depends(connection,scope='function')):
-    staff=conn.execute("SELECT s.intg_uid,p.alias FROM dc.staff s JOIN dc.person p USING(intg_uid) WHERE s.role_code IN ('career','psych','professor')").fetchall()
+def public_slots(startDate: date, days: int = Query(5,ge=1,le=14), staffId: str | None = Query(None, max_length=100),
+                 user=Depends(principal,scope='function'),conn=Depends(connection,scope='function')):
+    # 교수는 학사 재직 교원 전원(로그인 전 포함)이라 한꺼번에 계산하지 않는다 — 교수 화면은 고른 한 명(staffId)만.
+    # staffId 가 없으면 진로·심리 상담사 전원.
+    if staffId:
+        staff=conn.execute("SELECT s.intg_uid,p.alias FROM dc.staff s JOIN dc.person p USING(intg_uid) WHERE s.role_code IN ('career','psych','professor') AND (p.alias=%s OR s.intg_uid=%s)",(staffId,staffId)).fetchall()
+        if not staff:
+            # 아직 로그인하지 않은 학사 교원 — 일정 행이 없으니 기본(1시간 1명)으로 계산한다.
+            academic=staff_identity.academic_staff(conn,emp_no=staffId)
+            if academic and academic['user_ty_cd']=='0002':
+                staff=[{'intg_uid':academic['intg_uid'],'alias':academic['emp_no']}]
+    else:
+        staff=conn.execute("SELECT s.intg_uid,p.alias FROM dc.staff s JOIN dc.person p USING(intg_uid) WHERE s.role_code IN ('career','psych')").fetchall()
     slots=conn.execute('SELECT * FROM dc.counsel_schedule_slot').fetchall()
     busy=conn.execute("SELECT counselor_uid,student_uid,slot_date,slot_start,slot_end FROM dc.counsel_request WHERE status_code IN ('REQ','CONFIRMED') AND slot_date>=%s AND slot_date<%s",(startDate,startDate+timedelta(days=days))).fetchall()
     # 날짜별 예외(0036) — 범위 쿼리 1번을 (담당자, 날짜) 로 나눠 둔다. 구간 없는 머리 = 그날 휴무(빈 목록).

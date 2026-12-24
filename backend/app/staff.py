@@ -25,12 +25,19 @@ def departments(user=Depends(principal, scope='function'), conn=Depends(connecti
 
 
 def public_professors(conn):
+    # 교수 = 학사 밖 데모·고정 계정(조직 배정 학과) + 학사 재직 교원 전원(로그인 전 포함, 학사 소속 학과).
+    # 상담사 권한을 받은 교원은 상담사로 들어오므로 뺀다. 저장한 상담 설정(counselAccept 등)은 dc.staff 에서 읽는다.
     rows = conn.execute(f'''WITH active_org AS ({ACTIVE_PROFESSOR_ORGS})
       SELECT s.intg_uid,p.alias,p.name,s.profile,
       o.college_name AS college_name,o.dept_name AS dept_name
       FROM dc.staff s JOIN dc.person p USING(intg_uid)
-      LEFT JOIN active_org o ON o.staff_uid=s.intg_uid WHERE s.role_code='professor'
-      ORDER BY college_name,dept_name,p.alias''').fetchall()
+      LEFT JOIN active_org o ON o.staff_uid=s.intg_uid
+      WHERE s.role_code='professor' AND p.source IS DISTINCT FROM 'academic'
+      UNION ALL
+      SELECT a.intg_uid,a.emp_no,a.name,COALESCE(s.profile,'{{}}'::jsonb),a.college_name,a.dept_name
+      FROM dc.academic_staff a LEFT JOIN dc.staff s ON s.intg_uid=a.intg_uid
+      WHERE a.user_ty_cd='0002' AND COALESCE(s.role_code,'professor')='professor'
+      ORDER BY college_name,dept_name,alias''').fetchall()
     grouped = {}
     for row in rows:
         college = row['college_name'] or '소속 미등록'

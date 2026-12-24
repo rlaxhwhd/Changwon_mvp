@@ -35,7 +35,8 @@ type Editor =
   | { mode: 'weekday'; selected: WeekdayKey[] }
   | { mode: 'date'; dates: string[]; selected: string[] }
 
-export default function SettingsAvailability() {
+// embedded — 교수 「상담 설정」(/professor/counsel/settings) 안에 같은 화면을 넣을 때 페이지 제목을 뺀다.
+export default function SettingsAvailability({ embedded = false }: { embedded?: boolean }) {
   const counselorId = getActiveCounselorId()
   // 저장하면 스토어(PUT 응답)가 바뀐다 — 새로고침 없이 다시 그리기만 한다.
   const [, setRevision] = useState(0)
@@ -49,12 +50,12 @@ export default function SettingsAvailability() {
   const futureDates = dates.filter(date => date >= today)
 
   return (
-    <div className="admin-page sched-page">
-      <header className="admin-page-head">
+    <div className={embedded ? 'sched-page' : 'admin-page sched-page'}>
+      {!embedded && <header className="admin-page-head">
         <div>
           <PageTitle>가능 시간대</PageTitle>
         </div>
-      </header>
+      </header>}
 
       <section className="admin-card">
         <div className="admin-card-head">

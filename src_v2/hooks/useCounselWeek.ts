@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { COUNSEL_SLOTS_EVENT, loadPublicSlots, loadedSlotWeek } from '../../shared/counselOperationsStore'
+import { COUNSEL_SLOTS_EVENT, loadPublicSlots, loadedSlotStaff, loadedSlotWeek } from '../../shared/counselOperationsStore'
 import { getCounselWeek } from '../lib/counselCalendar'
 
 // ─────────────────────────────────────────────────────────────────────────
@@ -8,7 +8,8 @@ import { getCounselWeek } from '../lib/counselCalendar'
 // 주를 바꾸면 그 주의 공개 슬롯을 서버에서 다시 읽는다(GET /counsel-slots).
 // ─────────────────────────────────────────────────────────────────────────
 
-export function useCounselWeek() {
+// staffId — 교수 화면은 고른 교수 한 명의 슬롯만 읽는다('' = 진로·심리 상담사 전원).
+export function useCounselWeek(staffId = '') {
   const [offset, setOffset] = useState(0)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
@@ -28,14 +29,14 @@ export function useCounselWeek() {
 
   useEffect(() => {
     // 라우트 로더가 이번 주를 이미 읽어 두었다 — 같은 주면 다시 부르지 않는다.
-    if (loadedSlotWeek() === start) return
+    if (loadedSlotWeek() === start && loadedSlotStaff() === staffId) return
     let alive = true
     setLoading(true); setError('')
-    loadPublicSlots(start)
+    loadPublicSlots(start, staffId)
       .catch(cause => { if (alive) setError(cause instanceof Error ? cause.message : '상담 가능 시간을 불러오지 못했습니다.') })
       .finally(() => { if (alive) setLoading(false) })
     return () => { alive = false }
-  }, [start])
+  }, [start, staffId])
 
   return {
     days,

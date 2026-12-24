@@ -46,12 +46,29 @@ def sync(conn, row) -> str:
                'collegeName': row['college_name'] or '', 'email': row['email'] or ''}
     # dc.person 은 앱이 직접 고치지 못한다 — 학사 교직원 행만 맞추는 소유자 권한 함수(230).
     conn.execute('SELECT dc.sync_academic_staff_person(%s,%s,%s)', (row['intg_uid'], row['name'], Jsonb(profile)))
+    # 학사 키만 덮고 교수가 저장한 상담 설정(counselAccept·officeHours·intro)은 남긴다 — 통째로 바꾸면 로그인마다 지워진다.
     conn.execute('''INSERT INTO dc.staff(intg_uid,role_code,profile) VALUES(%s,%s,%s)
-      ON CONFLICT(intg_uid) DO UPDATE SET role_code=excluded.role_code,profile=excluded.profile,version=dc.staff.version+1
-      WHERE (dc.staff.role_code,dc.staff.profile) IS DISTINCT FROM (excluded.role_code,excluded.profile)
+      ON CONFLICT(intg_uid) DO UPDATE SET role_code=excluded.role_code,profile=dc.staff.profile||excluded.profile,version=dc.staff.version+1
+      WHERE (dc.staff.role_code,dc.staff.profile) IS DISTINCT FROM (excluded.role_code,dc.staff.profile||excluded.profile)
         AND EXISTS (SELECT 1 FROM dc.person p WHERE p.intg_uid=excluded.intg_uid AND p.source='academic')''',
       (row['intg_uid'], role, Jsonb(profile)))
     return role
+
+
+STAFF_ROW = 'SELECT s.*,p.alias,p.name FROM dc.staff s JOIN dc.person p USING(intg_uid) WHERE p.alias=%s OR p.intg_uid=%s'
+
+
+def ensure(conn, identity: str):
+    """드림캐치 교직원 행을 돌려준다. 로그인 전 학사 재직 교직원(사번·uid)이면 지금 만든다.
+    학생의 교수상담 신청·조교의 전담교수 배정처럼 상대가 아직 로그인하지 않았을 수 있는 곳에서 쓴다."""
+    row = conn.execute(STAFF_ROW, (identity, identity)).fetchone()
+    if row:
+        return row
+    academic = academic_staff(conn, emp_no=identity) or academic_staff(conn, uid=identity)
+    if not academic:
+        return None
+    sync(conn, academic)
+    return conn.execute(STAFF_ROW, (academic['intg_uid'], academic['intg_uid'])).fetchone()
 
 
 def resync(conn, uid: str):

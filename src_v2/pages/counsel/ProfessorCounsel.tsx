@@ -47,8 +47,6 @@ export default function ProfessorCounsel() {
 function ProfessorCounselForm({ professorGroups }: { professorGroups: DepartmentGroup[] }) {
   const mobileSlots = useSlotPicker()
   // 보고 있는 주(월~금) — 주를 넘기면 그 주의 슬롯을 다시 읽는다.
-  const week = useCounselWeek()
-  const days = week.days
   const defaultSelection = findDefaultSelection(getActiveStudent().major, professorGroups)
   const [selectedGroupName, setSelectedGroupName] = useState(defaultSelection.groupName)
   const selectedGroup = professorGroups.find(group => group.name === selectedGroupName) ?? professorGroups[0]
@@ -56,6 +54,10 @@ function ProfessorCounselForm({ professorGroups }: { professorGroups: Department
   const [selectedDivision, setSelectedDivision] = useState(defaultSelection.division)
   const professors = selectedGroup.divisions[selectedDivision] ?? selectedGroup.divisions[divisionNames[0]]
   const [selectedProfessorId, setSelectedProfessorId] = useState(professors[0].id)
+  const currentProfessorId = (professors.find(professor => professor.id === selectedProfessorId) ?? professors[0]).id
+  // 고른 교수 한 명의 슬롯만 읽는다 — 교수를 바꾸면 다시 읽는다.
+  const week = useCounselWeek(currentProfessorId)
+  const days = week.days
   const [mode, setMode] = useState<CounselMode>('online')
   const [selectedSlot, setSelectedSlot] = useState<SelectedSlot | null>({
     day: days[2],
