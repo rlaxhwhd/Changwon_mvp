@@ -141,6 +141,10 @@ def test_plain_employee_needs_an_admin_grant(client):
     """직원(0003)은 막힌다 — 관리자가 상담사를 부여하면 들어오고, 회수하면 로그인·API 모두 막힌다."""
     from test_access_control import ADMIN
     uid, emp, _ = academic_staff('0003', with_dept=False)
+    part = 'T' + emp[-3:]
+    with pool.connection() as conn:
+        conn.execute("INSERT INTO academic.dc_v_part_inf(part_code,part_name) VALUES(%s,'취업전략센터')", (part,))
+        conn.execute('UPDATE academic.dc_v_usr_inf SET partid=%s WHERE intg_uid=%s', (part, uid))
     denied = login(client, emp)
     assert denied.status_code == 403 and '권한' in denied.json()['detail']
     # 로그인한 적 없어도 권한관리에서 찾고 부여할 수 있다.
@@ -149,6 +153,9 @@ def test_plain_employee_needs_an_admin_grant(client):
     url = f'/api/v1/system/auth-users/{uid}/roles/career'
     assert client.put(url, headers=ADMIN, json={'reason': '진로상담 담당'}).status_code == 200
     assert login(client, emp).json()['role'] == 'career'
+    # 직원은 학과가 없다 — 상담사 관리의 소속에는 학사 부서명이 나온다.
+    counselors = client.get('/api/v1/counselor-profiles', headers=ADMIN).json()
+    assert next(c for c in counselors if c['id'] == emp)['dept'] == '취업전략센터'
     assert client.post(f'{url}/revoke', headers=ADMIN, json={'reason': '담당 종료'}).status_code == 200
     assert login(client, emp).status_code == 403
     assert client.get('/api/v1/metadata', headers={**token_headers(), 'X-DC-Identity': emp}).status_code == 403

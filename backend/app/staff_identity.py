@@ -41,8 +41,14 @@ def resolve_role(conn, uid: str, user_ty_cd: str) -> str:
 def sync(conn, row) -> str:
     """학사 행으로 person·staff 를 만들거나 맞춘다. 정해진 역할을 돌려준다."""
     role = resolve_role(conn, row['intg_uid'], row['user_ty_cd'])
-    profile = {'id': row['emp_no'], 'empNo': row['emp_no'], 'name': row['name'], 'role': role,
-               'roleLabel': ROLE_LABEL[role], 'title': ROLE_LABEL[role], 'dept': row['dept_name'] or '',
+    dept = row['dept_name'] or ''
+    if not dept and row['user_ty_cd'] == '0003':
+        # 직원은 학과가 없고 부서·기관에 속한다. 교수·조교의 dept 는 학과 이름으로 쓰이므로 부서명을 넣지 않는다.
+        org = conn.execute('SELECT orgz_nm FROM dc.academic_people WHERE intg_uid=%s AND emp_no=%s LIMIT 1',
+                           (row['intg_uid'], row['emp_no'])).fetchone()
+        dept = (org and org['orgz_nm']) or ''
+    profile ={'id': row['emp_no'], 'empNo': row['emp_no'], 'name': row['name'], 'role': role,
+               'roleLabel': ROLE_LABEL[role], 'title': ROLE_LABEL[role], 'dept': dept,
                'collegeName': row['college_name'] or '', 'email': row['email'] or ''}
     # dc.person 은 앱이 직접 고치지 못한다 — 학사 교직원 행만 맞추는 소유자 권한 함수(230).
     conn.execute('SELECT dc.sync_academic_staff_person(%s,%s,%s)', (row['intg_uid'], row['name'], Jsonb(profile)))
