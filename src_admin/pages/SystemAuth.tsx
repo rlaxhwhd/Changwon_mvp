@@ -3,6 +3,7 @@
 // 여기서 사람에게 부여·회수하는 역할(시스템관리자 등). 부여·회수·기간 변경은 권한변경이력에 남는다.
 import { useState, type FormEvent } from 'react'
 import { api, queryString } from '../../shared/api'
+import { loadCounselorProfiles } from '../../shared/counselOperationsStore'
 import { loadMetadata } from '../../shared/metadataStore'
 import MenuVisibility from './MenuVisibility'
 import AdminPager from '../components/AdminPager'
@@ -13,7 +14,7 @@ type Page<T> = { items: T[]; totalCount: number; page: number; pageSize: number 
 const EMPTY: Page<never> = { items: [], totalCount: 0, page: 1, pageSize: 20 }
 type Group = { role_code: string; label: string; description: string | null; base_group: boolean; members: number }
 type Member = { person_uid: string; name: string; alias: string; emp_no: string | null; valid_from: string | null; valid_to: string | null; active: boolean }
-type Staff = { intg_uid: string | null;role_code: string; alias: string; name: string }
+type Staff = { intg_uid: string | null; role_code: string; alias: string; name: string }
 type PickedStaff = Staff & { intg_uid: string }
 type Grant = { role_code: string; label: string; valid_from: string | null; valid_to: string | null; active: boolean }
 type PersonRoles = { person: { intg_uid: string; name: string; alias: string; base_role: string; emp_no: string | null }; grants: Grant[] }
@@ -27,12 +28,11 @@ function lastDay(validTo: string | null) {
   return `${end.toLocaleDateString('sv-SE', { timeZone: 'Asia/Seoul' })}까지`
 }
 
-/** 부여·기간 변경·회수 한 건 — 부여는 바로 저장되고, 회수만 사유를 받는다(2026-12-24 사용자 확정). */
+/** 부여·기간 변경·회수 한 건 — 사유 없이 바로 저장한다(2026-12-24 사용자 확정). */
 function GrantForm({ personUid, personName, role, mode, onDone, onCancel }: {
   personUid: string; personName: string; role: { role_code: string; label: string }; mode: 'grant' | 'revoke'
   onDone: () => void; onCancel: () => void
 }) {
-  const [reason, setReason] = useState('')
   const [validTo, setValidTo] = useState('')
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
@@ -43,8 +43,9 @@ function GrantForm({ personUid, personName, role, mode, onDone, onCancel }: {
     try {
       const base = `/system/auth-users/${encodeURIComponent(personUid)}/roles/${encodeURIComponent(role.role_code)}`
       if (mode === 'grant') await api(base, { method: 'PUT', body: JSON.stringify({ validTo: validTo || null }) })
-      else await api(`${base}/revoke`, { method: 'POST', body: JSON.stringify({ reason }) })
-      await loadMetadata()
+      else await api(`${base}/revoke`, { method: 'POST', body: '{}' })
+      // 상담사 권한이 바뀌면 여러 화면이 함께 쓰는 상담사 목록도 바뀐다.
+      await Promise.all([loadMetadata(), loadCounselorProfiles()])
       onDone()
     } catch (err) { setError(err instanceof Error ? err.message : '저장에 실패했습니다.') }
     finally { setSaving(false) }
@@ -55,10 +56,7 @@ function GrantForm({ personUid, personName, role, mode, onDone, onCancel }: {
       <input type="date" min={todayKst()} value={validTo} onChange={e => setValidTo(e.target.value)} />
       <small>비우면 회수할 때까지</small>
     </label>}
-    {mode === 'revoke' && <label className="sa-field sa-grow"><span>사유</span>
-      <input required maxLength={1000} value={reason} placeholder="예: 담당 업무 종료" onChange={e => setReason(e.target.value)} />
-    </label>}
-    <button className="admin-btn admin-btn-primary" type="submit" disabled={saving || (mode === 'revoke' && !reason.trim())}>{saving ? '저장 중…' : mode === 'grant' ? '부여' : '회수'}</button>
+    <button className="admin-btn admin-btn-primary" type="submit" disabled={saving}>{saving ? '저장 중…' : mode === 'grant' ? '부여' : '회수'}</button>
     <button className="admin-btn admin-btn-ghost" type="button" onClick={onCancel} disabled={saving}>취소</button>
     {error && <p role="alert">{error}</p>}
   </form>

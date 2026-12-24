@@ -38,13 +38,13 @@ def test_admin_role_grant_makes_counselor_switchable_and_is_audited(client):
         members = client.get('/api/v1/system/auth-groups/AUTH0006/members', headers=ADMIN).json()
         assert any(m['person_uid'] == counselor and m['active'] for m in members['items'])
     finally:
-        revoked = client.post(f'{url}/revoke', headers=ADMIN, json={'reason': '담당 종료'})
+        revoked = client.post(f'{url}/revoke', headers=ADMIN, json={})  # 회수도 사유 없이 바로 된다
         assert revoked.status_code == 200, revoked.text
     assert client.get('/api/v1/metadata', headers=headers('career_kim')).json()['administrator'] is False
     assert client.post(f'{url}/revoke', headers=ADMIN, json={'reason': '두 번'}).status_code == 409
     events = client.get('/api/v1/system/auth-events', headers=ADMIN, params={'q': 'career_kim'}).json()['items']
     assert [e['action'] for e in events[:3]] == ['REVOKE', 'EXTEND', 'GRANT']
-    assert [e['reason'] for e in events[:3]] == ['담당 종료', '기간 지정', '']
+    assert [e['reason'] for e in events[:3]] == ['', '기간 지정', '']
 
 
 def test_own_admin_role_cannot_be_revoked(client):

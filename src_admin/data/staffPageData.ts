@@ -1,7 +1,7 @@
 import { loadPrograms } from '../../shared/programStore'
 import { jobCapability, loadApplications, loadCapability, loadPostings } from '../../shared/jobStore'
 import { loadRoadmapCapability, loadRoadmapRequests, roadmapCapability } from '../../shared/roadmapStore'
-import { loadGroups, loadSchedule } from '../../shared/counselOperationsStore'
+import { loadCounselorProfiles, loadGroups, loadSchedule } from '../../shared/counselOperationsStore'
 import { loadCounselEvents } from '../../shared/communicationsStore'
 import { loadDepartments } from '../../shared/departmentStore'
 import { loadActiveStaffDetail, loadProfessorGroups } from '../../shared/staffDirectoryStore'
@@ -27,6 +27,8 @@ const resources = {
   roadmapRequests: async () => { await loadRoadmapCapability(); if (roadmapCapability().canManageRequests) await loadRoadmapRequests() },
   counselEvents: () => loadCounselEvents(),
   departments: loadDepartments,
+  // 부팅 때도 받지만, 그 뒤에 부여·회수된 상담사가 보이도록 상담사 관리 화면은 열 때마다 다시 읽는다.
+  counselors: loadCounselorProfiles,
   professorGroups: loadProfessorGroups,
   staffDetail: () => loadActiveStaffDetail(getActiveUser().id),
   roster: () => loadStudentRoster(departments()),

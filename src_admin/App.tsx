@@ -189,7 +189,7 @@ const router = createBrowserRouter(
                 { path: '/members/companies', element: <CompanyMembers /> },
                 { path: '/notices', element: <SystemManagement key="notices" tab="notices" /> },
                 { path: '/forecast', element: <EmploymentForecast /> },
-                { path: '/counsel-mgmt/counselors', element: <CounselorDirectory /> },
+                { path: '/counsel-mgmt/counselors', loader: staffPageLoader(['admin', 'career', 'psych', 'professor', 'assistant'], 'counselors'), element: <CounselorDirectory /> },
                 { path: '/counsel-mgmt/satisfaction', element: <CounselSatisfaction /> },
                 { path: '/system/qualifications', element: <QualificationManagement /> },
                 { path: '/system/popups', element: <PortalContent /> },
