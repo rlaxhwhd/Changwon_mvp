@@ -1,5 +1,30 @@
 # 로컬 개발과 CentOS 배포
 
+## 2026-12-24 상담 만족도 진행 중 결과 공개·기간 연장 배포
+
+- 사용자 요청으로 `origin/dev`의 `88f3116e36a661b2b9f2424d5448dd397ee3a3f3`까지 동결하여
+  웹·API `survey-results-20261224`를 서버에 배포했다. 이전 웹·API는 `counselor-dept-20261224`다.
+  DB는236 그대로이며 새 SQL·데이터 이관은 없다. RAG·모델·비밀·03:30 야간 복제 설정도 유지했다.
+- 변경: 상담 만족도는 진행 중에도 응답1명부터 결과 공개, 공개 후 기간 변경 허용,
+  단건 결과의 일관된 잠금 조회·KPI 단일 SQL 집계, 누적 관리자 UI 및 상담사 매뉴얼 문서 수정.
+  `.ai/handoff-db/0236-counsel-survey/architecture-review.md`의 최신 Astra 승인 기록을 확인했다.
+  관련 격리 DB 회귀18개가 통과했고 검증 DB는 종료 시 삭제됐다.
+- 공통 `scripts/deploy/release.py`의 빌드·로컬 구조 확인·서버 사전 점검·전송·교체·최종 검증 모두 통과.
+  API104파일·SQL236개의 원본/원장/로컬·서버 구조, 서비스 건강 상태,
+  실제 Plus HTML/라우트 및 compose·cron·비밀 설정 보존을 확인했다.
+- 로컬 API가 동결 소스와 일치하는 것을 확인하고 검증된 웹 이미지를 태그한 뒤,
+  DB 백업 포함 `npm run docker:up -- --no-build`로 정상 반영했다.
+  백업: `_workspace/db-backups/local-before-migrate-20261224084457747.dump`.
+  보관 규칙에 따라 오래된 자료2113개를 D의 SHA검증 ZIP으로 옮겼다.
+- EgoLite에서 로컬과 서버 `/admin/counsel/satisfaction` 화면·목록 API200을 확인했다.
+  서버의 기존 진행 중 조사를 조회해 결과 API200, 점수 및4개 영역 반환,
+  과거 `published`·`minResponses` 필드 제거와 기간 수정 버튼 표시를 확인했다.
+  조회 시 응답2건이었으며 응답1건 공개·기간 변경은 격리 회귀로 검증했다.
+  운영 조사 생성·응답 제출·기간 변경은 실행하지 않았다. 측정은 단건 기능 확인이며 성능 개선을 뜻하지 않는다.
+- 묶음: `_workspace/deploy-survey-results-20261224`, 서버 `/opt/dreamcatch/ai/survey-results-20261224`.
+  서버의 `compose.before`와 이전 이미지를 복구 근거로 보존한다.
+  Atlas 도구 미제공으로 공유 기억 조회·저장은 미수행이다.
+
 ## 2026-12-24 권한 관리·상담사 소속 표시 추가 배포
 
 - 사용자 요청으로 `2a8c196`까지 먼저 `auth-refresh-20261224` 웹·API를 배포했다.
