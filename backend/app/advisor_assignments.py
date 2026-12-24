@@ -223,6 +223,58 @@ def counsel_status(request:Request,tab:str='all',q:str=Query('',max_length=200),
     return {'items':[dict(row) for row in rows],'totalCount':total,'page':page,'pageSize':pageSize}
 
 
+@router.get('/professor-stats')
+def professor_stats(deptCode:str|None=Query(None,max_length=20),professorId:str|None=Query(None,max_length=100),
+                    dateFrom:date|None=None,dateTo:date|None=None,
+                    page:int=Query(1,ge=1),pageSize:int=Query(20,ge=1,le=2000),
+                    user=Depends(principal,scope='function'),conn=Depends(connection,scope='function')):
+    """조교 「전담교수 상담실적」(현행 CoAs020L) — 담당 학과 교수 전원의 교수상담 실적.
+    현행처럼 지도학생 여부와 무관하게 그 교수의 교수상담 전체를 센다. 온라인·오프라인 = 완료(DONE),
+    미참여 = 신청 상태로 남은 건(현행 STATUS='0001' → REQ·CONFIRMED). 기간은 상담일(없으면 신청일).
+    학과 범위는 세션의 담당 학과(코드)만 — 현행의 HAKBU_CD 파라미터 신뢰(S8)를 되풀이하지 않는다."""
+    if staff_role(conn,user)!='assistant':
+        fail(403,'OUT_OF_SCOPE','조교만 전담교수 상담실적을 조회할 수 있습니다.')
+    departments=conn.execute('''SELECT DISTINCT d.dept_code AS code,d.dept_name AS name,d.college_name AS college
+      FROM dc.department_academic_grant g JOIN dc.department d ON d.dept_code=g.dept_code
+      WHERE g.staff_uid=%s ORDER BY d.dept_name,d.dept_code''',(user['intg_uid'],)).fetchall()
+    codes=[d['code'] for d in departments]
+    if deptCode:
+        if deptCode not in codes: fail(403,'OUT_OF_SCOPE','담당 학과만 조회할 수 있습니다.')
+        codes=[deptCode]
+    # 교수 = 학사 재직 교원(학사 소속 학과) + 학사 밖 데모·고정 계정(학과 배정). 상담사 권한을 받은 교원은 뺀다.
+    professors=f'''prof AS MATERIALIZED (
+      SELECT a.intg_uid,a.emp_no AS alias,a.name,a.college_name,a.dept_name
+      FROM dc.academic_staff a LEFT JOIN dc.staff s ON s.intg_uid=a.intg_uid
+      WHERE a.user_ty_cd='0002' AND a.dept_code=ANY(%(codes)s) AND COALESCE(s.role_code,'professor')='professor'
+      UNION
+      SELECT g.staff_uid,p.alias,p.name,d.college_name,d.dept_name
+      FROM dc.department_academic_grant g JOIN dc.staff s ON s.intg_uid=g.staff_uid AND s.role_code='professor'
+      JOIN dc.person p ON p.intg_uid=g.staff_uid AND p.source IS DISTINCT FROM 'academic'
+      JOIN dc.department d ON d.dept_code=g.dept_code WHERE g.dept_code=ANY(%(codes)s))'''
+    values={'codes':codes,'from':dateFrom,'to':dateTo,'prof':professorId,'limit':pageSize,'offset':(page-1)*pageSize}
+    rows=conn.execute(f'''WITH {professors}, counts AS (
+      SELECT r.counselor_uid,
+        count(*) FILTER(WHERE r.status_code='DONE' AND r.method_code='ONLINE') AS online,
+        count(*) FILTER(WHERE r.status_code='DONE' AND r.method_code='OFFLINE') AS offline,
+        count(*) FILTER(WHERE r.status_code IN ('REQ','CONFIRMED')) AS absent
+      FROM dc.counsel_request r
+      WHERE r.legacy_type='교수' AND r.counselor_uid IN (SELECT intg_uid FROM prof)
+        AND (%(from)s::date IS NULL OR COALESCE(r.slot_date,r.requested_at::date)>=%(from)s::date)
+        AND (%(to)s::date IS NULL OR COALESCE(r.slot_date,r.requested_at::date)<=%(to)s::date)
+      GROUP BY r.counselor_uid)
+      SELECT count(*) OVER() AS total,p.alias,p.name,p.college_name,p.dept_name,
+        COALESCE(c.online,0)::int AS online,COALESCE(c.offline,0)::int AS offline,COALESCE(c.absent,0)::int AS absent
+      FROM prof p LEFT JOIN counts c ON c.counselor_uid=p.intg_uid
+      WHERE %(prof)s::text IS NULL OR p.alias=%(prof)s::text
+      ORDER BY p.college_name,p.dept_name,p.name,p.alias LIMIT %(limit)s OFFSET %(offset)s''',values).fetchall()
+    options=conn.execute(f'WITH {professors} SELECT alias AS id,name FROM prof ORDER BY name,alias',values).fetchall()
+    return {'departments':[dict(d) for d in departments],'professors':[dict(o) for o in options],
+            'items':[{'professorId':r['alias'],'professorName':r['name'],'college':r['college_name'] or '',
+                      'dept':r['dept_name'] or '','online':r['online'],'offline':r['offline'],
+                      'total':r['online']+r['offline'],'absent':r['absent']} for r in rows],
+            'totalCount':rows[0]['total'] if rows else 0,'page':page,'pageSize':pageSize}
+
+
 class AssignBody(BaseModel):
     studentId:str
     professorId:str

@@ -1,6 +1,7 @@
 import { studentDisplayName } from '../../shared/studentDisplayName'
 import PageNumbers from '../../shared/components/PageNumbers'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { downloadXlsx } from '../../shared/xlsx'
 import {
   LuChevronLeft,
   LuChevronRight,
@@ -13,12 +14,11 @@ import { PageTitle } from '../components/PageCrumb'
 import type { Assistant } from '../data/assistants'
 import {
   getAdviseeTabCounts,
-  getProfessorFilterOptions,
-  getProfessorStats,
   queryAdviseeCounselStatus,
+  queryProfessorCounselStats,
   sendNudge,
 } from '../data/profCounselRecords'
-import type { AdviseeTab } from '../data/profCounselRecords'
+import type { AdviseeTab, ProfessorCounselStats } from '../data/profCounselRecords'
 import { totalPages } from '../data/query'
 import { PROF_COUNSEL_CATEGORIES } from '../data/schema/profCounselRecord'
 import { getActiveUser } from '../data/staff'
@@ -40,16 +40,11 @@ export default function AssistantAdvisorRecords() {
   const [tab, setTab] = useState<AdviseeTab>('all')
   const [query, setQuery] = useState('')
   const [status, setStatus] = useState('재학')
-  const [dept, setDept] = useState(ALL)
-  const [professorId, setProfessorId] = useState('')
   const [page, setPage] = useState(1)
-  // 조교는 여러 학과를 겸할 수 있다(현행 FU_ASS_DEPT는 학과별 다건 배정).
-  // 학과·교수 선택은 필터가 아니라 조회 범위이므로 로더에 스코프로 넘긴다.
-  const scope = dept === ALL ? departments : [dept]
+  // 학생별 현황(전담 배정 학생)은 조교 담당 학과 전체 범위로 본다.
+  const scope = departments
   const options = getRosterFilterOptions(scope)
-  const professorOptions = getProfessorFilterOptions(scope)
-  const stats = getProfessorStats(scope, professorId || undefined)
-  const tabs = getAdviseeTabCounts(scope, professorId || undefined)
+  const tabs = getAdviseeTabCounts(scope)
   const { data: result, isLoading, refetch } = useListData(
     queryAdviseeCounselStatus,
     {
@@ -58,89 +53,19 @@ export default function AssistantAdvisorRecords() {
       q: query,
       departments: scope,
       tab,
-      filters: {
-        status: status === ALL ? undefined : status,
-        professorId: professorId || undefined,
-      },
+      filters: { status: status === ALL ? undefined : status },
     },
   )
-  // 학과를 바꾸면 이전 학과의 교수 선택이 남지 않게 초기화한다.
-  const changeDept = (value: string) => {
-    setDept(value)
-    setProfessorId('')
-    setPage(1)
-  }
   const pages = totalPages(result)
   const start = (result.page - 1) * PAGE_SIZE
 
   return (
     <div className="admin-page">
       <header className="admin-page-head">
-        <div>
-          <PageTitle>전담교수 상담 실적</PageTitle>
-          <p className="admin-page-meta">
-            {scope.join(' · ')} · 배정 학생 {tabs.all}명 기준
-          </p>
-        </div>
+        <div><PageTitle>전담교수 상담실적</PageTitle></div>
       </header>
 
-      <div className="admin-card-head"><h2>교수상담 통계</h2></div>
-      <div className="admin-filterbar">
-        <label className="admin-select">
-          <span>학과</span>
-          <select value={dept} onChange={event => changeDept(event.target.value)}>
-            <option value={ALL}>{ALL}</option>
-            {departments.map(item => <option key={item} value={item}>{item}</option>)}
-          </select>
-        </label>
-        <label className="admin-select">
-          <span>교수</span>
-          <select
-            value={professorId}
-            onChange={event => { setProfessorId(event.target.value); setPage(1) }}
-          >
-            <option value="">{ALL}</option>
-            {professorOptions.map(item => (
-              <option key={item.id} value={item.id}>{item.name}</option>
-            ))}
-          </select>
-        </label>
-      </div>
-      <section className="admin-card">
-        {stats.length === 0 ? (
-          <EmptyState
-            icon={LuFrown}
-            message="배정된 전담교수가 없습니다. 배정 현황에서 먼저 배정하세요."
-          />
-        ) : (
-          <div className="admin-roster admin-profstat-roster">
-            <div className="admin-roster-head">
-              <span>교수</span><span>단과대학</span><span>학과</span><span>배정 학생 수</span>
-              <span>온라인</span><span>오프라인</span><span>계</span>
-              <span>미참여</span><span>최근 상담일</span>
-            </div>
-            {stats.map(row => (
-              <div className="admin-roster-row" key={row.professorId}>
-                <span className="admin-roster-cell">
-                  <strong className="admin-advisor-name">{row.professorName}</strong>
-                  <small>{row.professorMajor}</small>
-                </span>
-                <span className="admin-roster-cell">{row.college}</span>
-                <span className="admin-roster-cell">{row.dept}</span>
-                <span className="admin-roster-cell">{row.adviseeCount}명</span>
-                <span className="admin-roster-cell">{row.onlineCount}건</span>
-                <span className="admin-roster-cell">{row.offlineCount}건</span>
-                <span className="admin-roster-cell"><strong>{row.recordCount}건</strong></span>
-                <span className="admin-roster-cell">{row.noneCount}명</span>
-                <span className="admin-roster-cell">
-                  {formatDate(row.lastDate)}
-                  {!row.lastDate && <small>기록 없음</small>}
-                </span>
-              </div>
-            ))}
-          </div>
-        )}
-      </section>
+      <ProfessorStatsSection />
 
       <div className="admin-card-head"><h2>학생별 현황</h2></div>
       <div className="admin-tabs" role="tablist">
@@ -280,4 +205,103 @@ export default function AssistantAdvisorRecords() {
       </section>
     </div>
   )
+}
+
+const STAT_PAGE_SIZE = 10
+const EMPTY_STATS: ProfessorCounselStats = { items: [], totalCount: 0, page: 1, pageSize: STAT_PAGE_SIZE, departments: [], professors: [] }
+type StatFilter = { deptCode: string; professorId: string; dateFrom: string; dateTo: string }
+const NO_FILTER: StatFilter = { deptCode: '', professorId: '', dateFrom: '', dateTo: '' }
+const filterParams = (filter: StatFilter) => ({
+  deptCode: filter.deptCode || undefined, professorId: filter.professorId || undefined,
+  dateFrom: filter.dateFrom || undefined, dateTo: filter.dateTo || undefined,
+})
+
+/** 현행 「전담교수 상담실적」(CoAs020L) — 담당 학과 교수 전원의 교수상담 실적. 조건은 「검색」을 눌러야 적용된다. */
+function ProfessorStatsSection() {
+  const [draft, setDraft] = useState<StatFilter>(NO_FILTER)
+  const [applied, setApplied] = useState<StatFilter>(NO_FILTER)
+  const [page, setPage] = useState(1)
+  const [data, setData] = useState<ProfessorCounselStats>(EMPTY_STATS)
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
+  const [downloading, setDownloading] = useState(false)
+  useEffect(() => {
+    let alive = true
+    setLoading(true); setError('')
+    queryProfessorCounselStats({ ...filterParams(applied), page, pageSize: STAT_PAGE_SIZE })
+      .then(result => { if (alive) setData(result) })
+      .catch(reason => { if (alive) setError(reason instanceof Error ? reason.message : '상담실적을 불러오지 못했습니다.') })
+      .finally(() => { if (alive) setLoading(false) })
+    return () => { alive = false }
+  }, [applied, page])
+  const pages = Math.max(1, Math.ceil(data.totalCount / STAT_PAGE_SIZE))
+  const search = () => { setApplied(draft); setPage(1) }
+  const download = async () => {
+    setDownloading(true); setError('')
+    try {
+      const all = await queryProfessorCounselStats({ ...filterParams(applied), page: 1, pageSize: 2000 })
+      downloadXlsx('전담교수_상담실적', [
+        ['단과대학', '학과', '교수명', '온라인', '오프라인', '계', '미참여'],
+        ...all.items.map(row => [row.college, row.dept, row.professorName, row.online, row.offline, row.total, row.absent]),
+      ], '상담실적')
+    } catch (reason) { setError(reason instanceof Error ? reason.message : '내려받지 못했습니다.') }
+    finally { setDownloading(false) }
+  }
+  return <>
+    <div className="admin-filterbar">
+      <label className="admin-field-inline"><span>기간검색</span>
+        <input type="date" value={draft.dateFrom} max={draft.dateTo || undefined} aria-label="시작일"
+          onChange={event => setDraft(current => ({ ...current, dateFrom: event.target.value }))} />
+        ~
+        <input type="date" value={draft.dateTo} min={draft.dateFrom || undefined} aria-label="종료일"
+          onChange={event => setDraft(current => ({ ...current, dateTo: event.target.value }))} />
+      </label>
+      <label className="admin-select">
+        <span>학과</span>
+        <select value={draft.deptCode} onChange={event => setDraft(current => ({ ...current, deptCode: event.target.value, professorId: '' }))}>
+          <option value="">{ALL}</option>
+          {data.departments.map(item => <option key={item.code} value={item.code}>{item.name}</option>)}
+        </select>
+      </label>
+      <label className="admin-select">
+        <span>교수</span>
+        <select value={draft.professorId} onChange={event => setDraft(current => ({ ...current, professorId: event.target.value }))}>
+          <option value="">{ALL}</option>
+          {(draft.deptCode === applied.deptCode ? data.professors : []).map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
+        </select>
+      </label>
+      <button type="button" className="admin-btn admin-btn-primary" onClick={search}><LuSearch /> 검색</button>
+    </div>
+    <div className="admin-toolbar">
+      <span className="admin-toolbar-count">총 {data.totalCount}명{loading && <LuLoaderCircle className="admin-spin" />}</span>
+      <button type="button" className="admin-btn admin-btn-ghost sm" disabled={downloading || !data.totalCount} onClick={() => { void download() }}>
+        {downloading ? '내려받는 중…' : '현황 다운로드'}
+      </button>
+    </div>
+    {error && <p role="alert" className="admin-form-hint-warn">{error}</p>}
+    <p className="admin-field-hint">온라인·오프라인은 완료된 상담, 미참여는 아직 대기·확정 상태로 남은 신청입니다(기간 = 상담일, 없으면 신청일).</p>
+    <section className="admin-card">
+      {!loading && data.items.length === 0 ? (
+        <EmptyState icon={LuFrown} message="담당 학과에 조건에 맞는 교수가 없습니다." />
+      ) : (
+        <table className="dc-list-table">
+          <thead>
+            <tr><th rowSpan={2}>단과대학</th><th rowSpan={2}>학과</th><th rowSpan={2}>교수명</th><th colSpan={4}>상담실적</th></tr>
+            <tr><th>온라인</th><th>오프라인</th><th>계</th><th>미참여</th></tr>
+          </thead>
+          <tbody>{data.items.map(row => <tr key={row.professorId}>
+            <td>{row.college}</td><td>{row.dept}</td><td>{row.professorName}</td>
+            <td>{row.online}</td><td>{row.offline}</td><td><strong>{row.total}</strong></td><td>{row.absent}</td>
+          </tr>)}</tbody>
+        </table>
+      )}
+      {pages > 1 && (
+        <div className="admin-pagination">
+          <button type="button" className="admin-page-btn" aria-label="이전 페이지" disabled={page === 1} onClick={() => setPage(page - 1)}><LuChevronLeft /></button>
+          <PageNumbers page={page} pages={pages} onChange={setPage} />
+          <button type="button" className="admin-page-btn" aria-label="다음 페이지" disabled={page === pages} onClick={() => setPage(page + 1)}><LuChevronRight /></button>
+        </div>
+      )}
+    </section>
+  </>
 }

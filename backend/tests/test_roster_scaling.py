@@ -71,6 +71,22 @@ def test_advisor_server_filters_and_counsel_counts(client, db):
     assert client.get('/api/v1/advisor-assignments/counsel-summary', headers=headers('chaewon')).status_code == 403
 
 
+def test_assistant_professor_stats_cover_department_professors(client):
+    # 현행 CoAs020L — 배정과 무관하게 담당 학과 교수 전원이 행으로 나오고, 학과는 세션 범위 코드만 받는다.
+    head = headers('asst_kim')
+    result = client.get('/api/v1/advisor-assignments/professor-stats', headers=head)
+    assert result.status_code == 200, result.text
+    body = result.json()
+    assert body['departments'] and body['totalCount'] == len(body['professors']) > 0
+    assert all(row['total'] == row['online'] + row['offline'] for row in body['items'])
+    code = body['departments'][0]['code']
+    one = client.get('/api/v1/advisor-assignments/professor-stats', headers=head, params={'deptCode': code}).json()
+    assert all(row['dept'] == body['departments'][0]['name'] for row in one['items'])
+    assert client.get('/api/v1/advisor-assignments/professor-stats', headers=head,
+                      params={'deptCode': 'NO-SUCH-DEPT'}).status_code == 403
+    assert client.get('/api/v1/advisor-assignments/professor-stats', headers=headers('cse-1')).status_code == 403
+
+
 def test_professor_directory_uses_codes_and_marks_unresolved_members(client):
     with pool.connection() as conn, conn.transaction(force_rollback=True):
         conn.execute('''UPDATE dc.staff SET profile=profile||'{"collegeName":"Incorrect", "dept":"Incorrect"}'

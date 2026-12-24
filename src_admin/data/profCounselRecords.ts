@@ -129,12 +129,23 @@ export async function loadProfessorCounselStats(departments = statsDepartments):
   statsCache.clear()
   for (const [key, rows] of entries) statsCache.set(key, rows)
 }
+/** 조교 「전담교수 상담실적」(현행 CoAs020L) 한 행 — 담당 학과 교수별 교수상담 실적. */
+export interface ProfessorCounselStat {
+  professorId: string; professorName: string; college: string; dept: string
+  online: number; offline: number; total: number; absent: number
+}
+export interface ProfessorCounselStats extends Paginated<ProfessorCounselStat> {
+  departments: { code: string; name: string; college: string }[]
+  professors: { id: string; name: string }[]
+}
+export type ProfessorStatsParams = ListParams & { deptCode?: string; professorId?: string; dateFrom?: string; dateTo?: string }
+export function queryProfessorCounselStats(params: ProfessorStatsParams): Promise<ProfessorCounselStats> {
+  const { page, pageSize, deptCode, professorId, dateFrom, dateTo } = params
+  return api(`/advisor-assignments/professor-stats?${queryString({ page, pageSize, deptCode, professorId, dateFrom, dateTo })}`)
+}
 export function getProfessorStats(departments: string[], professorId?: string): ProfessorStatRow[] {
   const rows = statsCache.get(rosterScopeKey(departments)) ?? []
   return professorId ? rows.filter(row => row.professorId === professorId) : rows
-}
-export function getProfessorFilterOptions(departments: string[]): { id: string; name: string }[] {
-  return getProfessorStats(departments).map(row => ({ id: row.professorId, name: row.professorName }))
 }
 export async function queryProfRecords(params: ListParams & { professorId: string }): Promise<Paginated<ProfCounselRecord>> {
   const result = await api<Paginated<ProfRecordDto>>(`/counsel-records?${queryString({ ...params, type: '교수', categoryCode: params.filters?.categoryCode })}`)
