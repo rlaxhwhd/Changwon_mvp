@@ -17,7 +17,6 @@ SCALES = {f'Q{n:02}': 4 for n in range(1, 10)}
 def freeze(monkeypatch, db):  # noqa: F811
     monkeypatch.setattr(counsel_surveys, 'today', lambda: DAY)
     monkeypatch.setattr(lounge, 'today', lambda: DAY)
-    monkeypatch.setattr(counsel_surveys, 'MIN_RESPONSES', 3)        # 격리 DB 의 학생은 4명뿐이다
 
 
 def counseled(db, day, kind='CAREER', status='DONE'):  # noqa: F811
@@ -41,7 +40,7 @@ def submit(client, survey_id, answers=None):
 
 
 def others_respond(db, survey_id, answers, count=2):  # noqa: F811
-    """다른 학생들의 응답 — 결과 공개 기준을 채운다."""
+    """다른 학생들의 응답."""
     for row in db.execute('SELECT intg_uid FROM dc.student WHERE intg_uid<>%s ORDER BY 1 LIMIT %s', (UID, count)).fetchall():
         db.execute('INSERT INTO dc.counsel_survey_participant VALUES(%s,%s,%s)', (survey_id, row['intg_uid'], DAY))
         response = db.execute('INSERT INTO dc.counsel_survey_response(survey_id) VALUES(%s) RETURNING id', (survey_id,)).fetchone()['id']
@@ -103,7 +102,7 @@ def test_submit_once_and_answers_are_not_linked_to_the_student(client, db, monke
       WHERE table_schema='dc' AND table_name IN ('counsel_survey_response','counsel_survey_answer')''').fetchall()}
     assert columns == {'id', 'survey_id', 'response_id', 'item_group', 'item_code', 'value', 'text_value'}
     others_respond(db, survey['id'], SCALES)
-    stats = stats_of(client, survey)                                # 인원을 채워도 진행 중이면 참여 수만
+    stats = stats_of(client, survey)                                # 진행 중이면 참여 수만
     assert (stats['responses'], stats['published'], stats['score'], stats['areas'], stats['comments']) == (3, False, None, [], [])
     close(monkeypatch)
     stats = stats_of(client, survey)
@@ -114,18 +113,17 @@ def test_submit_once_and_answers_are_not_linked_to_the_student(client, db, monke
     assert UID not in str(stats)
 
 
-def test_results_stay_hidden_below_the_minimum_and_lock_the_period_once_shown(client, db, monkeypatch):  # noqa: F811
+def test_one_response_is_enough_to_show_results_and_lock_the_period(client, db, monkeypatch):  # noqa: F811
     counseled(db, '2031-03-05')
     survey = create(client).json()
-    assert submit(client, survey['id']).status_code == 201
-    others_respond(db, survey['id'], SCALES, 1)
     close(monkeypatch)
     assert (stats_of(client, survey)['published'], stats_of(client, survey)['score']) == (False, None)
     url, body = f"/api/v1/counsel-surveys/{survey['id']}", {'opensOn': '2031-03-01', 'closesOn': '2031-04-10'}
     assert client.patch(url, headers=headers(STAFF), json={**body, 'expectedVersion': 1}).json()['status'] == 'OPEN'
     assert client.patch(url, headers=headers(STAFF), json={**body, 'closesOn': '2031-03-31', 'expectedVersion': 2}).status_code == 200
-    last = db.execute('SELECT intg_uid FROM dc.student WHERE intg_uid<>%s ORDER BY 1 OFFSET 1 LIMIT 1', (UID,)).fetchone()['intg_uid']
-    db.execute('INSERT INTO dc.counsel_survey_participant VALUES(%s,%s,%s)', (survey['id'], last, DAY))
+    others_respond(db, survey['id'], SCALES, 1)
+    stats = stats_of(client, survey)
+    assert (stats['responses'], stats['published'], stats['score']) == (1, True, 80.0)
     assert client.patch(url, headers=headers(STAFF), json={**body, 'expectedVersion': 3}).status_code == 409
 
 

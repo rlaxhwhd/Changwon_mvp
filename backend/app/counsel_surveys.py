@@ -2,7 +2,7 @@
 
 익명 조사다. 제출 여부(participant)와 답변(response·answer)을 따로 저장하고 둘을 잇는 값을 남기지 않는다.
 익명 범위는 화면·API 를 쓰는 상담사·관리자다. DB 에 직접 접속하는 운영자는 트랜잭션 정보(xmin)로 이을 수 있다.
-점수·의견은 마감한 뒤 응답이 MIN_RESPONSES 명 이상일 때만 공개한다 — 진행 중 전후 차이로 한 사람의 답을 알 수 없게.
+점수·의견은 마감한 뒤 응답이 MIN_RESPONSES 명 이상이면 공개한다. 진행 중에는 참여 수만 준다.
 대상은 진로취업상담(CAREER·JOB)을 그 달에 1회 이상 완료한 학생이다. 심리·교수·집단상담은 세지 않는다.
 """
 from datetime import date
@@ -19,7 +19,7 @@ from .programs import today
 from .survey import SubmitBody, score_summary
 
 router = APIRouter()
-MIN_RESPONSES = 5
+MIN_RESPONSES = 1  # 2026-12-24 사용자 확정 — 응답이 1명이어도 결과를 본다
 
 COUNSEL_DAY = "COALESCE(r.slot_date,(r.completed_at AT TIME ZONE 'Asia/Seoul')::date)"
 COUNSELED = "r.status_code='DONE' AND r.type_code IN ('CAREER','JOB')"

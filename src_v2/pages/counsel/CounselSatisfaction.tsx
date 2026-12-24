@@ -35,7 +35,7 @@ export default function CounselSatisfaction() {
 
   return (
     <div className="cs-page">
-      <p className="csat-intro">진로취업상담을 받은 달마다 한 번 참여합니다. 익명 조사이며, 상담사는 누가 어떤 답을 했는지 볼 수 없습니다.</p>
+      <p className="csat-intro">진로취업상담을 받은 달마다 한 번 참여합니다. 익명 조사이며, 상담사가 보는 결과에 이름과 학번은 표시되지 않습니다.</p>
       {error && <p className="cs-load-state" role="alert">{error}</p>}
       {!rows && !error && <p className="cs-load-state" role="status">조사 목록을 불러오는 중입니다.</p>}
       {rows?.length === 0 && <div className="cs-panel cs-empty"><strong>등록된 상담 만족도 조사가 없습니다.</strong></div>}

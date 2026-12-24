@@ -88,7 +88,7 @@ function ResultModal({ row, onClose }: { row: ManagedCounselSurvey; onClose: () 
         {stats.score !== null && <> · 100점 환산 <b>{stats.score}점</b></>}</p>
       {stats.published
         ? <SatisfactionResult responses={stats.responses} stats={stats} />
-        : <p className="csm-hidden">익명 조사라 마감한 뒤 응답이 {stats.minResponses}명 이상일 때 점수와 의견을 공개합니다.</p>}
+        : <p className="csm-hidden">마감한 뒤 응답이 {stats.minResponses}명 이상이면 점수와 의견을 볼 수 있습니다.</p>}
     </div>}
   </AdminModal>
 }
