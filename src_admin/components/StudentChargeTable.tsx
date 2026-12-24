@@ -1,8 +1,8 @@
 import { studentDisplayName } from '../../shared/studentDisplayName'
 import { useExportSelection } from '../../shared/useExportSelection'
-import PageNumbers from '../../shared/components/PageNumbers'
+import AdminPager from './AdminPager'
 import {
-  LuChevronLeft, LuChevronRight, LuClipboardCheck, LuFrown, LuLoaderCircle, LuSearch, LuSparkles, LuStar, LuTriangleAlert,
+  LuClipboardCheck, LuFrown, LuLoaderCircle, LuSearch, LuSparkles, LuStar, LuTriangleAlert,
 } from 'react-icons/lu'
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
@@ -446,15 +446,7 @@ export default function StudentChargeTable({
             </div>
 
             {pages > 1 && (
-              <div className="admin-pagination">
-                <button type="button" className="admin-page-btn" disabled={page === 1} onClick={() => setPage(p => Math.max(1, p - 1))}>
-                  <LuChevronLeft />
-                </button>
-                <PageNumbers page={page} pages={pages} onChange={setPage} />
-                <button type="button" className="admin-page-btn" disabled={page === pages} onClick={() => setPage(p => Math.min(pages, p + 1))}>
-                  <LuChevronRight />
-                </button>
-              </div>
+              <AdminPager page={page} pages={pages} total={totalCount} unit="명" onChange={setPage} />
             )}
           </>
         )}

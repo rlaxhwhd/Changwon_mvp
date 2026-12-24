@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { LuArrowLeft, LuCircleCheck, LuExternalLink, LuFileText, LuRefreshCw, LuX } from 'react-icons/lu'
-import PageNumbers from '../../shared/components/PageNumbers'
+import AdminPager from '../components/AdminPager'
 import EmptyState from '../components/EmptyState'
 import { PageTitle } from '../components/PageCrumb'
 import {
@@ -85,7 +85,7 @@ export default function ResumeConsults() {
                   ))}
                 </tbody>
               </table>
-              {pages > 1 && <PageNumbers page={page} pages={pages} onChange={setPage} />}
+              {pages > 1 && <AdminPager page={page} pages={pages} total={data?.totalCount} onChange={setPage} />}
             </>
           )}
       </section>

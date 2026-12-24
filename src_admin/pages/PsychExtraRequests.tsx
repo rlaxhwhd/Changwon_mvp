@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import AdminModal from '../components/AdminModal'
 import StudentPicker from '../components/StudentPicker'
 import { PageTitle } from '../components/PageCrumb'
-import PageNumbers from '../../shared/components/PageNumbers'
+import AdminPager from '../components/AdminPager'
 import PsychExtraWriterTable from '../../shared/components/PsychExtraWriterTable'
 import { useAsyncAction } from '../../shared/useAsyncAction'
 import { confirmPsychExtraRequest, createPsychExtraRequest, getPsychExtraRequest, loadPsychExtraWriter, queryPsychExtraRequests } from '../../shared/psychExtraRequests'
@@ -124,12 +124,7 @@ export default function PsychExtraRequests() {
             <td className={row.confirmed ? 'psych-extra-done' : 'psych-extra-wait'}>{row.confirmed ? '확인' : '미확인'}</td>
           </tr>)}</tbody>
       </table></div>
-      {pages > 1 && <div className="admin-pagination">
-        <button className="admin-page-btn" disabled={page <= 1} onClick={() => setPage(p => p - 1)}>이전</button>
-        <PageNumbers page={page} pages={pages} onChange={setPage} />
-        <span className="admin-page-info">{page} / {pages} 페이지</span>
-        <button className="admin-page-btn" disabled={page >= pages} onClick={() => setPage(p => p + 1)}>다음</button>
-      </div>}
+      {pages > 1 && <AdminPager page={page} pages={pages} total={data.totalCount} onChange={setPage} />}
     </section>
 
     {openId && <DetailModal id={openId} onClose={() => setOpenId('')} onChanged={refetch} />}

@@ -31,11 +31,13 @@ interface Props {
   onCancel?: (id: string, reason: string) => Promise<void>
   detailActions?: (row: CounselHistoryRow) => ReactNode
   mainFooter?: ReactNode
+  /** 페이지 이동 버튼 — 교직원 화면은 공통 AdminPager 를 넘긴다. 없으면 학생 화면 기본 모양. */
+  renderPager?: (page: number, pages: number, onChange: (page: number) => void) => ReactNode
   /** 유형 필터 선택지. 학생 화면은 심리상담을 빼고 넘긴다(학생상담센터 이관, 2026-12-15). */
   types?: readonly CounselTypeKey[]
 }
 /** Presentation and local filters only. Each portal owns data scope and write permissions. */
-export default function CounselHistory({ rows, pageSizes = [10, 20, 50], showStudent = false, onCancel, detailActions, mainFooter, onExport, onOpenDetail, types = COUNSEL_TYPE_ORDER }: Props) {
+export default function CounselHistory({ rows, pageSizes = [10, 20, 50], showStudent = false, onCancel, detailActions, mainFooter, renderPager, onExport, onOpenDetail, types = COUNSEL_TYPE_ORDER }: Props) {
   const [selectedDate, setSelectedDate] = useState('')
   const [tab, setTab] = useState<Tab>('전체')
   const [query, setQuery] = useState('')
@@ -115,7 +117,7 @@ export default function CounselHistory({ rows, pageSizes = [10, 20, 50], showStu
             {!pageRows.length && <div className="cs-empty"><Icon name="message" /><strong>{rows.length ? '조건에 맞는 상담 내역이 없습니다.' : '아직 상담 내역이 없습니다.'}</strong><p>{rows.length ? '필터를 초기화해 보세요.' : '등록된 상담 일정과 기록이 이곳에 표시됩니다.'}</p>{rows.length ? <button type="button" className="cs-button" onClick={reset}>전체 내역 보기</button> : null}</div>}
           </div>
           <div className="cs-pagination"><span>총 <strong>{filtered.length}</strong>건 <span className="cs-page-divider">|</span> {currentPage} / {pages} 페이지</span>
-            <nav aria-label="상담 내역 페이지"><button type="button" aria-label="이전 페이지" disabled={currentPage === 1} onClick={() => setPage(currentPage - 1)}><Icon name="chevron-left" /></button>{pageNumbers.map(number => <button key={number} type="button" aria-label={`${number}페이지`} aria-current={number === currentPage ? 'page' : undefined} onClick={() => setPage(number)}>{number}</button>)}<button type="button" aria-label="다음 페이지" disabled={currentPage === pages} onClick={() => setPage(currentPage + 1)}><Icon name="chevron-right" /></button></nav>
+            {renderPager ? renderPager(currentPage, pages, setPage) : <nav aria-label="상담 내역 페이지"><button type="button" aria-label="이전 페이지" disabled={currentPage === 1} onClick={() => setPage(currentPage - 1)}><Icon name="chevron-left" /></button>{pageNumbers.map(number => <button key={number} type="button" aria-label={`${number}페이지`} aria-current={number === currentPage ? 'page' : undefined} onClick={() => setPage(number)}>{number}</button>)}<button type="button" aria-label="다음 페이지" disabled={currentPage === pages} onClick={() => setPage(currentPage + 1)}><Icon name="chevron-right" /></button></nav>}
             <select aria-label="페이지당 상담 수" value={pageSize} onChange={e => { setPageSize(Number(e.target.value)); setPage(1) }}>{pageSizes.map(n => <option value={n} key={n}>{n}개씩 보기</option>)}</select>
           </div>
         </section>

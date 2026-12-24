@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { LuPlus, LuTrash2 } from 'react-icons/lu'
 import AdminModal from '../components/AdminModal'
 import { PageTitle } from '../components/PageCrumb'
-import PageNumbers from '../../shared/components/PageNumbers'
+import AdminPager from '../components/AdminPager'
 import { codeItems } from '../../shared/metadataStore'
 import { queryPsychTestRequests, upsertPsychTest } from '../data/psychTests'
 import type { PsychTestFilters, PsychTestRequest } from '../data/psychTests'
@@ -246,12 +246,7 @@ export default function PsychTests() {
                 : <button type="button" className="admin-btn admin-btn-primary sm" onClick={() => setTarget(row)}>{row.result ? '이어쓰기' : '결과작성'}</button>}</td>
             </tr>)}</tbody>
         </table></div>
-        {pages > 1 && <div className="admin-pagination">
-          <button className="admin-page-btn" disabled={page <= 1} onClick={() => setPage(p => p - 1)}>이전</button>
-          <PageNumbers page={page} pages={pages} onChange={setPage} />
-          <span className="admin-page-info">{page} / {pages} 페이지</span>
-          <button className="admin-page-btn" disabled={page >= pages} onClick={() => setPage(p => p + 1)}>다음</button>
-        </div>}
+        {pages > 1 && <AdminPager page={page} pages={pages} total={data.totalCount} onChange={setPage} />}
       </section>
 
       {target && <ResultModal key={target.requestId} row={target} onClose={() => setTarget(null)}

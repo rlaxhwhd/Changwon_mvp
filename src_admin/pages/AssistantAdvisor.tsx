@@ -1,13 +1,11 @@
 import { studentDisplayName } from '../../shared/studentDisplayName'
 import { useExportSelection } from '../../shared/useExportSelection'
-import PageNumbers from '../../shared/components/PageNumbers'
+import AdminPager from '../components/AdminPager'
 import { useState } from 'react'
 import { downloadXlsx } from '../../shared/xlsx'
 import { PROFESSOR_GROUPS } from '../../src_v2/data/professors'
 import './AssistantAdvisor.css'
 import {
-  LuChevronLeft,
-  LuChevronRight,
   LuFrown,
   LuLoaderCircle,
   LuSearch,
@@ -270,12 +268,7 @@ export default function AssistantAdvisor() {
               ))}
             </div>
             {pages > 1 && (
-              <Pagination
-                page={result.page}
-                pages={pages}
-                total={result.totalCount}
-                onChange={setPage}
-              />
+              <AdminPager page={result.page} pages={pages} total={result.totalCount} unit="명" onChange={setPage} />
             )}
           </>
         )}
@@ -385,37 +378,3 @@ function AssignModal({
   )
 }
 
-function Pagination({
-  page,
-  pages,
-  total,
-  onChange,
-}: {
-  page: number
-  pages: number
-  total: number
-  onChange: (page: number) => void
-}) {
-  return (
-    <div className="admin-pagination">
-      <button
-        type="button"
-        className="admin-page-btn"
-        disabled={page === 1}
-        onClick={() => onChange(page - 1)}
-      >
-        <LuChevronLeft />
-      </button>
-      <PageNumbers page={page} pages={pages} onChange={onChange} />
-                <span className="admin-page-info">{page} / {pages} 페이지 · 총 {total}명</span>
-      <button
-        type="button"
-        className="admin-page-btn"
-        disabled={page === pages}
-        onClick={() => onChange(page + 1)}
-      >
-        <LuChevronRight />
-      </button>
-    </div>
-  )
-}

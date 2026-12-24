@@ -1,4 +1,4 @@
-import PageNumbers from '../../shared/components/PageNumbers'
+import AdminPager from '../components/AdminPager'
 import { DOCUMENT_ACCEPT, IMAGE_ACCEPT } from '../../shared/uploadPolicy'
 // ─────────────────────────────────────────────────────────────────────────────
 // 채용공고 등록·수정 — 정본은 서버(dc.job_posting)다.
@@ -82,11 +82,7 @@ function CompanySearch({ onSelect, onClose }: {
               </li>
             ))}
           </ul>
-          {result.totalCount > 20 && <div className="jf-actions">
-            <button type="button" className="jf-btn jf-btn-outline" disabled={page === 1} onClick={() => changePage(page - 1)}>이전</button>
-            <PageNumbers page={page} pages={Math.ceil(result.totalCount / 20)} onChange={changePage} /><span>{page} / {Math.ceil(result.totalCount / 20)}</span>
-            <button type="button" className="jf-btn jf-btn-outline" disabled={page * 20 >= result.totalCount} onClick={() => changePage(page + 1)}>다음</button>
-          </div>}
+          {result.totalCount > 20 && <AdminPager page={page} total={result.totalCount} unit="개" onChange={changePage} />}
         </>}
       </div>
     </AdminModal>

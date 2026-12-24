@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { LuChevronLeft, LuChevronRight, LuFrown, LuLoaderCircle, LuSearch } from 'react-icons/lu'
-import PageNumbers from '../../shared/components/PageNumbers'
+import { LuFrown, LuLoaderCircle, LuSearch } from 'react-icons/lu'
+import AdminPager from '../components/AdminPager'
 import { downloadXlsx } from '../../shared/xlsx'
 import EmptyState from '../components/EmptyState'
 import { PageTitle } from '../components/PageCrumb'
@@ -111,11 +111,7 @@ export default function AssistantAdvisorRecordDetails() {
           </table>
         )}
         {pages > 1 && (
-          <div className="admin-pagination">
-            <button type="button" className="admin-page-btn" aria-label="이전 페이지" disabled={page === 1} onClick={() => setPage(page - 1)}><LuChevronLeft /></button>
-            <PageNumbers page={page} pages={pages} onChange={setPage} />
-            <button type="button" className="admin-page-btn" aria-label="다음 페이지" disabled={page === pages} onClick={() => setPage(page + 1)}><LuChevronRight /></button>
-          </div>
+          <AdminPager page={page} pages={pages} total={data.totalCount} unit="개" onChange={setPage} />
         )}
       </section>
     </div>

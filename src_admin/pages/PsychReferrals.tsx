@@ -1,5 +1,5 @@
 import { studentDisplayName } from '../../shared/studentDisplayName'
-import PageNumbers from '../../shared/components/PageNumbers'
+import AdminPager from '../components/AdminPager'
 import { useEffect, useRef, useState } from 'react'
 import { LuArrowRightLeft, LuClipboardList, LuFileText, LuRefreshCw, LuSearch } from 'react-icons/lu'
 import EmptyState from '../components/EmptyState'
@@ -138,7 +138,7 @@ function ReferralPage() {
                 : row.status === 'IN_PROGRESS' ? <button className="admin-btn admin-btn-ghost sm" disabled={busy} onClick={() => changeScreening(row, 'COMPLETE')}>처리 완료</button> : '—'}</td>
             </tr>)}</tbody></table></div>}
         </section>
-        {screening.totalCount > 20 && <div className="referral-pagination"><PageNumbers page={screeningPage} pages={Math.ceil(screening.totalCount / 20)} onChange={setScreeningPage} /><span>전체 {screening.totalCount}건</span></div>}
+        {screening.totalCount > 20 && <AdminPager page={screeningPage} total={screening.totalCount} onChange={setScreeningPage} />}
       </>}
       <div className="admin-card-head"><h2>{career ? '보낸 연계' : '받은 연계'}</h2>
         <label className="admin-form-field">처리 상태<select aria-label="처리 상태" value={filter} onChange={e => { setFilter(e.target.value); setPage(1); setData(null) }}><option value="">전체</option>{Object.entries(REFERRAL_STATUS).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select></label>
@@ -152,7 +152,7 @@ function ReferralPage() {
             <td>{career && row.status === 'PENDING' ? <button className="admin-btn admin-btn-ghost sm" disabled={busy} onClick={() => change(row, 'CANCEL')}>연계 취소</button> : !career && row.status === 'PENDING' ? <button className="admin-btn admin-btn-primary sm" disabled={busy} onClick={() => change(row, 'ACCEPT')}>접수</button> : !career && row.status === 'IN_PROGRESS' ? <button className="admin-btn admin-btn-ghost sm" disabled={busy} onClick={() => change(row, 'COMPLETE')}>처리 완료</button> : '—'}</td>
           </tr>)}</tbody></table></div>}
       </section>
-      {data && <div className="referral-pagination"><PageNumbers page={page} pages={Math.ceil(data.totalCount / 20)} onChange={n => { setData(null); setPage(n) }} /><span>전체 {data.totalCount}건 · {page} / {Math.max(1, Math.ceil(data.totalCount / 20))}페이지</span><button className="admin-btn admin-btn-ghost sm" disabled={page <= 1} onClick={() => { setData(null); setPage(p => p - 1) }}>이전</button><button className="admin-btn admin-btn-ghost sm" disabled={page * 20 >= data.totalCount} onClick={() => { setData(null); setPage(p => p + 1) }}>다음</button></div>}
+      {data && <AdminPager page={page} total={data.totalCount} onChange={n => { if (n !== page) { setData(null); setPage(n) } }} />}
     </>}
   </div>
 }

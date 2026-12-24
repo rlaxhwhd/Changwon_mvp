@@ -1,5 +1,6 @@
 import { studentDisplayName } from '../../shared/studentDisplayName'
 import AdminModal from '../components/AdminModal'
+import AdminPager from '../components/AdminPager'
 import CounselRecordContext from '../components/CounselRecordContext'
 import CounselJournalFields from '../components/CounselJournalFields'
 import { PageTitle } from '../components/PageCrumb'
@@ -54,7 +55,8 @@ export default function CounselHistory() {
     <header className="admin-page-head"><div><PageTitle>{getActiveUser().role === 'psych' ? '상담현황' : '상담기록'}</PageTitle></div></header>
     {error && <p role="alert">{error}</p>}
     {loading && <p role="status">상담기록을 불러오는 중입니다.</p>}
-    <CounselHistoryView rows={rows} showStudent onExport={downloadCounselHistoryXlsx} onOpenDetail={setDetail} />
+    <CounselHistoryView rows={rows} showStudent onExport={downloadCounselHistoryXlsx} onOpenDetail={setDetail}
+      renderPager={(page, pages, onChange) => <AdminPager page={page} pages={pages} onChange={onChange} />} />
     {detail && <AdminModal title={`상담일지 — ${studentDisplayName(detail.studentName, detail.studentNo)}`} size="lg" onClose={closeDetail}>
       <dl className="admin-journal-brief">
         <div><dt>학생</dt><dd>{studentDisplayName(detail.studentName, detail.studentNo)} · {detail.studentNo}</dd></div>

@@ -1,12 +1,10 @@
 import { studentDisplayName } from '../../shared/studentDisplayName'
-import PageNumbers from '../../shared/components/PageNumbers'
+import AdminPager from '../components/AdminPager'
 import { useEffect, useState } from 'react'
 import { downloadXlsx } from '../../shared/xlsx'
 import { queryString } from '../../shared/api'
 import { useNavigate } from 'react-router-dom'
 import {
-  LuChevronLeft,
-  LuChevronRight,
   LuFrown,
   LuLoaderCircle,
   LuSearch,
@@ -179,28 +177,7 @@ export default function AssistantAdvisorRecords() {
               ))}
             </div>
             {pages > 1 && (
-              <div className="admin-pagination">
-                <button
-                  type="button"
-                  className="admin-page-btn"
-                  disabled={result.page === 1}
-                  onClick={() => setPage(result.page - 1)}
-                >
-                  <LuChevronLeft />
-                </button>
-                <PageNumbers page={result.page} pages={pages} onChange={setPage} />
-                <span className="admin-page-info">
-                  {result.page} / {pages} 페이지 · 총 {result.totalCount}명
-                </span>
-                <button
-                  type="button"
-                  className="admin-page-btn"
-                  disabled={result.page === pages}
-                  onClick={() => setPage(result.page + 1)}
-                >
-                  <LuChevronRight />
-                </button>
-              </div>
+              <AdminPager page={result.page} pages={pages} total={result.totalCount} unit="명" onChange={setPage} />
             )}
           </>
         )}
@@ -304,11 +281,7 @@ function ProfessorStatsSection() {
         </table>
       )}
       {pages > 1 && (
-        <div className="admin-pagination">
-          <button type="button" className="admin-page-btn" aria-label="이전 페이지" disabled={page === 1} onClick={() => setPage(page - 1)}><LuChevronLeft /></button>
-          <PageNumbers page={page} pages={pages} onChange={setPage} />
-          <button type="button" className="admin-page-btn" aria-label="다음 페이지" disabled={page === pages} onClick={() => setPage(page + 1)}><LuChevronRight /></button>
-        </div>
+        <AdminPager page={page} pages={pages} total={data.totalCount} unit="명" onChange={setPage} />
       )}
     </section>
   </>

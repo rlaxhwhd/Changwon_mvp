@@ -14,5 +14,4 @@
 
 .admin-page.qa .pc-trigger { min-height: 0; padding: 4px 2px; border: 0; background: none; font-size: 14px; font-weight: 500; }
 .admin-page.qa .admin-pager { margin-top: 16px; }
-.admin-page.qa .admin-pager button { min-height: 0; padding: 0 7px; border-radius: 6px; font-size: 13px; }
-.admin-page.qa .admin-pager button[aria-current=page] { border-color: var(--primary); background: var(--primary); color: #fff; }
+.admin-page.qa .admin-pager button { min-height: 0; padding: 0; border-radius: 8px; }

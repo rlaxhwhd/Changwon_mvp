@@ -27,7 +27,7 @@ The hero section leads with "안녕하세요, 김민서님.오늘의 커리어 �
 
 > **2026-12-24 사용자 지시 — 교직원 포털(`src_admin`) 상단 메뉴 보라 → 초록, 페이지 배경 더 밝게.** 전 역할 공통이다:
 > `--nav-accent` `#157A52`(= `--primary`) · `--nav-accent-soft` `#F3FBF7`(= `--sel`) · `--bg-page` `#FCFDFE`(옛 `#F7F8FB`). 새 색은 배경 한 값뿐이며 학생 포털 배경(`#f7f8fb`)은 그대로다.
-> 시스템관리자 화면의 페이지 이동은 `src_admin/components/AdminPager.tsx` 하나만 쓴다(버튼 32px). 검색·저장 줄의 입력과 버튼은 40px, 표 안 버튼은 32px.
+> 교직원 포털 전체의 페이지 이동은 `src_admin/components/AdminPager.tsx` 하나만 쓴다 — `« ‹ 1 › »`, 버튼 32px, 화살표·번호는 테두리 없이 현재 번호만 연한 테두리 상자에 초록 글자. 검색·저장 줄의 입력과 버튼은 40px, 표 안 버튼은 32px.
 
 ### 색 계층 — 주 색상 / 하위 색상 (2026-11-25 사용자 확정)
 

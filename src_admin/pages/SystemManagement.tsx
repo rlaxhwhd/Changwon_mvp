@@ -14,6 +14,18 @@ type Group = { group_code: string; label: string; managed_by: string; fixed_code
 type Item = { group_code: string; code: string; label: string; sort_order: number; is_active: boolean; payload: Record<string, unknown>; version: number; up_code?: string | null }
 /** 상위 코드를 고르는 계층 그룹 → 부모 그룹 (서버 administration.PARENT_GROUPS 와 같은 표) */
 const PARENT_GROUPS: Record<string, string> = { JOB_REGION_DISTRICT: 'JOB_REGION' }
+/** 코드 그룹의 중분류(쓰이는 업무) — 그룹 코드의 앞부분으로 정한다. 어디에도 안 맞는 새 그룹은 「기타」로 보인다. */
+const CODE_CATEGORIES: [label: string, prefixes: string[]][] = [
+  ['비교과 프로그램', ['PROGRAM_', 'SURVEY_']],
+  ['상담', ['COUNSEL', 'PROF_COUNSEL', 'PSYCH_']],
+  ['진단 · 학생 유형', ['DIAGNOSIS_', 'STUDENT_TYPE']],
+  ['로드맵', ['ROADMAP_']],
+  ['채용 · 취업', ['JOB_', 'EMPLOYMENT_']],
+  ['성장 기록', ['GROWTH_']],
+  ['퀘스트 · 미션', ['QUEST_', 'TOEIC_']],
+  ['AI', ['AI_']],
+]
+const categoryOf = (group: string) => CODE_CATEGORIES.find(([, prefixes]) => prefixes.some(prefix => group.startsWith(prefix)))?.[0] ?? '기타'
 type Assignment = { id: string; staff_uid: string; college_code: string; dept_code: string; role_code: string; valid_from: string; valid_to: string | null; is_active: boolean; version: number }
 type Department = { college_code: string; dept_code: string; college_name: string; dept_name: string; course: string }
 type Staff = { intg_uid: string; name: string; role_code: string }
@@ -61,6 +73,8 @@ export default function SystemManagement({ tab }: { tab: SystemTab }) {
   const [saving, setSaving] = useState(false)
   const [reload, setReload] = useState(0)
   const definition = groups.find(x => x.group_code === group)
+  const category = categoryOf(group)
+  const selectGroup = (next: string) => { setGroup(next); setPage(1); setUpFilter('') }
   const semester = parseSemesterCode(code)
   const parentGroup = PARENT_GROUPS[group]
   const parentOptions = parentGroup ? codeItems.filter(item => item.group_code === parentGroup).sort((a, b) => a.sort_order - b.sort_order) : []
@@ -100,10 +114,15 @@ export default function SystemManagement({ tab }: { tab: SystemTab }) {
     {loading ? <p role="status">DB에서 조회 중입니다…</p> : <>
       {tab === 'notices' && <NoticeManagement rows={data.items as unknown as (Notice & { version: number })[]} saved={() => setReload(n => n + 1)} />}
       {tab === 'codes' && <>
-        <label>코드 그룹 <select value={group} onChange={e => { setGroup(e.target.value); setPage(1); setUpFilter('') }}>{groups.map(g => <option key={g.group_code} value={g.group_code}>{g.label} ({g.group_code})</option>)}</select></label>
-        {parentGroup && <>{' '}<label>상위 코드 <select value={upFilter} onChange={e => { setUpFilter(e.target.value); setPage(1) }}>
+        <div className="sm-code-filter">
+        <label>중분류 <select value={category} onChange={e => selectGroup(groups.find(g => categoryOf(g.group_code) === e.target.value)!.group_code)}>
+          {[...CODE_CATEGORIES.map(([name]) => name), '기타'].filter(name => groups.some(g => categoryOf(g.group_code) === name)).map(name => <option key={name}>{name}</option>)}
+        </select></label>
+        <label>코드 그룹 <select value={group} onChange={e => selectGroup(e.target.value)}>{groups.filter(g => categoryOf(g.group_code) === category).map(g => <option key={g.group_code} value={g.group_code}>{g.label} ({g.group_code})</option>)}</select></label>
+        {parentGroup && <label>상위 코드 <select value={upFilter} onChange={e => { setUpFilter(e.target.value); setPage(1) }}>
           <option value="">전체</option>{parentOptions.map(item => <option key={item.code} value={item.code}>{item.label}</option>)}
-        </select></label></>}
+        </select></label>}
+        </div>
         {group === 'QUEST_SEMESTER' && <p>학년도별 1학기·2학기 운영 기간을 등록합니다. 퀘스트 관리 → 학기 편성에서 등록한 학기를 고르면 그 기간에 학생에게 표시되고 XP가 지급됩니다. 일일 퀘스트 XP도 방학을 포함해 학기 종료일까지 지급됩니다.</p>}
         <>
         <p>{group === 'ROADMAP_CELL_LIMIT' ? 'AI 로드맵 생성이 축·항목별로 추천하는 칸 수의 최소·최대입니다. IAP는 최대 5칸, 핵심역량은 최대 8칸을 넘을 수 없고, 세부 항목 최소의 합은 전체 최대 이하여야 합니다.' : group === 'QUEST_XP_REWARD' ? '일일·월간·학기 퀘스트의 지급 XP를 수정할 수 있습니다. 변경 전 지급 이력은 유지됩니다.' :definition?.managed_by === 'STRUCTURAL' ? '상태 전이에 사용하는 구조 코드입니다. 조회만 가능합니다.' : definition?.fixed_codes ? '코드값은 고정입니다. 명칭과 정렬을 수정할 수 있습니다.' : '항목을 추가하거나 수정할 수 있습니다. 폐지한 항목은 이력 보존을 위해 비활성 상태로 남습니다.'}</p>

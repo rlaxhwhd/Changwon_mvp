@@ -1,9 +1,7 @@
 import { studentDisplayName } from '../../shared/studentDisplayName'
-import PageNumbers from '../../shared/components/PageNumbers'
+import AdminPager from '../components/AdminPager'
 /** 교수 상담 신청 접수 화면 — 교수에게 지정된 신청만 일정 확정 또는 취소한다. */
 import {
-  LuChevronLeft,
-  LuChevronRight,
   LuLoaderCircle,
   LuSearch,
 } from 'react-icons/lu'
@@ -259,26 +257,7 @@ export default function ProfessorCounselRequests() {
               </table>
             </div>
             {pages > 1 && (
-              <div className="admin-pagination">
-                <button
-                  type="button"
-                  className="admin-page-btn"
-                  disabled={page === 1}
-                  onClick={() => setPage(value => Math.max(1, value - 1))}
-                >
-                  <LuChevronLeft />
-                </button>
-                <PageNumbers page={page} pages={pages} onChange={setPage} />
-                <span className="admin-page-info">{page} / {pages} 페이지 · 총 {data.totalCount}건</span>
-                <button
-                  type="button"
-                  className="admin-page-btn"
-                  disabled={page === pages}
-                  onClick={() => setPage(value => Math.min(pages, value + 1))}
-                >
-                  <LuChevronRight />
-                </button>
-              </div>
+              <AdminPager page={page} pages={pages} total={data.totalCount} onChange={setPage} />
             )}
           </>
         )}

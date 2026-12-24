@@ -1,11 +1,9 @@
 import { studentDisplayName } from '../../shared/studentDisplayName'
-import PageNumbers from '../../shared/components/PageNumbers'
+import AdminPager from '../components/AdminPager'
 import { useEffect, useState } from 'react'
 import { useAsyncAction } from '../../shared/useAsyncAction'
 import {
   LuBellRing,
-  LuChevronLeft,
-  LuChevronRight,
   LuClipboardCheck,
   LuFrown,
   LuLoaderCircle,
@@ -224,18 +222,7 @@ export default function DiagnosisStatus() {
               ))}
             </div>
             {pages > 1 && (
-              <div className="admin-pagination">
-                <button type="button" className="admin-page-btn" disabled={result.page === 1} onClick={() => setPage(result.page - 1)}>
-                  <LuChevronLeft />
-                </button>
-                <PageNumbers page={result.page} pages={pages} onChange={setPage} />
-                <span className="admin-page-info">
-                  {result.page} / {pages} 페이지 · 총 {result.totalCount}건
-                </span>
-                <button type="button" className="admin-page-btn" disabled={result.page === pages} onClick={() => setPage(result.page + 1)}>
-                  <LuChevronRight />
-                </button>
-              </div>
+              <AdminPager page={result.page} pages={pages} total={result.totalCount} onChange={setPage} />
             )}
           </>
         )}

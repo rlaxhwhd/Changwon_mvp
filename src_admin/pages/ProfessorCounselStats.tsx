@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom'
 import { api } from '../../shared/api'
 import CollegeDeptFilter from '../../shared/CollegeDeptFilter'
 import type { OrgOption } from '../../shared/CollegeDeptFilter'
-import PageNumbers from '../../shared/components/PageNumbers'
+import AdminPager from '../components/AdminPager'
 import { studentDisplayName } from '../../shared/studentDisplayName'
 import EmptyState from '../components/EmptyState'
 import { PageTitle } from '../components/PageCrumb'
@@ -93,12 +93,7 @@ export default function ProfessorCounselStats() {
             <td>{row.channel === 'online' ? '온라인' : '오프라인'}</td><td>{row.enrollmentStatus}</td><td>{row.date ?? '-'}</td>
           </tr>)}</tbody>
         </table></div>
-        {pages > 1 && <div className="admin-pagination">
-          <button className="admin-page-btn" disabled={page <= 1} onClick={() => setPage(p => p - 1)}>이전</button>
-          <PageNumbers page={page} pages={pages} onChange={setPage} />
-          <span className="admin-page-info">{page} / {pages} 페이지</span>
-          <button className="admin-page-btn" disabled={page >= pages} onClick={() => setPage(p => p + 1)}>다음</button>
-        </div>}
+        {pages > 1 && <AdminPager page={page} pages={pages} total={data.totalCount} onChange={setPage} />}
       </>}
     </section>
   </div>
