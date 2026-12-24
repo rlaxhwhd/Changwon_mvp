@@ -105,6 +105,18 @@ def test_academic_assistant_and_retired_staff(client):
     assert login(client, retired).status_code == 401
 
 
+def test_academic_assistant_identity_carries_own_departments(client):
+    # 화면은 담당 학과 목록으로 그린다 — 학사 소속 학과가 실리고, 소속이 없으면 빈 목록이다(필드 누락 금지).
+    for with_dept in (True, False):
+        _, emp, dept = academic_staff('0004', with_dept=with_dept)
+        assert login(client, emp).status_code == 200
+        staff = client.get('/api/v1/development/identities', headers={**token_headers(), 'X-DC-Identity': emp}).json()['staff']
+        with pool.connection() as conn:
+            name = conn.execute('SELECT dept_name FROM dc.department WHERE college_code=%s AND dept_code=%s',
+                                (dept['college_code'], dept['dept_code'])).fetchone()['dept_name']
+        assert next(s for s in staff if s['id'] == emp)['departments'] == ([name] if with_dept else [])
+
+
 def test_plain_employee_needs_an_admin_grant(client):
     """직원(0003)은 막힌다 — 관리자가 상담사를 부여하면 들어오고, 회수하면 로그인·API 모두 막힌다."""
     from test_access_control import ADMIN

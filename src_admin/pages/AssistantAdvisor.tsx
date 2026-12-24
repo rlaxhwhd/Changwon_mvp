@@ -134,7 +134,7 @@ export default function AssistantAdvisor() {
         <div>
           <PageTitle>전담교수 배정 현황</PageTitle>
           <p className="admin-page-meta">
-            {departments.join(' · ')} · 담당 학과 학생 {counts.all}명
+            {departments.join(' · ') || '담당 학과 미등록'} · 담당 학과 학생 {counts.all}명
           </p>
         </div>
         <div className="admin-head-actions">
