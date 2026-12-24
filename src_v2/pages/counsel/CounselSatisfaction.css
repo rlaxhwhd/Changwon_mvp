@@ -1,0 +1,14 @@
+/* 상담 만족도 조사 목록 — 월별 카드. 응답 화면은 ProgramSurvey.css 를 함께 쓴다. */
+.csat-intro { margin: 0 0 16px; color: var(--muted-foreground); font-size: 14px; line-height: 1.7; }
+.csat-list { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin: 0; padding: 0; list-style: none; }
+.csat-card { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; height: 100%; padding: 24px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--card); color: var(--muted-foreground); }
+.csat-status { padding: 4px 10px; border-radius: 999px; background: var(--muted); font-size: 13px; font-weight: 700; }
+.csat-status.is-open { background: var(--blue-soft); color: var(--blue); }
+.csat-card strong { margin-top: 8px; color: var(--foreground); font-size: 18px; line-height: 1.4; word-break: keep-all; }
+.csat-period { font-size: 14px; font-variant-numeric: tabular-nums; }
+.csat-hint { margin-top: 8px; font-size: 14px; }
+.csat-card.is-open { border-color: var(--blue-border); }
+.csat-card.is-open .csat-hint { color: var(--blue); font-weight: 700; }
+.csat-card.is-open:hover { background: var(--blue-wash); }
+@media (max-width: 900px) { .csat-list { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 600px) { .csat-list { grid-template-columns: 1fr; } .csat-card { padding: 20px; } }

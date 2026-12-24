@@ -5,6 +5,7 @@ from urllib.parse import quote
 from fastapi import APIRouter, Depends, HTTPException
 
 from .auth import principal
+from .counsel_surveys import student_surveys
 from .db import connection
 from .programs import SEOUL, today
 from .survey import survey_window
@@ -78,6 +79,13 @@ def weekly_items(conn, uid, day):
             sub += ' · '+reason
         add(f"survey:{row['id']}:{phase}", SURVEY_LABELS[phase]+' · '+row['title'], sub,
             opened, f"/program/{quote(row['id'], safe='')}/survey/{phase}", bool(row['submitted_at']), not is_open)
+
+    # 월별 상담 만족도(236) — 내기 전에는 마감일까지 매일 「오늘」 할 일로 남고, 낸 뒤에는 그 주에 완료로 보인다.
+    for row in student_surveys(conn, uid, day):
+        if row['submitted_on'] or (row['eligible'] and day <= row['closes_on']):
+            add(f"counsel-survey:{row['id']}", f"{row['survey_month'].month}월 상담 만족도 조사",
+                f"{row['closes_on']:%m.%d}까지 응답", row['submitted_on'] or day,
+                f"/counsel/satisfaction/{row['id']}", bool(row['submitted_on']))
     items.sort(key=lambda item: (item['date'], item['id']))
     return dict(items=items, weekStart=start.isoformat(), weekEnd=end.isoformat(), today=day.isoformat())
 

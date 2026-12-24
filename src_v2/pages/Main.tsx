@@ -9,6 +9,7 @@ import MainJobPicks from '../components/MainJobPicks'
 import MainPrograms from '../components/MainPrograms'
 import { buildCareerJourney, getStageAccess } from '../data/careerProcess'
 import { getTodayTasks } from '../data/todayTasks'
+import { useWeeklyTodos } from '../../shared/useWeeklyTodos'
 import { getActiveStudent } from '../data/students'
 import { getPipelineState } from '../data/pipeline'
 import './Main.css'
@@ -22,7 +23,7 @@ export default function Main() {
   const { data: quests, attended, loading, saving, error, message, checkIn, reload } = useQuestDashboard()
   const student = getActiveStudent()
   // 오늘 할 일 — 진단·상담 상태에서 파생한다. 신입생이면 「핵심진단 응시하기」 한 줄이다.
-  const todayTasks = getTodayTasks(student)
+  const todayTasks = getTodayTasks(student, useWeeklyTodos(student.id).items)
   // 진로 여정 — 학생 상태에서 파생한다(전 학생 공용 상수가 아니다).
   const journey = buildCareerJourney(getPipelineState(student))
   const dailyCompleted = quests?.completed.DAILY ?? 0

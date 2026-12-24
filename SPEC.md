@@ -472,6 +472,7 @@ export function queryStudents(scope: AccessScope, params: ListParams): Promise<P
 | S11 | **그룹형(팀) 신청** | `extMyGroup`·`group_app_popup` | ❌ 현행은 개인형/그룹형 2종, 우리는 개인형만 |
 | S12 | **차수(회차) 선택** | `extStep` (`EP_PRM_STEP`) | ✅ 공고 맨 아래 「회차별 프로그램」 표에서 회차별 신청하기 · 목록 카드 「다회차」 라벨 (2026-11-03) |
 | S13 | **만족도조사 응답** | `EpMs040L`·`040D` | ✅ `/program/:id/survey/:phase` (사전·사후·만족도) |
+| S13-1 | **상담 만족도 조사 응답** (월별·익명) | — (현행은 문자+구글폼) | ✅ `/counsel/satisfaction` · `/counsel/satisfaction/:id`. 등록·결과는 교직원 「상담만족도 관리」 `/counsel/satisfaction`(상담사) · `/counsel-mgmt/satisfaction`(관리자) |
 | S14 | **참여후기 게시판** | `/user/poss/pgmPoss*` | ❌ |
 
 **D. 취업**

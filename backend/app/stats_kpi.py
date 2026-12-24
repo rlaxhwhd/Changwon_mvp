@@ -2,7 +2,7 @@
 
 읽기 전용 집계. 목표값은 사용자 지시로 코드 상수에서 시작한다(관리 화면·테이블은 추후).
 · 재학생 = 학사 복제본 dc.student_login_source 의 재학(hofc_sta_cd='0001') (student_contact 와 같은 기준).
-· 원천이 없는 지표(COSS·만족도 조사)는 value=None 으로 행을 유지한다(「집계 전」).
+· 원천이 없는 지표(COSS 등)는 value=None 으로 행을 유지한다(「집계 전」).
 · 대플 진단참여율은 사용자 지시로 뺐다. 2026-12-22 사용자 지시로 (졸특)·(재맞고) 진단 참여율과 지역특화 프로그램
   운영비율도 뺐고, 기업연계·사후관리는 「추후 구축예정」, 취업지원은 추천채용 지원수·합격률 외 「추후지원」이다(PLANNED).
 · 추천채용 지원수·합격률은 「모든 추천채용 지원자」(사용자 확정) — 재학생 모집단·학과·학년·유형 필터 없이 기간(지원일)만 적용한다.
@@ -14,6 +14,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Response
 
 from .auth import principal
 from .counsel_dashboard import counselor
+from .counsel_surveys import score_100
 from .db import connection
 from .stats import KST_DAY, pct
 from .student_contact import ENROLLED
@@ -149,6 +150,10 @@ def kpi(response: Response, dateFrom: date | None = Query(None, alias='from'), d
     satisfaction = conn.execute(f'''WITH pop AS ({pop_sql}) SELECT round(avg(a.value)*20,1) AS score FROM dc.survey_response r
       JOIN pop p ON p.student_uid=r.student_uid JOIN dc.survey_answer a ON a.response_id=r.id
       WHERE r.phase='SATISFACTION' AND a.value IS NOT NULL AND {KST_DAY.format(col='r.submitted_at')}''', [*pop_params, *rng]).fetchone()
+    # 상담 만족도(236)는 익명 조사라 학과·학년·유형으로 나눌 수 없다 — 그 조건이 걸리면 값을 내지 않는다. 기간은 조사 월 기준.
+    counsel_filtered = any((college, dept, grade, type))
+    counsel_score = None if counsel_filtered else score_100(
+        conn, "s.survey_month BETWEEN date_trunc('month',%s::date) AND %s", rng)
     # 사전·사후를 모두 낸 (프로그램, 학생) 쌍 — 영역(진로 CAREER / 취업 EMPLOY / 직무 JOB)별 평균의 증가율을 쌍마다 구해 평균한다.
     growth = {r['area']: float(r['growth']) for r in conn.execute(f'''WITH pop AS ({pop_sql}),
       score AS (SELECT r.program_id,r.student_uid,r.phase,split_part(a.item_code,'_',1) AS area,avg(a.value) AS mean
@@ -173,6 +178,7 @@ def kpi(response: Response, dateFrom: date | None = Query(None, alias='from'), d
         'participation': pct(row['diagnosed'], row['enrolled']),
         'counsel_link': pct(row['linked'], row['diagnosed']),
         'counsel_done': pct(row['counseled_diag'], row['diagnosed']),
+        'counsel_satisfaction': counsel_score,
         'iap_link': pct(row['iap_linked'], row['counseled']),
         'iap_setup': pct(row['iap_setup'], row['counseled']),
         'iap_progress': pct(row['items_done'], row['items_total']),
@@ -190,7 +196,9 @@ def kpi(response: Response, dateFrom: date | None = Query(None, alias='from'), d
             rows.append({'key': ikey, 'name': name, 'formula': formula, 'target': target, 'unit': unit, 'value': value,
                          'rate': None if value is None or target is None else pct(value, target),
                          'status': 'PLANNED' if ikey in PLANNED else status_of(value, target),
-                         'planned': PLANNED.get(ikey), 'note': None})
+                         'planned': PLANNED.get(ikey),
+                         'note': '익명 조사라 학과·학년·유형 조건을 걸면 집계하지 않습니다.'
+                         if ikey == 'counsel_satisfaction' and counsel_filtered else None})
         groups.append({'key': key, 'label': label, 'indicators': rows})
     funnel = [{'key': k, 'label': l, 'count': None if k == 'aftercare' else int(funnel_row[k])} for k, l in FUNNEL]
     return {'refDate': day, 'filters': {'from': frm, 'to': to, 'college': college, 'dept': dept, 'grade': grade, 'type': type},

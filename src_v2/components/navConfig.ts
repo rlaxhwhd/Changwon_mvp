@@ -75,6 +75,8 @@ export const NAV_SECTIONS: NavSection[] = [
       { label: '교수 상담', path: '/counsel/professor', icon: 'fa-user-tie' },
       { label: '상담현황', path: '/counsel/record', icon: 'fa-clipboard-list' },
       { label: '심리검사 신청', path: '/counsel/psych-test', icon: 'fa-clipboard-check' },
+      // 월별 조사(stu-counsel.5, 236) — 상담사가 등록한 달만 카드로 나온다.
+      { label: '상담 만족도 조사', path: '/counsel/satisfaction', icon: 'fa-face-smile' },
     ],
   },
   {

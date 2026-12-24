@@ -1,5 +1,5 @@
 import type { IconType } from 'react-icons'
-import { LuBrain, LuBuilding2, LuCalendarDays, LuChartNoAxesColumn, LuClipboardCheck, LuClock, LuContact, LuFileText, LuGlobe, LuGraduationCap, LuHeadset, LuHouse, LuIdCard, LuInbox, LuList, LuPlay, LuPlus, LuRoute, LuSearch, LuSettings, LuSparkles, LuTable, LuUsers, LuUsersRound, LuUserX } from 'react-icons/lu'
+import { LuBrain, LuBuilding2, LuCalendarDays, LuChartNoAxesColumn, LuClipboardCheck, LuClock, LuContact, LuFileText, LuGlobe, LuGraduationCap, LuHeadset, LuHouse, LuIdCard, LuInbox, LuList, LuPlay, LuPlus, LuRoute, LuSearch, LuSettings, LuSmile, LuSparkles, LuTable, LuUsers, LuUsersRound, LuUserX } from 'react-icons/lu'
 // ─────────────────────────────────────────────────────────────────────────
 // 교직원(백오피스) 포털 네비 단일 소스 — 상담사·교수·조교·시스템관리자 공용.
 // ★ 어느 역할에 보이는지는 여기서 정하지 않는다 — DB `dc.menu_auth`(현행 SY_MENU_AUTH 계승)가 정본이고
@@ -58,6 +58,7 @@ const ALL_SECTIONS: NavSection[] = [
     id: 'adm-counsel', area: 'admin', label: '상담관리', basePaths: ['/counsel-mgmt'], icon: LuHeadset,
     children: [
       { menuCode: 'adm-counsel.counselors', label: '상담사 관리', path: '/counsel-mgmt/counselors', icon: LuContact },
+      { menuCode: 'adm-counsel.satisfaction', label: '상담만족도 관리', path: '/counsel-mgmt/satisfaction', icon: LuSmile },
     ],
   },
   {
@@ -140,6 +141,8 @@ const ALL_SECTIONS: NavSection[] = [
       { label: '상담현황', path: '/counsel/records', icon: LuClipboardCheck },
       // 학생이 나를 지정한 자소서 컨설턴트 컨설팅 신청(counsel.11, 0031) — 진로취업상담사 전용.
       { label: '자소서 컨설팅', path: '/counsel/resume-consults', icon: LuFileText },
+      // 월별 만족도 조사 등록·결과(counsel.12, 236) — 진로취업상담사. 시스템관리자는 /counsel-mgmt/satisfaction 에서 같은 화면을 쓴다.
+      { label: '상담만족도 관리', path: '/counsel/satisfaction', icon: LuSmile },
     ],
   },
   // 심리상담사 검사관리 — 오프라인 심리검사 신청·결과(psy-tests, 140). 진단 관리(CARE 7+)와 다르다.

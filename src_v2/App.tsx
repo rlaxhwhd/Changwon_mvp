@@ -34,6 +34,7 @@ import DiagnosisResultHistory from './pages/diagnosis/DiagnosisResultHistory'
 // 전문상담
 import CareerCounsel from './pages/counsel/CareerCounsel'
 import ProfessorCounsel from './pages/counsel/ProfessorCounsel'
+import CounselSatisfaction, { CounselSatisfactionForm } from './pages/counsel/CounselSatisfaction'
 
 // 취업지원
 import JobSupport from './pages/jobs/JobSupport'
@@ -132,6 +133,9 @@ const router = createBrowserRouter(
         { path: '/counsel/psych',      element: <Navigate to="/counsel/career" replace /> },
         { path: '/counsel/psych-test', element: <Navigate to="/counsel/career" replace /> },
         { path: '/counsel/professor', loader: studentPageLoader('professors', 'slots'), element: <ProfessorCounsel /> },
+        // 월별 상담 만족도 조사(236) — 게이트 없음. 대상 여부는 서버가 판정한다.
+        { path: '/counsel/satisfaction',     element: <CounselSatisfaction /> },
+        { path: '/counsel/satisfaction/:id', element: <CounselSatisfactionForm /> },
 
         // 경력개발 로드맵 — 상담에서 만들어진다. 상담 전에는 볼 것이 없다.
         //   로드맵 보기는 /roadmap/status(로드맵 진행 현황, 3축 보드) 하나다 — 옛 /roadmap/skill-tree 는 삭제됐다.

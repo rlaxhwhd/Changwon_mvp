@@ -1,6 +1,7 @@
 import QualificationManagement from './pages/QualificationManagement'
 import PortalContent from './pages/PortalContent'
 import CounselorDirectory from './pages/CounselorDirectory'
+import CounselSatisfaction from './pages/CounselSatisfaction'
 import CounselHistory from './pages/CounselHistory'
 import MissionManagement from './pages/MissionManagement'
 import QuestManagement from './pages/QuestManagement'
@@ -189,6 +190,7 @@ const router = createBrowserRouter(
                 { path: '/notices', element: <SystemManagement key="notices" tab="notices" /> },
                 { path: '/forecast', element: <EmploymentForecast /> },
                 { path: '/counsel-mgmt/counselors', element: <CounselorDirectory /> },
+                { path: '/counsel-mgmt/satisfaction', element: <CounselSatisfaction /> },
                 { path: '/system/qualifications', element: <QualificationManagement /> },
                 { path: '/system/popups', element: <PortalContent /> },
                 { path: '/counsel-mgmt', element: <Navigate to="/counsel-mgmt/counselors" replace /> },
@@ -240,6 +242,8 @@ const router = createBrowserRouter(
                 // 자소서 컨설팅(0031, counsel.11) — 학생이 나를 지정한 컨설턴트 컨설팅 신청.
                 { path: '/counsel/resume-consults', element: <ResumeConsults /> },
                 { path: '/counsel/resume-consults/:id', element: <ResumeConsultDetailPage /> },
+                // 상담만족도 관리(236, counsel.12) — 시스템관리자는 /counsel-mgmt/satisfaction.
+                { path: '/counsel/satisfaction', element: <CounselSatisfaction /> },
                 { path: '/roadmap/requests', loader: staffPageLoader(['career'], 'roadmapRequests'), element: <RoadmapRequests /> },
                 { path: '/roadmap/progress', loader: staffPageLoader(['career'], 'departments'), element: <RoadmapProgress /> },
                 // ⚠ '/roadmap/create' 는 반드시 ':studentId' 보다 위에 — 아래로 내려가면

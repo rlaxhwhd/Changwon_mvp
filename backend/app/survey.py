@@ -142,6 +142,12 @@ def survey_stats(program_id: str, user=Depends(principal, scope='function'),
             'total': summarize(all_pairs), 'areas': areas}
 
 
+def score_summary(values):
+    """1~5점 목록 → 평균·응답 수·점수 분포. 상담 만족도(counsel_surveys)도 쓴다."""
+    return {'avg': round(sum(values) / len(values), 2) if values else None, 'n': len(values),
+            'distribution': {str(k): sum(1 for v in values if v == k) for k in range(1, 6)}}
+
+
 @router.get('/programs/{program_id}/survey/satisfaction/stats')
 def satisfaction_stats(program_id: str, user=Depends(principal, scope='function'),
                        conn=Depends(connection, scope='function')):
@@ -158,10 +164,6 @@ def satisfaction_stats(program_id: str, user=Depends(principal, scope='function'
             scores.setdefault(a['item_code'], []).append(a['value'])
         else:
             texts.setdefault(a['item_code'], []).append(a['text_value'])
-
-    def score_summary(values):
-        return {'avg': round(sum(values) / len(values), 2) if values else None, 'n': len(values),
-                'distribution': {str(k): sum(1 for v in values if v == k) for k in range(1, 6)}}
 
     areas, comments, all_values = [], [], []
     for area in group_by_area(rows):

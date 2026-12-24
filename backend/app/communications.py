@@ -13,6 +13,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from .administration import administrator
 from .auth import principal
 from .counsel import visibility
+from .counsel_surveys import remind as remind_counsel_survey
 from .db import connection
 from .portal_content import LIVE, router as content_router
 
@@ -94,6 +95,8 @@ def notification_dto(r):
 @router.get('/notifications/summary')
 def notifications_summary(user=Depends(principal,scope='function'), conn=Depends(connection,scope='function')):
     '''GNB 배지용 폴링(60초). 목록과 동일한 최근 23시간 범위만 집계한다.'''
+    if user['kind'] == 'STUDENT':
+        remind_counsel_survey(conn, user['intg_uid'])  # 미응답 상담 만족도 조사 — 하루 한 번만 행이 생긴다
     row = conn.execute('''SELECT count(*) FILTER(WHERE r.notification_id IS NULL) AS unread,
       max(n.occurred_at) AS latest
       FROM dc.notification n LEFT JOIN dc.notification_read r ON r.notification_id=n.id

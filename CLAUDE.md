@@ -121,6 +121,7 @@ React 19 + TypeScript 5.9 + Vite 8 두 SPA + FastAPI + PostgreSQL.
 | **상담에서 6유형 확정** | ✅ DB | `dc.student_type_event` — append-only |
 | **비교과 수료** | ✅ DB | `dc.program_apply.outcome_code` |
 | **비교과 미참여 벌점** | ✅ DB | `dc.penalty_entry` — 부여·회수를 행으로 쌓고 합으로 읽는다 |
+| **월별 상담 만족도 조사**(2026-12-24 확정 — 상담 건별 아님) | ✅ DB | 등록 `POST /counsel-surveys`(진로취업상담사·시스템관리자, 월 1건) → `dc.counsel_survey`. 학생 응답 `POST /my/counsel-surveys/{id}` → `counsel_survey_participant`(누가) + `counsel_survey_response`·`_answer`(무엇) — **익명이라 둘을 잇는 값을 두지 않는다.** 대상은 그 달 진로취업상담 완료 학생, 결과는 마감 후 5명 이상일 때만 공개. 열린 동안 알림은 하루 1행 `dc.notification(source_kind=COUNSEL_SURVEY)` (236) |
 | **수료한 프로그램의 IAP 칸 완료** | ✅ DB | `dc.roadmap_item.status` → `DONE`<br>★ **선발·출석은 칸을 닫지 않는다. 수료만 닫는다**(`spec_v1` §7.2) |
 | **로드맵 생성**(상담과 동시 · 재료3→축3 · 15칸) | ✅ DB | `POST /students/{id}/roadmap/generate` → `dc.roadmap*` — 생성기는 시드 `roadmapOutcome` 채택(AI 계약 미확정 `DB.md` #38) |
 | 상담사가 로드맵 수정 | ✅ DB | `PATCH /students/{id}/roadmap` — 칸 단위 op + 낙관적 잠금 |

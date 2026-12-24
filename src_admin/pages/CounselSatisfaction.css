@@ -1,0 +1,8 @@
+/* 상담만족도 관리 — 표·모달은 공통 스타일, 결과는 ProgramSurveyStats.css 를 쓴다. */
+.csm-form { display: flex; flex-direction: column; gap: 16px; margin-bottom: 20px; }
+.csm-form p { margin: 0; }
+.csm-period { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.csm-actions { display: inline-flex; gap: 6px; }
+.csm-summary { margin: 0; font-size: 14px; color: var(--color-text-secondary); }
+.csm-summary b { color: var(--color-text); }
+.csm-hidden { margin: 0; padding: 24px; border-radius: var(--radius-md); background: var(--muted); font-size: 14px; }

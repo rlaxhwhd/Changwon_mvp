@@ -30,6 +30,7 @@ from .lounge import router as lounge_router
 from .academic_students import router as academic_students_router
 from .counsel import router as counsel_router
 from .counsel_dashboard import router as counsel_dashboard_router
+from .counsel_surveys import router as counsel_surveys_router
 from .stats import router as stats_router
 from .stats_kpi import router as stats_kpi_router
 from .psych_referrals import router as psych_referrals_router
@@ -123,6 +124,7 @@ app.include_router(lounge_router, prefix='/api/v1')
 app.include_router(academic_students_router, prefix='/api/v1')
 app.include_router(counsel_router, prefix='/api/v1')
 app.include_router(counsel_dashboard_router, prefix='/api/v1')
+app.include_router(counsel_surveys_router, prefix='/api/v1')
 app.include_router(stats_router, prefix='/api/v1')
 app.include_router(stats_kpi_router, prefix='/api/v1')
 app.include_router(psych_referrals_router, prefix='/api/v1')
