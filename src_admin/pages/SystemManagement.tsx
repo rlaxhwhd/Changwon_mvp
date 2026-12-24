@@ -1,4 +1,4 @@
-import PageNumbers from '../../shared/components/PageNumbers'
+import AdminPager from '../components/AdminPager'
 import { useEffect, useState } from 'react'
 import { api } from '../../shared/api'
 import { codeItems, loadMetadata } from '../../shared/metadataStore'
@@ -107,7 +107,7 @@ export default function SystemManagement({ tab }: { tab: SystemTab }) {
         {group === 'QUEST_SEMESTER' && <p>학년도별 1학기·2학기 운영 기간을 등록합니다. 퀘스트 관리 → 학기 편성에서 등록한 학기를 고르면 그 기간에 학생에게 표시되고 XP가 지급됩니다. 일일 퀘스트 XP도 방학을 포함해 학기 종료일까지 지급됩니다.</p>}
         <>
         <p>{group === 'ROADMAP_CELL_LIMIT' ? 'AI 로드맵 생성이 축·항목별로 추천하는 칸 수의 최소·최대입니다. IAP는 최대 5칸, 핵심역량은 최대 8칸을 넘을 수 없고, 세부 항목 최소의 합은 전체 최대 이하여야 합니다.' : group === 'QUEST_XP_REWARD' ? '일일·월간·학기 퀘스트의 지급 XP를 수정할 수 있습니다. 변경 전 지급 이력은 유지됩니다.' :definition?.managed_by === 'STRUCTURAL' ? '상태 전이에 사용하는 구조 코드입니다. 조회만 가능합니다.' : definition?.fixed_codes ? '코드값은 고정입니다. 명칭과 정렬을 수정할 수 있습니다.' : '항목을 추가하거나 수정할 수 있습니다. 폐지한 항목은 이력 보존을 위해 비활성 상태로 남습니다.'}</p>
-        {definition?.managed_by === 'OPERATIONAL' && !definition.fixed_codes && <button className="btn btn-primary" onClick={() => edit(group === 'QUEST_SEMESTER'
+        {definition?.managed_by === 'OPERATIONAL' && !definition.fixed_codes && <button className="btn btn-primary admin-row-end" onClick={() => edit(group === 'QUEST_SEMESTER'
           ? { group_code: group, ...semesterIdentity(new Date().getFullYear(), 1), sort_order: 0, is_active: true, payload: { startDate: '', endDate: '' }, version: 0 }
           : { group_code: group, code: '', label: '', sort_order: 0, is_active: true, payload: group === 'COUNSEL_TOPIC' ? {type:'T1',goal:''} : {}, version: 0 })}>항목 추가</button>}
         <table className="dc-list-table data-table"><thead><tr><th>코드</th>{parentGroup && <th>상위</th>}<th>명칭</th>{group === 'ROADMAP_CELL_LIMIT' && <th>최소~최대</th>}<th>정렬</th><th>사용</th><th>관리</th></tr></thead><tbody>
@@ -161,8 +161,8 @@ export default function SystemManagement({ tab }: { tab: SystemTab }) {
         <table className="dc-list-table data-table"><thead><tr><th>교직원 ID</th><th>단대 / 학과 코드</th><th>역할</th><th>기간</th><th>상태</th><th>관리</th></tr></thead><tbody>{(data.items as Assignment[]).map(row => <tr key={row.id}><td>{row.staff_uid}</td><td>{row.college_code} / {row.dept_code}</td><td>{row.role_code}</td><td>{row.valid_from} ~ {row.valid_to ?? '종료일 없음'}</td><td>{row.is_active ? '활성' : '비활성'}</td><td><AssignmentEnd row={row} saving={saving} run={run} /></td></tr>)}</tbody></table>
       </>}
       {tab === 'menus' && <MenuVisibility />}
-      {(tab === 'events' || tab === 'issues') && (data.items as Record<string, unknown>[]).map((row, i) => <details key={String(row.id ?? i)}><summary>{String(row.changed_at ?? row.code)} · {String(row.reason ?? row.detail)}</summary><pre>{JSON.stringify(row,null,2)}</pre></details>)}
-      {tab !== 'menus' && <div className="pagination"><PageNumbers page={page} pages={Math.ceil(data.totalCount / 20)} onChange={setPage} /><button className="btn btn-secondary" disabled={page === 1} onClick={() => setPage(p => p - 1)}>이전</button> {page}페이지 · 총 {data.totalCount}건 <button className="btn btn-secondary" disabled={page * 20 >= data.totalCount} onClick={() => setPage(p => p + 1)}>다음</button></div>}
+      {(tab === 'events' || tab === 'issues') && <div className="sm-log">{(data.items as Record<string, unknown>[]).map((row, i) => <details key={String(row.id ?? i)}><summary>{String(row.changed_at ?? row.code)} · {String(row.reason ?? row.detail)}</summary><pre>{JSON.stringify(row,null,2)}</pre></details>)}</div>}
+      {tab !== 'menus' && <AdminPager page={page} total={data.totalCount} onChange={setPage} />}
     </>}
   </div>
 }

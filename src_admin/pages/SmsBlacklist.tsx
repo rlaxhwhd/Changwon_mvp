@@ -1,8 +1,8 @@
 import { studentDisplayName } from '../../shared/studentDisplayName'
-import PageNumbers from '../../shared/components/PageNumbers'
 import { useState } from 'react'
-import { LuChevronLeft, LuChevronRight, LuInfo, LuPlus, LuSearch, LuUserCheck } from 'react-icons/lu'
+import { LuInfo, LuPlus, LuSearch, LuUserCheck } from 'react-icons/lu'
 import AdminModal from '../components/AdminModal'
+import AdminPager from '../components/AdminPager'
 import EmptyState from '../components/EmptyState'
 import { PageTitle } from '../components/PageCrumb'
 import { useListData } from '../hooks/useListData'
@@ -12,15 +12,6 @@ import { useExcelBulkUpload } from '../components/ExcelBulkUpload'
 import type { SmsBlockRow } from '../data/smsBlacklist'
 import './ProgramBlacklist.css'
 import './SmsBlacklist.css'
-
-function Pager({ page, count, onChange }: { page: number; count: number; onChange: (page: number) => void }) {
-  const pages = Math.max(1, Math.ceil(count / 20))
-  return <nav className="blk-pager" aria-label="목록 페이지">
-    <button type="button" aria-label="이전 페이지" disabled={page <= 1} onClick={() => onChange(page - 1)}><LuChevronLeft /></button>
-    <PageNumbers page={page} pages={pages} onChange={onChange} /><span>{page} / {pages}</span>
-    <button type="button" aria-label="다음 페이지" disabled={page >= pages} onClick={() => onChange(page + 1)}><LuChevronRight /></button>
-  </nav>
-}
 
 function BlockModal({ initial, onClose, onSaved }: { initial: SmsBlockRow | null; onClose: () => void; onSaved: () => void }) {
   const [selected, setSelected] = useState(initial)
@@ -47,7 +38,7 @@ function BlockModal({ initial, onClose, onSaved }: { initial: SmsBlockRow | null
         </label>)}
         {search && !candidates.data.items.length && <p>등록 가능한 학생이 없습니다. 이미 차단된 학생은 제외됩니다.</p>}
       </div>}
-      {candidates.data.totalCount > 20 && <Pager page={page} count={candidates.data.totalCount} onChange={setPage} />}
+      {candidates.data.totalCount > 20 && <AdminPager page={page} unit="명" total={candidates.data.totalCount} onChange={setPage} />}
     </>}
     {selected && <div className="admin-editor-hint"><LuInfo /> {studentDisplayName(selected.studentName, selected.studentId)} · {selected.studentNo} · {selected.studentMajor}</div>}
     {initial && <>
@@ -59,7 +50,7 @@ function BlockModal({ initial, onClose, onSaved }: { initial: SmsBlockRow | null
           <small>{event.actorName} · {new Date(event.occurredAt).toLocaleString('ko-KR')}</small>
         </li>)}
       </ul>}
-      {history.data.totalCount > 20 && <Pager page={historyPage} count={history.data.totalCount} onChange={setHistoryPage} />}
+      {history.data.totalCount > 20 && <AdminPager page={historyPage} total={history.data.totalCount} onChange={setHistoryPage} />}
     </>}
     <label className="admin-field"><span>{blocking ? '차단' : '해제'} 사유</span>
       <textarea value={reason} onChange={e => setReason(e.target.value)} maxLength={1000} rows={3} placeholder="사유를 입력하세요" />
@@ -116,7 +107,7 @@ export default function SmsBlacklist() {
             <span className="blk-c-mono">{row.studentNo}</span><span>{row.college ?? '소속 미등록'}</span><span>{row.studentMajor}</span><span>SMS 차단</span>
           </button>)}
         </div>}
-      <Pager page={page} count={data.totalCount} onChange={setPage} />
+      {data.totalCount > 0 && <AdminPager page={page} unit="명" total={data.totalCount} onChange={setPage} />}
     </section>
     {editing !== undefined && <BlockModal initial={editing} onClose={() => setEditing(undefined)}
       onSaved={() => { setEditing(undefined); setPage(1); refetch() }} />}

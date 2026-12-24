@@ -54,7 +54,7 @@ function AddItem({ areaCode, dictionary, used, onPick, onCreated }: {
   const { run, saving, error } = useAsyncAction()
   const spare = dictionary.items.filter(item => item.areaKey === areaCode && !used.includes(item.code))
 
-  if (!open) return <button type="button" className="admin-btn sm sf-add" onClick={() => setOpen(true)}><LuPlus /> 이 영역에 문항 추가</button>
+  if (!open) return <button type="button" className="admin-btn admin-btn-ghost sm sf-add" onClick={() => setOpen(true)}><LuPlus /> 이 영역에 문항 추가</button>
   return (
     <div className="sf-add-panel">
       <div className="sf-add-row">
@@ -70,7 +70,7 @@ function AddItem({ areaCode, dictionary, used, onPick, onCreated }: {
                   const code = await createItem(dictionary, areaCode, label.trim(), kind, PART_REASON)
                   onCreated(code); setLabel('')
                 })}>등록하고 담기</button>
-        <button type="button" className="admin-btn sm" onClick={() => setOpen(false)}><LuX /> 닫기</button>
+        <button type="button" className="admin-btn admin-btn-ghost sm" onClick={() => setOpen(false)}><LuX /> 닫기</button>
       </div>
       {spare.length > 0 && (
         <div className="sf-add-row">
@@ -96,7 +96,7 @@ function AddArea({ group, dictionary, used, onPick, onCreated }: {
   const { run, saving, error } = useAsyncAction()
   const spare = dictionary.areas.filter(area => area.group === group && !used.includes(area.code))
 
-  if (!open) return <button type="button" className="admin-btn sf-add-area" onClick={() => setOpen(true)}><LuPlus /> 영역 추가</button>
+  if (!open) return <button type="button" className="admin-btn admin-btn-ghost sf-add-area" onClick={() => setOpen(true)}><LuPlus /> 영역 추가</button>
   return (
     <div className="sf-add-panel sf-add-panel--area">
       <div className="sf-add-row">
@@ -107,7 +107,7 @@ function AddArea({ group, dictionary, used, onPick, onCreated }: {
                   const code = await createArea(dictionary, group, label.trim(), PART_REASON)
                   onCreated(code); setLabel('')
                 })}>등록하고 담기</button>
-        <button type="button" className="admin-btn sm" onClick={() => setOpen(false)}><LuX /> 닫기</button>
+        <button type="button" className="admin-btn admin-btn-ghost sm" onClick={() => setOpen(false)}><LuX /> 닫기</button>
       </div>
       {spare.length > 0 && (
         <div className="sf-add-row">
@@ -144,7 +144,7 @@ function ItemLabel({ code, label, dictionary, onSaved }: {
       <input value={draft} autoFocus maxLength={200} onChange={e => setDraft(e.target.value)} />
       <button type="button" className="admin-btn admin-btn-primary sm" disabled={!draft.trim() || saving}
               onClick={() => run(async () => { await renameItem(item, draft.trim(), '문항 문장 수정'); setEditing(false); onSaved() })}>저장</button>
-      <button type="button" className="admin-btn sm" onClick={() => setEditing(false)}>취소</button>
+      <button type="button" className="admin-btn admin-btn-ghost sm" onClick={() => setEditing(false)}>취소</button>
       {error && <em className="sf-error">{error}</em>}
     </span>
   )
@@ -267,7 +267,7 @@ export default function SurveyForms() {
                 <small>{statusLabel(form)}</small>
               </button>
             ))}
-            <button type="button" className="admin-btn" disabled={saving || mine.some(form => form.status === 'DRAFT')}
+            <button type="button" className="admin-btn admin-btn-ghost" disabled={saving || mine.some(form => form.status === 'DRAFT')}
                     title={mine.some(form => form.status === 'DRAFT') ? '작성 중인 초안을 먼저 게시하거나 버리세요.' : undefined}
                     onClick={() => run(async () => {
                       const draft = await createSurveyForm(kind, '', '새 설문지 작성')
@@ -316,11 +316,11 @@ export default function SurveyForms() {
                       {areaLabels.get(area.areaCode) ?? area.areaCode}
                       {editable && (
                         <span className="sf-area-tools">
-                          <button type="button" className="admin-btn sm" aria-label="영역 위로" disabled={position === 0}
+                          <button type="button" className="admin-btn admin-btn-ghost sm" aria-label="영역 위로" disabled={position === 0}
                                   onClick={() => moveArea(areaIndex, -1)}><LuChevronUp /></button>
-                          <button type="button" className="admin-btn sm" aria-label="영역 아래로" disabled={position === visible.length - 1}
+                          <button type="button" className="admin-btn admin-btn-ghost sm" aria-label="영역 아래로" disabled={position === visible.length - 1}
                                   onClick={() => moveArea(areaIndex, 1)}><LuChevronDown /></button>
-                          <button type="button" className="admin-btn sm" onClick={() => setPlan(list => list.filter((_, i) => i !== areaIndex))}>
+                          <button type="button" className="admin-btn admin-btn-ghost sm" onClick={() => setPlan(list => list.filter((_, i) => i !== areaIndex))}>
                             <LuTrash2 /> 영역 빼기
                           </button>
                         </span>
@@ -345,11 +345,11 @@ export default function SurveyForms() {
                           : <span className="sf-text-preview" aria-hidden="true">자유 서술</span>}
                         {editable && (
                           <span className="sf-item-tools">
-                            <button type="button" className="admin-btn sm" aria-label="문항 위로" disabled={itemIndex === 0}
+                            <button type="button" className="admin-btn admin-btn-ghost sm" aria-label="문항 위로" disabled={itemIndex === 0}
                                     onClick={() => patchArea(areaIndex, a => ({ ...a, items: move(a.items, itemIndex, -1) }))}><LuChevronUp /></button>
-                            <button type="button" className="admin-btn sm" aria-label="문항 아래로" disabled={itemIndex === items.length - 1}
+                            <button type="button" className="admin-btn admin-btn-ghost sm" aria-label="문항 아래로" disabled={itemIndex === items.length - 1}
                                     onClick={() => patchArea(areaIndex, a => ({ ...a, items: move(a.items, itemIndex, 1) }))}><LuChevronDown /></button>
-                            <button type="button" className="admin-btn sm" aria-label="문항 빼기"
+                            <button type="button" className="admin-btn admin-btn-ghost sm" aria-label="문항 빼기"
                                     onClick={() => patchArea(areaIndex, a => ({ ...a, items: a.items.filter(code => code !== item.code) }))}><LuX /></button>
                           </span>
                         )}
@@ -383,7 +383,7 @@ export default function SurveyForms() {
                 {error && <p className="sf-error" role="alert">{error}</p>}
                 <div className="sf-action-buttons">
                   {editable && (
-                    <button type="button" className="admin-btn" disabled={!dirty || !reason.trim() || saving}
+                    <button type="button" className="admin-btn admin-btn-ghost" disabled={!dirty || !reason.trim() || saving}
                             onClick={() => run(async () => { await saveSurveyForm(selected, plan, memo, reason.trim()); await after(selected.id) })}>
                       구성 저장
                     </button>
@@ -395,7 +395,7 @@ export default function SurveyForms() {
                               onClick={() => run(async () => { await publishSurveyForm(selected, reason.trim()); await after(selected.id) })}>
                         <LuSend /> 게시
                       </button>
-                      <button type="button" className="admin-btn" disabled={!reason.trim() || saving}
+                      <button type="button" className="admin-btn admin-btn-ghost" disabled={!reason.trim() || saving}
                               onClick={() => run(async () => { await discardSurveyForm(selected, reason.trim()); await after(null) })}>
                         <LuTrash2 /> 초안 버리기
                       </button>

@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react'
 import { api } from '../../shared/api'
 import { Badge, Modal, Preview, statuses, endpoint, type Catalog, type Proof, type Status, type Listing } from '../../shared/Qualification'
+import AdminPager from '../components/AdminPager'
 import { PageTitle } from '../components/PageCrumb'
+import './QualificationManagement.css'
 
 const blank=(kind:Catalog['kind']):Catalog=>({kind,label:'',issuer:'',tier:kind==='CERTIFICATE'?'2군':null,grades:[],months:null,active:true,version:0})
 function Fields({value:c,onChange}:{value:Catalog;onChange:(c:Catalog)=>void}) {
@@ -33,7 +35,7 @@ export default function QualificationManagement(){
   }catch(e){setError((e as Error).message)}finally{setBusy(false)}
  }
  const list=data.catalog.filter(c=>c.kind===kind&&c.label.toLowerCase().includes(search.toLowerCase()))
- return <div className="admin-page qa"><header className="qa-header"><div><PageTitle>자격·어학 인증 관리</PageTitle><p>학생 증빙을 심사하고 인증 기준정보를 관리합니다.</p></div><button onClick={load} disabled={loading}>새로고침</button></header>
+ return <div className="admin-page qa"><header className="admin-page-head"><div><PageTitle>자격·어학 인증 관리</PageTitle><p className="admin-page-meta">학생 증빙을 심사하고 인증 기준정보를 관리합니다.</p></div><button onClick={load} disabled={loading}>새로고침</button></header>
  <div className="qa-stats">{(['PENDING','APPROVED','REJECTED','REVOKED'] as Status[]).map(s=><div key={s}>{statuses[s]}<strong>{data.counts.find(c=>c.status===s)?.n??0}</strong></div>)}</div>
  <div className="qa-tabs" role="tablist">{[['review','인증 심사'],['CERTIFICATE','자격증 기준정보'],['LANGUAGE','어학 기준정보']].map(([t,label])=><button role="tab" aria-selected={tab===t} key={t} onClick={()=>{setTab(t);setSearch('');if(t!=='review')setKind(t as Catalog['kind'])}}>{label}</button>)}</div>
  {error&&!selected&&!editing&&<p className="qa-error" role="alert">{error}</p>}
@@ -43,7 +45,7 @@ export default function QualificationManagement(){
  <div className="qa-table-wrap"><table><thead><tr><th style={{width:'20%'}}>학생</th><th style={{width:'32%'}}>자격·시험</th><th>취득·응시일</th><th>상태</th><th>관리</th></tr></thead><tbody>
  {data.rows.map(r=><tr key={r.id}><td><strong>{r.name}</strong><small>{r.student_no} · {r.major_label}</small></td><td><strong>{r.canonical||r.label}</strong><small>{r.kind==='LANGUAGE'?'어학 · '+r.score:(r.tier||'분류 확인 필요')}</small></td><td className="qa-date">{r.acquired}</td><td><Badge row={r}/></td><td><button onClick={()=>open(r)}>{r.status==='PENDING'?'심사':'상세'}</button></td></tr>)}
  </tbody></table></div>{!data.rows.length&&<p className="qa-empty">{loading?'불러오는 중입니다.':'해당 상태의 신청이 없습니다.'}</p>}
- <div className="qa-actions"><button disabled={page===1||loading} onClick={()=>setPage(page-1)}>이전</button><span>{page} 페이지</span><button disabled={data.rows.length<25||loading} onClick={()=>setPage(page+1)}>다음</button></div>
+ <AdminPager page={page} total={data.counts.find(c=>c.status===status)?.n??0} pageSize={25} onChange={setPage} disabled={loading}/>
  </>:<>
  <div className="qa-tools"><input aria-label="기준정보 검색" placeholder="자격·시험명 검색" value={search} onChange={e=>setSearch(e.target.value)}/><span>{list.length}개</span><button className="qa-primary" onClick={()=>{setError('');setCatalog(blank(kind));setEditing(true)}}>기준정보 등록</button></div>
  <div className="qa-table-wrap"><table><thead><tr><th style={{width:'37%'}}>명칭</th><th>발급기관·유형</th><th>{kind==='CERTIFICATE'?'분류 그룹':'인정 기준'}</th><th>사용</th><th>관리</th></tr></thead><tbody>{list.map(c=><tr key={c.id}><td><strong>{c.label}</strong></td><td>{c.issuer||c.source_type||'미지정'}</td><td>{kind==='CERTIFICATE'?c.tier:(c.grades.join(', ')||'점수형')}</td><td>{c.active?'사용':'중지'}</td><td><button onClick={()=>{setError('');setCatalog(c);setEditing(true)}}>수정</button></td></tr>)}</tbody></table></div>

@@ -1,7 +1,7 @@
 /** 취업예측분석시스템 — 졸업(예정)자 취업 현황 대장(시스템관리자). 목록 디자인은 교수 상담신청 접수 화면을 따른다. */
 import { useEffect, useRef, useState } from 'react'
-import { LuChevronLeft, LuChevronRight, LuDownload, LuLoaderCircle, LuSearch, LuUpload } from 'react-icons/lu'
-import PageNumbers from '../../shared/components/PageNumbers'
+import { LuDownload, LuLoaderCircle, LuSearch, LuUpload } from 'react-icons/lu'
+import AdminPager from '../components/AdminPager'
 import { useAsyncAction } from '../../shared/useAsyncAction'
 import AdminModal from '../components/AdminModal'
 import EmptyState from '../components/EmptyState'
@@ -367,14 +367,7 @@ export default function EmploymentForecast() {
                 </tbody>
               </table>
             </div>
-            {pages > 1 && (
-              <div className="admin-pagination">
-                <button type="button" className="admin-page-btn" disabled={page === 1} onClick={() => setPage(value => Math.max(1, value - 1))}><LuChevronLeft /></button>
-                <PageNumbers page={page} pages={pages} onChange={setPage} />
-                <span className="admin-page-info">{page} / {pages} 페이지 · 총 {data.totalCount}건</span>
-                <button type="button" className="admin-page-btn" disabled={page === pages} onClick={() => setPage(value => Math.min(pages, value + 1))}><LuChevronRight /></button>
-              </div>
-            )}
+            <div className="forecast-pager"><AdminPager page={page} total={data.totalCount} pageSize={PAGE_SIZE} onChange={setPage} /></div>
           </>
         )}
       </section>

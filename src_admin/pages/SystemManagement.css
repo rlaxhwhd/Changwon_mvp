@@ -2,8 +2,12 @@
 .system-management { color: var(--text); }
 .system-management h2 { font-size: 20px; font-weight: 700; }
 .system-management p:not(.admin-page-desc) { color: var(--text-sub); line-height: 1.6; margin: var(--sp-2) 0; }
-.system-management .pagination { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); }
+/* .admin-page 가 간격(gap)을 주므로 바로 아래 자식의 위아래 여백은 뺀다 — 겹치면 간격이 두 배가 된다. */
+.admin-page.system-management > :is(p, label) { margin-block: 0; }
 .system-management .btn { padding: var(--sp-2) var(--sp-4); min-height: 40px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--bg-card); color: var(--text); font-weight: 600; cursor: pointer; }
+.system-management td .btn { min-height: 32px; padding: 0 12px; font-size: 13px; }
+.system-management .sm-log { border: 1px solid var(--border); border-radius: var(--radius-md); overflow: hidden; background: var(--bg-card); }
+.system-management .sm-log details:last-child { border-bottom: 0; }
 .system-management .btn-primary { background: var(--primary); border-color: var(--primary); color: var(--bg-card); }
 .system-management .btn:disabled { opacity: .5; cursor: not-allowed; }
 .system-management :is(input,select,textarea) { border: 1px solid var(--border); border-radius: var(--radius-xs); padding: var(--sp-2); background: var(--bg-card); color: var(--text); min-height: 40px; max-width: 100%; }

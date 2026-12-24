@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { PopupCard, center, type Position } from '../../shared/PopupStage'
 import { api, apiResponse } from '../../shared/api'
+import AdminPager from '../components/AdminPager'
 import { PageTitle } from '../components/PageCrumb'
 import './PortalContent.css'
 
@@ -130,12 +131,10 @@ export default function PortalContent() {
         <thead><tr><th>순서</th><th>이미지 설명</th><th>게시 기간</th><th>공개 설정</th><th>관리</th></tr></thead>
         <tbody>{list.items.map(row => <tr key={row.id}><td>{row.sortOrder}</td><td>{row.title}</td>
           <td>{row.startsAt || '제한 없음'} ~ {row.endsAt || '제한 없음'}</td><td>{row.active ? '공개' : '비공개'}</td>
-          <td><button className="admin-btn admin-btn-ghost" disabled={!!draft} onClick={() => start(row)}>수정</button></td></tr>)}
+          <td><button className="admin-btn admin-btn-ghost sm" disabled={!!draft} onClick={() => start(row)}>수정</button></td></tr>)}
           {!list.items.length && <tr><td colSpan={5}>등록된 항목이 없습니다.</td></tr>}</tbody>
       </table>
-      <div className="pagination"><button className="admin-btn admin-btn-ghost" disabled={!!draft || page === 1} onClick={() => setPage(page - 1)}>이전</button>
-        {page}페이지 · 총 {list.totalCount}건
-        <button className="admin-btn admin-btn-ghost" disabled={!!draft || page * 20 >= list.totalCount} onClick={() => setPage(page + 1)}>다음</button></div>
+      <AdminPager page={page} total={list.totalCount} onChange={setPage} disabled={!!draft} />
     </>}
     <section className="pc-toolbar">
       <div><strong>Plus 포털</strong><p>Plus 운영자 계정으로 별도 관리합니다.</p></div>

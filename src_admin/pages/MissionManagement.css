@@ -1,6 +1,6 @@
 .mm-page { --mm-border: var(--color-border, #e2e6ec); --mm-sub: var(--color-text-muted, #667085); }
 .mm-page fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
-.mm-toolbar, .mm-heading, .mm-actions, .mm-search, .mm-pagination { display: flex; align-items: center; gap: 12px; }
+.mm-toolbar, .mm-heading, .mm-actions, .mm-search { display: flex; align-items: center; gap: 12px; }
 .mm-toolbar { flex-wrap: wrap; padding: 18px 20px !important; border: 1px solid var(--mm-border) !important; border-radius: 12px; background: #fff; }
 .mm-page label { display: grid; gap: 7px; font-size: 13px; font-weight: 600; }
 .mm-page input:not([type=checkbox]):not([type=radio]), .mm-page textarea, .mm-page select { width: 100%; border: 1px solid var(--mm-border); border-radius: 7px; padding: 10px 12px; background: #fff; color: inherit; font: inherit; font-size: 13px; }
@@ -18,7 +18,7 @@
 .mm-heading small { font-size: 12px; font-weight: 500; color: var(--mm-sub); }
 .mm-kicker { font-size: 11px; color: #386858; font-weight: 700; }
 .mm-search { margin-bottom: 18px; }
-.mm-search input { min-width: 0; flex: 1; }
+.mm-search input { min-width: 0; height: 40px; flex: 1; }
 .mm-search select { width: 90px; }
 .mm-table-scroll { overflow-x: auto; }
 .mm-table td { overflow-wrap: anywhere; }
@@ -35,8 +35,8 @@
 .mm-selected strong { display: block; font-size: 13px; line-height: 1.6; overflow-wrap: anywhere; white-space: pre-wrap; }
 .mm-selected p { font-size: 12px; color: var(--mm-sub); margin: 4px 0 0; }
 .mm-order { display: flex; gap: 3px; }
-.mm-order button, .mm-pagination button { border: 1px solid var(--mm-border); border-radius: 6px; background: #fff; padding: 5px 8px; }
-.mm-pagination { justify-content: center; margin-top: 20px; font-size: 12px; }
+.mm-order button { border: 1px solid var(--mm-border); border-radius: 6px; background: #fff; padding: 5px 8px; }
+.mm-panel .admin-pager { margin-top: 20px; }
 .mm-empty { padding: 36px 12px; color: var(--mm-sub); font-size: 13px; text-align: center; line-height: 1.8; }
 .mm-page button { cursor: pointer; }
 .mm-page button:disabled { opacity: .5; cursor: default; }

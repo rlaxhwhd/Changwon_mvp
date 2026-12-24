@@ -1,11 +1,7 @@
 import { studentDisplayName } from '../../shared/studentDisplayName'
 import { useExportSelection } from '../../shared/useExportSelection'
-import { pageNumbers } from '../../shared/pagination'
 import type { IconType } from 'react-icons'
 import {
-  LuChevronLeft,
-  LuChevronRight,
-  LuChevronsRight,
   LuDownload,
   LuHand,
   LuLoaderCircle,
@@ -32,11 +28,11 @@ import { collegeOf } from '../data/colleges'
 import CollegeDeptFilter from '../../shared/CollegeDeptFilter'
 import type { CollegeDeptValue } from '../../shared/CollegeDeptFilter'
 import { studentNoOf } from '../data/studentRoster'
-import { totalPages } from '../data/query'
 import { useListData } from '../hooks/useListData'
 import { useAsyncAction } from '../../shared/useAsyncAction'
 import { downloadXlsx } from '../../shared/xlsx'
 import AdminModal from '../components/AdminModal'
+import AdminPager from '../components/AdminPager'
 import EmptyState from '../components/EmptyState'
 import { PageTitle } from '../components/PageCrumb'
 import './ProgramBlacklist.css'
@@ -171,15 +167,12 @@ export default function ProgramBlacklist() {
 
   const items = result.items
   const selection = useExportSelection(JSON.stringify([query, org, ptsMin, scope]), items, row => row.studentId, isLoading)
-  const pages = totalPages(result)
 
   // 필터 변경 시 항상 1페이지부터
   const onFilter = (setter: (v: string) => void) => (v: string) => { setter(v); setPage(1) }
 
   // 벌점 차감·해제 후 재조회 + 집계 갱신
   const refresh = () => { refetch(); setRefreshKey(k => k + 1); setSelected(null) }
-
-  const pageWindow = pageNumbers(page, pages)
 
   const excel = useExcelBulkUpload({
     templateName: '비교과_블랙리스트_등록양식.xlsx',
@@ -253,7 +246,7 @@ export default function ProgramBlacklist() {
           총 <em>{result.totalCount}</em> 개
           {isLoading && <LuLoaderCircle className="admin-spin" />}
         </span>
-        <button type="button" className="blk-excel-btn" onClick={downloadExcel} disabled={!selection.count || isLoading}>
+        <button type="button" className="admin-btn admin-btn-ghost" onClick={downloadExcel} disabled={!selection.count || isLoading}>
           <LuDownload /> 엑셀 다운로드 ({selection.count})
         </button>
       </div>
@@ -302,22 +295,7 @@ export default function ProgramBlacklist() {
               })}
             </div>
 
-            <nav className="blk-pager" aria-label="블랙리스트 페이지">
-              <button type="button" disabled={page === 1} onClick={() => setPage(page - 1)} aria-label="이전">
-                <LuChevronLeft />
-              </button>
-              {pageWindow.map(p => (
-                <button type="button" key={p} className={p === page ? 'active' : ''} onClick={() => setPage(p)}>
-                  {p}
-                </button>
-              ))}
-              <button type="button" disabled={page >= pages} onClick={() => setPage(page + 1)} aria-label="다음">
-                <LuChevronRight />
-              </button>
-              <button type="button" disabled={page >= pages} onClick={() => setPage(pages)} aria-label="마지막">
-                <LuChevronsRight />
-              </button>
-            </nav>
+            <AdminPager page={page} total={result.totalCount} pageSize={PER_PAGE} unit="명" onChange={setPage} />
           </>
         )}
       </section>

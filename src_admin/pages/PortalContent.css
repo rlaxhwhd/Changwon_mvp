@@ -10,7 +10,6 @@
   gap: 16px;
   flex-wrap: wrap;
 }
-.portal-content .pagination { display: flex; align-items: center; gap: 12px; }
 .portal-content .pc-toolbar { justify-content: space-between; }
 .portal-content .pc-toolbar strong { font-size: 16px; }
 .portal-content .pc-toolbar p { margin-top: 5px; color: var(--color-text-secondary); }

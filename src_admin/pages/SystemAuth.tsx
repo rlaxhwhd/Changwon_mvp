@@ -5,7 +5,8 @@ import { useState, type FormEvent } from 'react'
 import { api, queryString } from '../../shared/api'
 import { loadMetadata } from '../../shared/metadataStore'
 import MenuVisibility from './MenuVisibility'
-import { formatTime, Pager, Shell, Status, todayKst, useQuery } from './SystemAccess'
+import AdminPager from '../components/AdminPager'
+import { formatTime, Shell, Status, todayKst, useQuery } from './SystemAccess'
 import './SystemAccess.css'
 
 type Page<T> = { items: T[]; totalCount: number; page: number; pageSize: number }
@@ -57,7 +58,7 @@ function GrantForm({ personUid, personName, role, mode, onDone, onCancel }: {
       <input required maxLength={1000} value={reason} placeholder="예: 2027학년도 시스템 운영 담당 지정" onChange={e => setReason(e.target.value)} />
     </label>
     <button className="admin-btn admin-btn-primary" type="submit" disabled={saving || !reason.trim()}>{saving ? '저장 중…' : mode === 'grant' ? '부여' : '회수'}</button>
-    <button className="admin-btn admin-btn-ghost sm" type="button" onClick={onCancel} disabled={saving}>취소</button>
+    <button className="admin-btn admin-btn-ghost" type="button" onClick={onCancel} disabled={saving}>취소</button>
     {error && <p role="alert">{error}</p>}
   </form>
 }
@@ -82,7 +83,7 @@ function StaffSearch({ onPick }: { onPick: (staff: Staff) => void }) {
       </button>)}
       {!query.loading && !query.data.items.length && <p>검색 결과가 없습니다.</p>}
     </div>}
-    {q && query.data.totalCount > 20 && <Pager page={page} total={query.data.totalCount} onChange={setPage} />}
+    {q && query.data.totalCount > 20 && <AdminPager page={page} unit="명" total={query.data.totalCount} onChange={setPage} />}
   </div>
 }
 
@@ -112,7 +113,7 @@ export function AuthGroups() {
           </button>)}
         </div>
       </section>
-      {group && <section aria-label={`${group.label} 사용자`}>
+      {group && <section className="sa-stack" aria-label={`${group.label} 사용자`}>
         <div className="sa-panel">
           <h2>{group.label}</h2>
           <p>{group.base_group
@@ -121,7 +122,7 @@ export function AuthGroups() {
           {group.description && <p>{group.description}</p>}
           <form className="sa-form" onSubmit={e => { e.preventDefault(); setQ(draft.trim()); setPage(1) }}>
             <label className="sa-field sa-grow"><span>그룹 내 검색</span><input value={draft} maxLength={100} placeholder="이름·아이디·사번" onChange={e => setDraft(e.target.value)} /></label>
-            <button className="admin-btn admin-btn-ghost sm">조회</button>
+            <button className="admin-btn admin-btn-ghost">조회</button>
             {!group.base_group && <button className="admin-btn admin-btn-primary" type="button" onClick={() => { setAdding(true); setAction(null) }}>사용자 추가</button>}
           </form>
         </div>
@@ -144,7 +145,7 @@ export function AuthGroups() {
           </tr>)}
           {!members.loading && !members.data.items.length && <tr><td colSpan={7}>이 그룹에 사용자가 없습니다.</td></tr>}
         </tbody></table>
-        <Pager page={page} total={members.data.totalCount} onChange={setPage} />
+        <AdminPager page={page} unit="명" total={members.data.totalCount} onChange={setPage} />
       </section>}
     </div>
   </Shell>
@@ -181,9 +182,9 @@ export function AuthManagement() {
   const [tab, setTab] = useState<'people' | 'menus'>('people')
   const [staff, setStaff] = useState<Staff | null>(null)
   return <Shell title="권한관리">
-    <div className="sa-tabs" role="tablist" aria-label="권한관리 구분">
-      <button role="tab" aria-selected={tab === 'people'} className={`admin-btn ${tab === 'people' ? 'admin-btn-primary' : 'admin-btn-ghost'}`} onClick={() => setTab('people')}>사용자 권한 지정</button>
-      <button role="tab" aria-selected={tab === 'menus'} className={`admin-btn ${tab === 'menus' ? 'admin-btn-primary' : 'admin-btn-ghost'}`} onClick={() => setTab('menus')}>그룹별 메뉴 권한</button>
+    <div className="admin-tabs sa-tabs" role="tablist" aria-label="권한관리 구분">
+      <button role="tab" aria-selected={tab === 'people'} className={`admin-tab${tab === 'people' ? ' active' : ''}`} onClick={() => setTab('people')}>사용자 권한 지정</button>
+      <button role="tab" aria-selected={tab === 'menus'} className={`admin-tab${tab === 'menus' ? ' active' : ''}`} onClick={() => setTab('menus')}>그룹별 메뉴 권한</button>
     </div>
     {tab === 'people' ? <div className="sa-layout">
       <StaffSearch onPick={setStaff} />
@@ -228,14 +229,14 @@ export function AdminIps() {
       {activeCount ? <>허용 IP <strong>{activeCount}</strong>건 — 이 목록 밖의 IP에서는 관리자 기능을 쓸 수 없습니다.</> : '등록된 허용 IP가 없어 모든 IP에서 관리자 기능을 쓸 수 있습니다.'}
       {' '}지금 접속한 IP: <strong>{query.data.currentIp ?? '확인 불가'}</strong>
     </p>
-    <button className="admin-btn admin-btn-primary" type="button" onClick={() => open('new')}>신규등록</button>
+    <button className="admin-btn admin-btn-primary admin-row-end" type="button" onClick={() => open('new')}>신규등록</button>
     {editing && <form className="sa-form sa-panel" onSubmit={save} aria-label="허용 IP 저장">
       <label className="sa-field"><span>접근허가IP</span><input required maxLength={50} value={ipRange} placeholder="10.100.29.44 또는 10.100.0.0/16" onChange={e => setIpRange(e.target.value)} /></label>
       <label className="sa-field sa-grow"><span>메모</span><input maxLength={200} value={memo} onChange={e => setMemo(e.target.value)} /></label>
       <label className="sa-field"><input type="checkbox" checked={active} onChange={e => setActive(e.target.checked)} /> 사용</label>
       <label className="sa-field sa-grow"><span>변경 사유</span><input required maxLength={1000} value={reason} onChange={e => setReason(e.target.value)} /></label>
       <button className="admin-btn admin-btn-primary" type="submit" disabled={saving || !reason.trim()}>{saving ? '저장 중…' : '저장'}</button>
-      <button className="admin-btn admin-btn-ghost sm" type="button" onClick={() => setEditing(null)} disabled={saving}>취소</button>
+      <button className="admin-btn admin-btn-ghost" type="button" onClick={() => setEditing(null)} disabled={saving}>취소</button>
       {error && <p role="alert">{error}</p>}
     </form>}
     <Status {...query} />

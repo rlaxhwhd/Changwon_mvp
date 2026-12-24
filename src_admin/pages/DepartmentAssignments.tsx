@@ -1,4 +1,4 @@
-import PageNumbers from '../../shared/components/PageNumbers'
+import AdminPager from '../components/AdminPager'
 import { useEffect, useState } from 'react'
 import { api, queryString } from '../../shared/api'
 import CollegeDeptFilter from '../../shared/CollegeDeptFilter'
@@ -15,10 +15,6 @@ type Page<T> = { items: T[]; totalCount: number }
 type Listing = Page<Target> & { depts: OrgOption[] }
 const endpoint = '/system/department-assignments'
 const message = (error: unknown) => error instanceof Error ? error.message : '요청을 처리하지 못했습니다.'
-
-function Pager({ page, total, onChange, disabled = false }: { page: number; total: number; onChange: (page: number) => void; disabled?: boolean }) {
-  return <div className="da-pagination"><button className="admin-btn admin-btn-ghost" disabled={disabled || page === 1} onClick={() => onChange(page - 1)}>이전</button><PageNumbers page={page} pages={Math.ceil(total / 20)} onChange={onChange} disabled={disabled} /><span>{page} / {Math.max(1, Math.ceil(total / 20))} 페이지</span><button className="admin-btn admin-btn-ghost" disabled={disabled || page * 20 >= total} onClick={() => onChange(page + 1)}>다음</button></div>
-}
 
 function StaffSearch({ role, target, onClose, onSaved }: { role: Role; target: Target; onClose: () => void; onSaved: () => void }) {
   const label = role === 'assistant' ? '조교' : '교수'
@@ -57,7 +53,7 @@ function StaffSearch({ role, target, onClose, onSaved }: { role: Role; target: T
           {data?.items.map(person => { const assigned = target.assignments.some(a => a.staff_uid === person.staff_uid); return <tr key={person.staff_uid}><td>{person.name}</td><td>{person.employee_no}</td><td>{person.organization || '—'}</td><td className="da-phone">{person.mobile || '—'}</td><td><button className="da-action" disabled={saving || assigned} onClick={() => void register(person)}>{assigned ? '배정됨' : '등록'}</button></td></tr> })}
           {!data?.items.length && <tr><td colSpan={5} className="da-empty">검색된 {label}가 없습니다.</td></tr>}
         </tbody></table></div>
-        <Pager page={page} total={data?.totalCount ?? 0} onChange={n => { setPage(n); setLoading(true) }} disabled={saving} />
+        <AdminPager page={page} unit="명" total={data?.totalCount ?? 0} onChange={n => { setPage(n); setLoading(true) }} disabled={saving} />
       </>}
     </div>
   </AdminModal>
@@ -111,7 +107,7 @@ export default function DepartmentAssignments({ role }: { role: Role }) {
       })}
       {!loading && !data?.items.length && <tr><td colSpan={9} className="da-empty">조건에 맞는 학과·전공이 없습니다.</td></tr>}
     </tbody></table></div>
-    <Pager page={page} total={data?.totalCount ?? 0} onChange={n => { setPage(n); setLoading(true) }} disabled={loading} />
+    <AdminPager page={page} unit="개" total={data?.totalCount ?? 0} onChange={n => { setPage(n); setLoading(true) }} disabled={loading} />
     {target && <StaffSearch role={role} target={target} onClose={() => setTarget(null)} onSaved={() => { setTarget(null); setNotice(`${label}를 등록했습니다.`); setLoading(true); setRevision(n => n + 1) }} />}
     {removing && <AdminModal title="학과 배정 해제" size="md" onClose={() => { if (!saving) setRemoving(null) }}><p>{removing.name} ({removing.employee_no})님의 이 학과·전공 배정을 해제하시겠습니까?</p>{error && <p role="alert" className="da-error">{error}</p>}<div className="da-dialog-actions"><button className="admin-btn admin-btn-ghost" disabled={saving} onClick={() => setRemoving(null)}>취소</button><button className="admin-btn admin-btn-primary" disabled={saving} onClick={() => void release()}>{saving ? '해제 중…' : '배정 해제'}</button></div></AdminModal>}
   </div>

@@ -22,9 +22,9 @@ body:has(.system-layout) { min-width: 0; }
 .system-layout .mv-label small { overflow-wrap: anywhere; }
 .system-layout .mv-save label { flex: 1 1 300px; }
 .system-layout .mv-save input { min-width: 0; }
-.system-layout .sa-count { margin: 0; }
-.system-layout .sa-filter { margin-bottom: 0; }
-.system-layout .pagination, .system-layout .sa-field, .system-layout .sf-kinds { flex-wrap: wrap; }
+/* 표 한 칸에 버튼이 둘 이상이면 사이를 8px 정도 띄운다(글자 간격만으로는 붙어 보인다). */
+.has-lnb td > button + button { margin-left: 4px; }
+.system-layout .sa-field, .system-layout .sf-kinds { flex-wrap: wrap; }
 .system-layout .sf-item-label { min-width: 0; overflow-wrap: anywhere; white-space: normal; }
 @media (max-width: 1199px) {
   .system-layout .section-sidebar { flex-basis: 204px; padding-inline: 8px; }

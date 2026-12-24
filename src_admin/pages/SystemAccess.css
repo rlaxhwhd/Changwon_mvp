@@ -5,10 +5,9 @@
   align-items: flex-end;
   gap: 12px;
   padding: 16px;
-  margin-bottom: 12px;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-md, 10px);
-  background: var(--color-section-bg);
+  background: var(--color-bg, #fff);
 }
 .system-access .sa-field {
   display: flex;
@@ -18,9 +17,9 @@
   font-weight: 700;
   color: var(--color-text-secondary);
 }
-.system-access .sa-field input,
+.system-access .sa-field input:not([type=checkbox]),
 .system-access .sa-field select {
-  height: 36px;
+  height: 40px; /* 옆에 서는 .admin-btn 과 같은 높이 */
   padding: 0 10px;
   border: 1px solid var(--color-border);
   border-radius: 8px;
@@ -30,9 +29,9 @@
 }
 .system-access .sa-grow { flex: 1 1 260px; }
 .system-access .sa-grow input { flex: 1; min-width: 0; }
-.system-access .sa-count { margin: 8px 0 12px; color: var(--color-text-secondary); font-size: 14px; }
+.system-access .sa-count { margin: 0; color: var(--color-text-secondary); font-size: 14px; }
 .system-access .sa-count strong { color: var(--color-primary); }
-.system-access .sa-subtitle { margin: 20px 0 8px; font-size: 16px; font-weight: 800; color: var(--color-text); }
+.system-access .sa-subtitle { margin: 6px 0 -10px; font-size: 16px; font-weight: 800; color: var(--color-text); }
 .system-access .sa-matrix td,
 .system-access .sa-matrix tfoot td { text-align: right; font-variant-numeric: tabular-nums; }
 .system-access .sa-matrix th[scope='row'] { text-align: left; }
@@ -57,6 +56,10 @@
 .system-access .sa-list button[aria-pressed='true'] { border-color: var(--color-border); background: var(--color-primary-bg); color: var(--color-primary); font-weight: 800; }
 .system-access .sa-list small { color: var(--color-text-secondary); }
 .system-access .sa-form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; margin-top: 12px; }
-.system-access .sa-tabs { display: flex; gap: 6px; margin-bottom: 12px; }
+.system-access .sa-tabs { align-self: flex-start; }
+.system-access .sa-stack { display: grid; gap: 16px; min-width: 0; }
+.system-access .sa-panel p { line-height: 1.6; color: var(--color-text-secondary); font-size: 14px; }
+.system-access .sa-panel .data-table { margin-top: 12px; }
+.system-access .sa-panel .admin-pager { margin-top: 12px; }
 .system-access .sa-count { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .system-access .sa-excel { margin-left: auto; }

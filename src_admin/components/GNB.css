@@ -102,7 +102,7 @@
 .tadmin-gnb .me-t{display:none}
 }
 .tadmin-gnb{
-  --bg:#F7F8FB;
+  --bg:#FCFDFE;
   --border:#E2E6EC;
   --divider:#F1F3F6;
   --r-lg:12px;
@@ -112,8 +112,8 @@
   --gap:16px;
   --pad:20px;
   --pad-sm:16px;
-  --nav-accent:#7C5CFC;
-  --nav-accent-soft:#F0EDFF;
+  --nav-accent:#157A52;
+  --nav-accent-soft:#F3FBF7;
 }
 .tadmin-gnb .submenu{box-shadow:none}
 .gnb.tadmin-gnb{
@@ -270,11 +270,11 @@
 }
 .tadmin-gnb .gnb-btn>svg:first-child{display:none}
 .tadmin-gnb .gnb-btn .caret{width:12px;height:12px;color:#667085}
-.tadmin-gnb .gnb-btn:hover{color:#7C5CFC}
+.tadmin-gnb .gnb-btn:hover{color:var(--nav-accent)}
 .tadmin-gnb .gnb-item.is-active .gnb-btn{
-  color:#7C5CFC;
+  color:var(--nav-accent);
   font-weight:700;
-  border-bottom-color:#7C5CFC;
+  border-bottom-color:var(--nav-accent);
 }
 .tadmin-gnb .gnb-item.is-active .gnb-btn::after{display:none}
 .tadmin-gnb .submenu{
@@ -288,7 +288,7 @@
   box-shadow:0 16px 40px rgba(18,24,38,.14);
 }
 .tadmin-gnb .sub-i{padding:8px 10px;border-radius:8px;font-size:12px}
-.tadmin-gnb .sub-i:hover{background:#F0EDFF;color:#7C5CFC}
+.tadmin-gnb .sub-i:hover{background:var(--nav-accent-soft);color:var(--nav-accent)}
 .tadmin-gnb .gnb-user{
   margin-left:auto;
   flex:0 0 auto;
@@ -310,7 +310,7 @@
   flex:0 0 auto;
   transition:background 180ms ease,color 180ms ease;
 }
-.tadmin-gnb .icon-btn:hover{border-color:transparent;background:#EAECF0;color:#7C5CFC}
+.tadmin-gnb .icon-btn:hover{border-color:transparent;background:#EAECF0;color:var(--nav-accent)}
 .tadmin-gnb .icon-btn svg{width:18px;height:18px}
 .tadmin-gnb .header-profile{position:relative;flex:0 0 auto}
 .tadmin-gnb .profile-trigger{
@@ -332,8 +332,8 @@
   height:36px;
   border:1px solid #E4E7EC;
   border-radius:50%;
-  background:linear-gradient(145deg,#EEF2FF,#F9E8FF);
-  color:#7C5CFC;
+  background:var(--nav-accent-soft);
+  color:var(--nav-accent);
   display:grid;
   place-items:center;
   flex:0 0 auto;
@@ -469,8 +469,8 @@
   }
 .tadmin-gnb .gnb-btn>svg:first-child{display:block}
 .tadmin-gnb .gnb-btn .caret{margin-left:auto}
-.tadmin-gnb .gnb-btn:hover{background:#F7F5FF}
-.tadmin-gnb .gnb-item.is-active .gnb-btn{border-bottom-color:transparent;background:#F0EDFF}
+.tadmin-gnb .gnb-btn:hover{background:var(--nav-accent-soft)}
+.tadmin-gnb .gnb-item.is-active .gnb-btn{border-bottom-color:transparent;background:var(--nav-accent-soft)}
 .tadmin-gnb .submenu{position:static;width:100%;margin-top:4px;box-shadow:none}
 }
 @media (max-width:760px){

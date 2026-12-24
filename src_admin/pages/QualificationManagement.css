@@ -1,0 +1,18 @@
+/* 자격·어학 인증 관리 — 학생 포털과 같이 쓰는 shared/qualification.css(.qa)를 교직원 화면에 맞춘다.
+   .qa button·input·p 규칙이 경로 표시·페이지 이동까지 덮어, 여기서 교직원 공통 규격으로 되돌린다. */
+.admin-page.qa, .admin-page .qa { --qa-line: var(--border); --qa-primary: var(--primary); }
+.admin-page.qa h1 { font-size: 30px; }
+.admin-page.qa > .qa-stats, .admin-page.qa > .qa-panel { margin: 0; }
+.admin-page.qa .admin-page-meta { margin: 8px 0 0; }
+.admin-page.qa .qa-tools { margin: 0 0 16px; }
+.admin-page.qa .qa-tools input { height: 40px; }
+
+.admin-page.qa button { min-height: 40px; padding: 0 16px; border-radius: 10px; font-size: 14px; font-weight: 700; }
+.admin-page.qa td button { min-height: 32px; padding: 0 12px; font-size: 13px; }
+.admin-page.qa .qa-tabs button[aria-selected=true] { border-color: var(--primary); background: var(--primary-soft); color: var(--primary); }
+.admin-page.qa :focus-visible { outline: 2px solid var(--primary); }
+
+.admin-page.qa .pc-trigger { min-height: 0; padding: 4px 2px; border: 0; background: none; font-size: 14px; font-weight: 500; }
+.admin-page.qa .admin-pager { margin-top: 16px; }
+.admin-page.qa .admin-pager button { min-height: 0; padding: 0 7px; border-radius: 6px; font-size: 13px; }
+.admin-page.qa .admin-pager button[aria-current=page] { border-color: var(--primary); background: var(--primary); color: #fff; }

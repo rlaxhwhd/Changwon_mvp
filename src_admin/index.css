@@ -29,7 +29,7 @@
    새 색 발명 금지 — 7색 solid/tint/on-잉크 짝에서만 고른다. */
 :root {
   /* ── 중립 · 표면 ────────────────────────────────────────── */
-  --bg-page:   #F7F8FB;   /* 페이지 배경 — 흰색 아님 */
+  --bg-page:   #FCFDFE;   /* 페이지 배경 — 2026-12-24 사용자 요청으로 더 밝게(옛 #F7F8FB) */
   --bg-card:   #FFFFFF;   /* 카드 · GNB · 모달 */
   --muted:     #F1F3F6;   /* 카드 안쪽 서브 패널 · 행 hover */
   --border:    #E2E6EC;
@@ -42,12 +42,12 @@
   --text-sub:  #5F6B7A;   /* 5.4:1 */
   --text-cap:  #6E7787;   /* 4.5:1 — 원안 #8A93A1은 3.1:1로 AA 미달 */
 
-  /* ── 내비게이션 accent (Violet) ── GNB·푸터 링크 전용 ─────────
-     ⚠️ 시안에서 violet은 여기 12곳에만 쓰인다. 버튼·막대·아이콘에 쓰지 말 것. */
-  --nav-accent:      #7C5CFC;
-  --nav-accent-soft: #F0EDFF;
+  /* ── 내비게이션 accent ── 2026-12-24 사용자 요청으로 보라 → 초록(= --primary · --sel) ── */
+  --nav-accent:      #157A52;
+  --nav-accent-soft: #F3FBF7;
 
   /* ── Primary 액션 (Green) ── 시안 .btn.primary = --on-green ──── */
+  --admin-primary:   #157A52;  /* 공용 PageNumbers 가 읽는 이름 */
   --primary:         #157A52;
   --primary-soft:    #DFF5EA;
   --primary-light:   #24B37A;  /* = --green. 옅은 테두리·보조 강조 */
@@ -569,6 +569,9 @@ input, textarea, select { font-family: var(--font); }
 .admin-btn-primary { background: var(--color-primary); color: #fff; box-shadow: var(--shadow-sm); }
 .admin-btn-primary:hover { background: var(--color-primary-hover); }
 .admin-btn-primary:active { background: var(--color-primary-pressed); }
+
+/* .admin-page 바로 아래 놓인 버튼 — flex 세로 배치라 그냥 두면 화면 폭 전체로 늘어난다. */
+.admin-row-end { align-self: flex-end; }
 
 /* ─── Stat grid ──────────────────────────────────────────────────── */
 .admin-stat-grid {
@@ -1584,9 +1587,10 @@ input, textarea, select { font-family: var(--font); }
 .admin-loading { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 48px; color: var(--color-text-secondary); font-size: 14px; }
 .admin-loading .admin-spin { margin: 0; width: 18px; height: 18px; }
 .admin-pagination { display: flex; align-items: center; justify-content: center; gap: 14px; padding: 18px 0 4px; }
-/* 화면마다 다른 이름의 페이지 이동 줄도 가운데에 둔다(2026-12-21 사용자 요청 — 시스템관리·학사조회·팝업관리의 .pagination 이 왼쪽이었다). */
-.admin-page .pagination { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 12px; }
-.admin-page-btn { display: inline-flex; align-items: center; justify-content: center; width: 34px; height: 34px; border: 1px solid var(--color-border); border-radius: var(--radius-sm); color: var(--color-text); background: var(--color-bg); }
+/* 「이전」「다음」 글자 버튼도 같은 클래스를 쓴다 — 폭을 고정하면 글자가 테두리에 붙는다. */
+.admin-pager { gap: 6px; padding: 0; }
+.admin-pager .admin-page-info { margin-left: 10px; }
+.admin-page-btn { display: inline-flex; align-items: center; justify-content: center; min-width: 32px; height: 32px; padding: 0 7px; font-size: 13px; white-space: nowrap; border: 1px solid var(--color-border); border-radius: var(--radius-sm); color: var(--color-text); background: var(--color-bg); }
 .admin-page-btn:hover:not(:disabled) { border-color: var(--color-primary); color: var(--color-primary); }
 .admin-page-btn:disabled { opacity: 0.4; cursor: not-allowed; }
 .admin-page-info { font-size: 13px; font-weight: 700; color: var(--color-text-secondary); }
@@ -2914,7 +2918,9 @@ input, textarea, select { font-family: var(--font); }
 .admin-picker-roster .admin-roster-cell .admin-enroll { align-self: center; }
 
 /* 취업예측분석시스템(/forecast) — 목록·양식은 교수 상담 표(ProfessorCounsel.css)를 재사용하고 여기엔 차이만 둔다. */
-.forecast-filters { display: flex; flex-direction: column; gap: 10px; margin-bottom: 14px; }
+.forecast-filters { display: flex; flex-direction: column; gap: 10px; }
+.forecast-filters :is(select, .admin-search) { height: 40px; }
+.forecast-pager { margin-top: 16px; }
 .forecast-month-range { display: grid; grid-template-columns: repeat(2, auto) auto repeat(2, auto); column-gap: 6px; align-items: center; }
 .forecast-month-range > span:first-child { grid-column: 1 / -1; }
 .forecast-actions { display: flex; gap: 8px; margin-left: auto; }

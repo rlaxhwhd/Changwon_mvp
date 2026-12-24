@@ -110,7 +110,7 @@ export default function MenuVisibility() {
   }
 
   if (loading) return <p role="status">DB에서 조회 중입니다…</p>
-  return <section className="menu-visibility">
+  return <section className="menu-visibility system-management">
     {error && <p role="alert">{error} <button className="btn btn-secondary" onClick={() => setReload(n => n + 1)}>다시 조회</button></p>}
     {message && <p role="status">{message}</p>}
 

@@ -2,7 +2,7 @@
 // 현행 관리자 「시스템 관리」 화면의 검색 조건·열 구성을 따른다. 모든 값은 서버 집계(access_control.py)다.
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { api, downloadApiFile, queryString } from '../../shared/api'
-import PageNumbers from '../../shared/components/PageNumbers'
+import AdminPager from '../components/AdminPager'
 import { PageTitle } from '../components/PageCrumb'
 import './SystemAccess.css'
 
@@ -68,16 +68,6 @@ function FilterBar({ value, onSubmit, groups, searchLabel, dates = true }: {
   </form>
 }
 
-export function Pager({ page, total, onChange }: { page: number; total: number; onChange: (page: number) => void }) {
-  const pages = Math.max(1, Math.ceil(total / 20))
-  return <div className="pagination">
-    <PageNumbers page={page} pages={pages} onChange={onChange} />
-    <button className="admin-btn admin-btn-ghost sm" disabled={page <= 1} onClick={() => onChange(page - 1)}>이전</button>
-    {' '}{page} / {pages}{' '}
-    <button className="admin-btn admin-btn-ghost sm" disabled={page >= pages} onClick={() => onChange(page + 1)}>다음</button>
-  </div>
-}
-
 /** 엑셀다운로드 — 화면의 검색 조건 그대로 전 건. 내려받은 사실은 업무접근 현황에 남는다. */
 function ExcelButton({ path, filename }: { path: string; filename: string }) {
   const [busy, setBusy] = useState(false)
@@ -137,7 +127,7 @@ export function AccessLogs() {
       </tr>)}
       {!query.loading && !query.data.items.length && <tr><td colSpan={7}>조건에 맞는 접속 기록이 없습니다.</td></tr>}
     </tbody></table>
-    <Pager page={page} total={query.data.totalCount} onChange={setPage} />
+    <AdminPager page={page} total={query.data.totalCount} onChange={setPage} />
   </Shell>
 }
 
@@ -165,7 +155,7 @@ export function WorkAccess() {
       </tr>)}
       {!query.loading && !query.data.items.length && <tr><td colSpan={9}>조건에 맞는 업무접근 기록이 없습니다.</td></tr>}
     </tbody></table>
-    <Pager page={page} total={query.data.totalCount} onChange={setPage} />
+    <AdminPager page={page} total={query.data.totalCount} onChange={setPage} />
   </Shell>
 }
 
@@ -263,6 +253,6 @@ export function AuthEvents() {
       </tr>)}
       {!query.loading && !query.data.items.length && <tr><td colSpan={7}>권한 변경 이력이 없습니다.</td></tr>}
     </tbody></table>
-    <Pager page={page} total={query.data.totalCount} onChange={setPage} />
+    <AdminPager page={page} total={query.data.totalCount} onChange={setPage} />
   </Shell>
 }
