@@ -22,7 +22,7 @@ def test_admin_role_grant_makes_counselor_switchable_and_is_audited(client):
     # 신분 역할(교수·조교)은 여기서 부여하지 않는다. 상담사는 228 부터 부여 역할이다(현행 AUTH0012).
     assert client.put(f'/api/v1/system/auth-users/{counselor}/roles/professor', headers=ADMIN, json={'reason': 'x'}).status_code == 422
     try:
-        granted = client.put(url, headers=ADMIN, json={'reason': '운영 담당 지정'})
+        granted = client.put(url, headers=ADMIN, json={})  # 부여는 사유 없이 바로 된다
         assert granted.status_code == 200, granted.text
         assert granted.json()['action'] == 'GRANT'
         meta = client.get('/api/v1/metadata', headers=headers('career_kim')).json()
@@ -44,7 +44,7 @@ def test_admin_role_grant_makes_counselor_switchable_and_is_audited(client):
     assert client.post(f'{url}/revoke', headers=ADMIN, json={'reason': '두 번'}).status_code == 409
     events = client.get('/api/v1/system/auth-events', headers=ADMIN, params={'q': 'career_kim'}).json()['items']
     assert [e['action'] for e in events[:3]] == ['REVOKE', 'EXTEND', 'GRANT']
-    assert all(e['reason'] for e in events[:3])
+    assert [e['reason'] for e in events[:3]] == ['담당 종료', '기간 지정', '']
 
 
 def test_own_admin_role_cannot_be_revoked(client):

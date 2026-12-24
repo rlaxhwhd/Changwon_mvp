@@ -1,6 +1,6 @@
 // 시스템 관리 — 그룹관리 · 권한관리 · 관리자 IP관리 (2026-12-18, 현행 SY_AUTH 화면 계승, 213).
 // 역할(그룹)은 두 갈래다: 신분으로 자동 부여되는 역할(상담사·교수·조교 — 교직원 정보가 정한다)과
-// 여기서 사람에게 부여·회수하는 역할(시스템관리자 등). 부여·회수·기간 변경은 사유와 함께 권한변경이력에 남는다.
+// 여기서 사람에게 부여·회수하는 역할(시스템관리자 등). 부여·회수·기간 변경은 권한변경이력에 남는다.
 import { useState, type FormEvent } from 'react'
 import { api, queryString } from '../../shared/api'
 import { loadMetadata } from '../../shared/metadataStore'
@@ -13,7 +13,8 @@ type Page<T> = { items: T[]; totalCount: number; page: number; pageSize: number 
 const EMPTY: Page<never> = { items: [], totalCount: 0, page: 1, pageSize: 20 }
 type Group = { role_code: string; label: string; description: string | null; base_group: boolean; members: number }
 type Member = { person_uid: string; name: string; alias: string; emp_no: string | null; valid_from: string | null; valid_to: string | null; active: boolean }
-type Staff = { intg_uid: string; role_code: string; alias: string; name: string }
+type Staff = { intg_uid: string | null;role_code: string; alias: string; name: string }
+type PickedStaff = Staff & { intg_uid: string }
 type Grant = { role_code: string; label: string; valid_from: string | null; valid_to: string | null; active: boolean }
 type PersonRoles = { person: { intg_uid: string; name: string; alias: string; base_role: string; emp_no: string | null }; grants: Grant[] }
 
@@ -26,7 +27,7 @@ function lastDay(validTo: string | null) {
   return `${end.toLocaleDateString('sv-SE', { timeZone: 'Asia/Seoul' })}까지`
 }
 
-/** 부여·기간 변경·회수 한 건 — 사유가 있어야 저장된다. */
+/** 부여·기간 변경·회수 한 건 — 부여는 바로 저장되고, 회수만 사유를 받는다(2026-12-24 사용자 확정). */
 function GrantForm({ personUid, personName, role, mode, onDone, onCancel }: {
   personUid: string; personName: string; role: { role_code: string; label: string }; mode: 'grant' | 'revoke'
   onDone: () => void; onCancel: () => void
@@ -41,30 +42,30 @@ function GrantForm({ personUid, personName, role, mode, onDone, onCancel }: {
     setSaving(true); setError('')
     try {
       const base = `/system/auth-users/${encodeURIComponent(personUid)}/roles/${encodeURIComponent(role.role_code)}`
-      if (mode === 'grant') await api(base, { method: 'PUT', body: JSON.stringify({ reason, validTo: validTo || null }) })
+      if (mode === 'grant') await api(base, { method: 'PUT', body: JSON.stringify({ validTo: validTo || null }) })
       else await api(`${base}/revoke`, { method: 'POST', body: JSON.stringify({ reason }) })
       await loadMetadata()
       onDone()
     } catch (err) { setError(err instanceof Error ? err.message : '저장에 실패했습니다.') }
     finally { setSaving(false) }
   }
-  return <form className="sa-form sa-panel" onSubmit={submit} aria-label={`${personName} ${role.label} ${mode === 'grant' ? '부여' : '회수'}`}>
-    <strong>{personName} · {role.label} {mode === 'grant' ? '부여(기간 변경)' : '회수'}</strong>
+  return <form className="sa-form sa-panel sa-grant" onSubmit={submit} aria-label={`${personName} ${role.label} ${mode === 'grant' ? '부여' : '회수'}`}>
+    <strong>{personName} · {role.label} {mode === 'grant' ? '부여' : '회수'}</strong>
     {mode === 'grant' && <label className="sa-field"><span>마지막 유효일</span>
       <input type="date" min={todayKst()} value={validTo} onChange={e => setValidTo(e.target.value)} />
       <small>비우면 회수할 때까지</small>
     </label>}
-    <label className="sa-field sa-grow"><span>사유</span>
-      <input required maxLength={1000} value={reason} placeholder="예: 2027학년도 시스템 운영 담당 지정" onChange={e => setReason(e.target.value)} />
-    </label>
-    <button className="admin-btn admin-btn-primary" type="submit" disabled={saving || !reason.trim()}>{saving ? '저장 중…' : mode === 'grant' ? '부여' : '회수'}</button>
+    {mode === 'revoke' && <label className="sa-field sa-grow"><span>사유</span>
+      <input required maxLength={1000} value={reason} placeholder="예: 담당 업무 종료" onChange={e => setReason(e.target.value)} />
+    </label>}
+    <button className="admin-btn admin-btn-primary" type="submit" disabled={saving || (mode === 'revoke' && !reason.trim())}>{saving ? '저장 중…' : mode === 'grant' ? '부여' : '회수'}</button>
     <button className="admin-btn admin-btn-ghost" type="button" onClick={onCancel} disabled={saving}>취소</button>
     {error && <p role="alert">{error}</p>}
   </form>
 }
 
 /** 교직원 검색 — 이름·아이디로 찾아 한 사람을 고른다. */
-function StaffSearch({ onPick }: { onPick: (staff: Staff) => void }) {
+function StaffSearch({ onPick }: { onPick: (staff: PickedStaff) => void }) {
   const [draft, setDraft] = useState('')
   const [q, setQ] = useState('')
   const [page, setPage] = useState(1)
@@ -77,12 +78,16 @@ function StaffSearch({ onPick }: { onPick: (staff: Staff) => void }) {
       <button className="admin-btn admin-btn-primary" disabled={!draft.trim()}>검색</button>
     </form>
     {q && <Status {...query} />}
-    {q && <div className="sa-list">
-      {query.data.items.map(staff => <button key={staff.intg_uid} type="button" onClick={() => onPick(staff)}>
-        <span>{staff.name} <small>{staff.alias}</small></span><small>{BASE_ROLE_LABELS[staff.role_code] ?? staff.role_code}</small>
-      </button>)}
-      {!query.loading && !query.data.items.length && <p>검색 결과가 없습니다.</p>}
-    </div>}
+    {q && <table className="dc-list-table data-table sa-staff"><thead><tr><th>성명</th><th>아이디</th><th>신분</th><th>관리</th></tr></thead><tbody>
+      {/* 통합ID 가 비어 있는 학사 교직원이 있다 — 권한을 줄 수 없고, 행 키로도 쓸 수 없다. */}
+      {query.data.items.map(staff => <tr key={staff.alias}>
+        <td>{staff.name}</td><td>{staff.alias}</td><td>{BASE_ROLE_LABELS[staff.role_code] ?? staff.role_code}</td>
+        <td>{staff.intg_uid
+          ? <button className="admin-btn admin-btn-ghost sm" type="button" aria-label={`${staff.name} 선택`} onClick={() => onPick({ ...staff, intg_uid: staff.intg_uid! })}>선택</button>
+          : '통합ID 없음'}</td>
+      </tr>)}
+      {!query.loading && !query.data.items.length && <tr><td colSpan={4}>검색 결과가 없습니다.</td></tr>}
+    </tbody></table>}
     {q && query.data.totalCount > 20 && <AdminPager page={page} unit="명" total={query.data.totalCount} onChange={setPage} />}
   </div>
 }
@@ -116,10 +121,8 @@ export function AuthGroups() {
       {group && <section className="sa-stack" aria-label={`${group.label} 사용자`}>
         <div className="sa-panel">
           <h2>{group.label}</h2>
-          <p>{group.base_group
-            ? '교직원 정보(신분)로 자동 부여되는 그룹입니다. 여기서 사람을 넣거나 빼지 않습니다.'
-            : '사람에게 부여하는 그룹입니다. 부여·회수·기간 변경은 사유와 함께 권한변경이력에 남습니다.'}</p>
-          {group.description && <p>{group.description}</p>}
+          {group.base_group && <p>교직원 정보(신분)로 자동 부여되는 그룹입니다. 여기서 사람을 넣거나 빼지 않습니다.</p>}
+          {group.base_group && group.description && <p>{group.description}</p>}
           <form className="sa-form" onSubmit={e => { e.preventDefault(); setQ(draft.trim()); setPage(1) }}>
             <label className="sa-field sa-grow"><span>그룹 내 검색</span><input value={draft} maxLength={100} placeholder="이름·아이디·사번" onChange={e => setDraft(e.target.value)} /></label>
             <button className="admin-btn admin-btn-ghost">조회</button>
@@ -153,7 +156,7 @@ export function AuthGroups() {
 
 // ── 권한관리 — 사람에게 역할 지정 + 그룹별 메뉴 권한 ─────────────────────
 
-function PersonRolesPanel({ staff }: { staff: Staff }) {
+function PersonRolesPanel({ staff }: { staff: PickedStaff }) {
   const query = useQuery<PersonRoles | null>(`/system/auth-users/${encodeURIComponent(staff.intg_uid)}`, null)
   const [action, setAction] = useState<{ role: Grant; mode: 'grant' | 'revoke' } | null>(null)
   if (!query.data) return <Status loading={query.loading} error={query.error} refetch={query.refetch} />
@@ -180,7 +183,7 @@ function PersonRolesPanel({ staff }: { staff: Staff }) {
 
 export function AuthManagement() {
   const [tab, setTab] = useState<'people' | 'menus'>('people')
-  const [staff, setStaff] = useState<Staff | null>(null)
+  const [staff, setStaff] = useState<PickedStaff | null>(null)
   return <Shell title="권한관리">
     <div className="admin-tabs sa-tabs" role="tablist" aria-label="권한관리 구분">
       <button role="tab" aria-selected={tab === 'people'} className={`admin-tab${tab === 'people' ? ' active' : ''}`} onClick={() => setTab('people')}>사용자 권한 지정</button>

@@ -249,7 +249,7 @@ export function AuthEvents() {
       {query.data.items.map(row => <tr key={row.id}>
         <td>{row.changer_name} ({row.changer_alias})</td><td>{row.target_name} ({row.target_alias})</td><td>{row.role_label}</td>
         <td>{ACTION_TEXT[row.action]}{row.action !== 'REVOKE' ? ` · ${row.after?.valid_to ? `${formatTime(row.after.valid_to)} 전까지` : '종료일 없음'}` : ''}</td>
-        <td>{row.reason}</td><td>{row.ip ?? '-'}</td><td>{formatTime(row.changed_at)}</td>
+        <td>{row.reason || '-'}</td><td>{row.ip ?? '-'}</td><td>{formatTime(row.changed_at)}</td>
       </tr>)}
       {!query.loading && !query.data.items.length && <tr><td colSpan={7}>권한 변경 이력이 없습니다.</td></tr>}
     </tbody></table>

@@ -56,6 +56,18 @@
 .system-access .sa-list button[aria-pressed='true'] { border-color: var(--color-border); background: var(--color-primary-bg); color: var(--color-primary); font-weight: 800; }
 .system-access .sa-list small { color: var(--color-text-secondary); }
 .system-access .sa-form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; margin-top: 12px; }
+/* 부여·회수 줄 — 글자·입력칸·버튼을 한 가운데 줄에 맞춘다. */
+.system-access .sa-grant { align-items: center; }
+.system-access .sa-grant strong { margin-right: 6px; font-size: 14px; }
+.system-access .sa-stack > .sa-grant { margin-top: 0; }
+/* 교직원 검색 결과 — 검색 줄과는 띄우고 행은 촘촘하게. */
+.system-access .sa-panel .data-table.sa-staff { margin-top: 24px; }
+.system-access .sa-staff :is(th, td) { padding: 5px 8px; text-align: center; }
+.system-access .sa-staff th { padding-block: 10px; }
+.system-access .sa-staff td { height: 43px; } /* 버튼이 없는 행도 같은 높이 */
+/* 이름·아이디·관리 버튼은 줄을 바꾸지 않는다. */
+.system-access .sa-staff td:not(:nth-child(3)),
+.system-access .sa-stack > .data-table td:is(:nth-child(-n+3), :last-child) { white-space: nowrap; }
 .system-access .sa-tabs { align-self: flex-start; }
 .system-access .sa-stack { display: grid; gap: 16px; min-width: 0; }
 .system-access .sa-panel p { line-height: 1.6; color: var(--color-text-secondary); font-size: 14px; }

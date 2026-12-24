@@ -411,7 +411,8 @@ def auth_group_members(role_code: str, q: str = Query('', max_length=100), page:
 
 class GrantIn(BaseModel):
     model_config = ConfigDict(extra='forbid', str_strip_whitespace=True)
-    reason: str = Field(min_length=1, max_length=1000)
+    # 부여는 사유 없이 바로 저장한다(2026-12-24 사용자 확정). 회수는 사유가 필요하다.
+    reason: str = Field('', max_length=1000)
     # 마지막 유효일(포함). 없으면 회수할 때까지.
     validTo: date | None = None
 
