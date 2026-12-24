@@ -49,6 +49,11 @@ def data_contract(plan):
         return ('knowledge221-227', {'dc.schema_migration'},
                 {'job_kg.' + table for table in ('source', 'job', 'job_alias', 'skill',
                   'department_candidate', 'department_job', 'job_skill', 'course_profile', 'course_skill', 'skill_cover')})
+    if versions == set(range(228,237)):
+        return ('staff228-236', {'dc.schema_migration','dc.auth_role','dc.auth_user','dc.metadata_revision','dc.person','dc.staff',
+            'dc.department_staff_assignment','dc.org_assignment','dc.advisor_assignment','dc.notification','dc.fixture_student_scope',
+            'dc.counsel_schedule','dc.counsel_schedule_slot'},
+            {'dc.counsel_survey','dc.counsel_survey_participant','dc.counsel_survey_response','dc.counsel_survey_answer'})
     require(versions == {218, 219, 220}, 'Unreviewed migration data contract')
     return ('qualification218-220', {'dc.schema_migration', 'dc.menu', 'dc.menu_auth', 'dc.auth_role', 'dc.metadata_revision'},
             {'dc.qualification', 'dc.qualification_source', 'dc.qualification_request', 'dc.qualification_event'})
@@ -94,8 +99,9 @@ def migrate(server):
             ' -e DC_DB_PASSWORD_FILE=/run/secrets/postgres_password -v ' + remote + ':/audit ' + image + ' ' + cmd)
     def sql(db, query):
         return server.run('docker exec dreamcatch-company-db-1 psql -X -U postgres -d ' + db + ' -v ON_ERROR_STOP=1 -Atc ' + shlex.quote(query))
+    intent_path = ' /audit/staff-intent.json' if profile == 'staff228-236' else ''
     def fingerprint(image, db, filename):
-        run_image(image, db, 'python /audit/tools/migration_audit.py /audit/' + filename + ' ' + profile)
+        run_image(image, db, 'python /audit/tools/migration_audit.py /audit/' + filename + ' ' + profile + intent_path)
         server.sftp.get(remote + '/' + filename, str(server.path / filename))
         return read(server.path / filename)
     migration_source(server.audit('db-precheck.json'), server)
@@ -115,6 +121,11 @@ def migrate(server):
         db = 'dc_release_' + hashlib.sha256(server.m['name'].encode()).hexdigest()[:24] + '_test'
         sql('postgres', 'CREATE DATABASE ' + db)
         server.run('docker exec -i dreamcatch-company-db-1 pg_restore -U postgres -d ' + db + ' --exit-on-error < ' + remote + '/before.dump')
+        intent = None
+        if profile == 'staff228-236':
+            run_image(base, 'dreamcatch', 'python /audit/tools/migration_audit.py /audit/staff-intent.json staff-intent')
+            server.sftp.get(remote + '/staff-intent.json', str(server.path / 'staff-intent.json'))
+            intent = read(server.path / 'staff-intent.json')
         original = fingerprint(base, 'dreamcatch', 'data-before.json')
         require(fingerprint(base, db, 'data-restored.json') == original, 'Backup restore mismatch')
         run_image(base, db, 'python /audit/tools/audit.py /audit/rehearsal-before.json')
@@ -125,7 +136,12 @@ def migrate(server):
         require(fingerprint(candidate, db, 'data-replay.json') == expected, 'Migration replay changed data')
         require(all(expected[k] == v for k, v in original.items() if k not in allowed), 'Unexpected business data mutation in rehearsal')
         require(set(expected) - set(original) == new_tables and set(original) <= set(expected), 'Unexpected table delta')
+        if intent:
+            require(all(expected[k] == v for k,v in intent['expected'].items()), 'Migration differs from independently projected staff transformations')
         seeded, deltas, seed_checks = SEEDS.get(profile, (set(), {}, []))
+        if profile == 'staff228-236':
+            from staff_seed_checks import checks
+            seed_checks = checks(server.path / 'source')
         require(all(expected[k]['count'] == 0 for k in set(expected) - set(original) - seeded), 'New tables unexpectedly contain data')
         require(all(expected[k]['count'] - original[k]['count'] == d for k, d in deltas.items()), 'Unexpected catalog row delta')
         for query in seed_checks:

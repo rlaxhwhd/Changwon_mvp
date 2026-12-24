@@ -304,3 +304,25 @@ class CourseRepairTests(unittest.TestCase):
             server.m={'stages':[]}
             with self.assertRaisesRegex(RuntimeError,'course repair'):
                 server.deploy()
+
+
+class StaffMigrationContractTests(unittest.TestCase):
+    def test_staff_exact_batch(self):
+        from database_release import data_contract
+        profile, allowed, tables = data_contract({'migrations':{str(i)+'_fixture.sql':'h' for i in range(228,237)}})
+        self.assertEqual(profile,'staff228-236')
+        self.assertEqual(len(tables),4)
+        self.assertIn('dc.department_staff_assignment',allowed)
+        self.assertNotIn('dc.code_item',allowed)
+        for versions in (range(228,236),range(228,238)):
+            with self.assertRaisesRegex(RuntimeError,'Unreviewed'):
+                data_contract({'migrations':{str(i)+'_fixture.sql':'h' for i in versions}})
+
+    def test_staff_intent_is_required_and_compared(self):
+        source=(release.TOOLS/'database_release.py').read_text(encoding='utf-8')
+        self.assertIn("'expected'].items()",source)
+        self.assertIn('independently projected staff transformations',source)
+        self.assertIn(" /audit/staff-intent.json",source)
+        audit=(release.TOOLS/'migration_audit.py').read_text(encoding='utf-8')
+        self.assertIn("revision+7",audit)
+        self.assertNotIn("omitted = ['snapshot']",audit)
