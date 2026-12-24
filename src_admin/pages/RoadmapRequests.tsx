@@ -147,7 +147,7 @@ export default function RoadmapRequests() {
       {(error || approval.error) && <p role="alert" className="admin-form-hint-warn">{error || approval.error}</p>}
 
       <div className="admin-toolbar">
-        <span className="admin-toolbar-count">{tab} {list.length}건</span>
+        <span className="admin-toolbar-count">{ROADMAP_REQUEST_STATUS_LABEL[tab]} {list.length}건</span>
         {selectable.length > 0 && (
           <div className="admin-toolbar-actions">
             <button
@@ -164,7 +164,7 @@ export default function RoadmapRequests() {
 
       <section className="admin-card">
         {list.length === 0 ? (
-          <EmptyState icon={LuInbox} message={`${tab} 상태의 변경 요청이 없습니다.`} />
+          <EmptyState icon={LuInbox} message={`${ROADMAP_REQUEST_STATUS_LABEL[tab]} 상태의 변경 요청이 없습니다.`} />
         ) : (
           <div className="admin-roster admin-rmreq-roster">
             <div className="admin-roster-head">

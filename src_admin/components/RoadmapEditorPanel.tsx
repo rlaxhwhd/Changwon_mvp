@@ -303,8 +303,7 @@ export default function RoadmapEditorPanel({ studentId, showGoalSummary = true, 
     <>
       <div className="admin-editor-hint">
         <LuInfo />
-        칸을 누르면 내용을 고칩니다. 학생 원본 로드맵(JSON)은 변경되지 않고, 확정하면 수정분만
-        override 로 저장되어 학생 화면에 병합·반영됩니다.
+        칸을 누르면 내용을 고칩니다. 고친 내용은 「확정」을 눌러야 저장되고 학생 화면에 반영됩니다.
       </div>
 
       {/* 목표 직무·이행률 — 3축은 이 목표를 향한다. 이행률은 보드에 그려진 칸에서 파생. */}

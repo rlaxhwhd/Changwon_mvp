@@ -20,7 +20,8 @@ interface ProgressRow {
   id: string
   name: string
   major: string
-  grade: number
+  /** 학적에 학년이 없는 학생은 null — 0학년으로 세지 않는다. */
+  grade: number | null
   studentType: StudentType | null
   progress: number
   college: string
@@ -31,7 +32,7 @@ function toProgressRow(row: RoadmapListRow): ProgressRow {
     id: row.studentId,
     name: row.studentName,
     major: row.studentMajor,
-    grade: row.grade ?? 0,
+    grade: row.grade || null,
     studentType: (row.studentType as StudentType | null) ?? null,
     progress: row.progress.pct,
     // 학과 코드가 정식 경로다(CLAUDE.md 7조). 코드가 비면 이름 폴백.
@@ -93,7 +94,7 @@ export interface LaggardRow {
   id: string
   name: string
   major: string
-  grade: number
+  grade: number | null
   /** 진단 전 학생은 유형이 없다(null) — typeLabel()이 「유형 미정」으로 표시한다. */
   studentType: StudentType | null
   typeLabel: string
@@ -163,13 +164,15 @@ function byTypeOf(rows: ProgressRow[]): GroupStat[] {
   })
 }
 
+export const gradeText = (grade: number | null) => grade ? `${grade}학년` : '학년 미상'
+
 function byGradeOf(rows: ProgressRow[]): GroupStat[] {
-  const grades = [...new Set(rows.map(s => s.grade))].sort((a, b) => a - b)
+  const grades = [...new Set(rows.map(s => s.grade))].sort((a, b) => (a ?? 99) - (b ?? 99))
   return grades.map((grade, index) => {
     const group = rows.filter(s => s.grade === grade)
     return {
       key: String(grade),
-      label: `${grade}학년`,
+      label: gradeText(grade),
       solid: `b-${CYCLE_HUES[index % CYCLE_HUES.length]}`,
       count: group.length,
       avg: average(group),

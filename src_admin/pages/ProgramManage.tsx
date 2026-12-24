@@ -175,7 +175,7 @@ export default function ProgramManage() {
             <Link to="/programs/new" className="admin-btn admin-btn-primary sm">
               <LuPlus /> 프로그램 등록
             </Link>
-            <button type="button" className="admin-btn admin-btn-primary admin-program-group-btn sm">
+            <button type="button" className="admin-btn admin-btn-primary admin-program-group-btn sm" disabled title="준비 중인 기능입니다">
               <LuPlus /> 그룹 프로그램 등록
             </button>
             <button type="button" className="admin-btn admin-btn-primary sm" disabled={downloading || visible.length === 0} onClick={downloadStudents}

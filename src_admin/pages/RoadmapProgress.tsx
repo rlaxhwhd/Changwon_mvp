@@ -5,7 +5,7 @@ import {
   LuBuilding2, LuChartColumn, LuCircleAlert, LuGauge, LuGraduationCap,
   LuRoute, LuTarget, LuTrendingUp, LuTriangleAlert, LuX,
 } from 'react-icons/lu'
-import { PROGRESS_RULE, loadRoadmapProgressStats } from '../data/roadmapProgressStats'
+import { PROGRESS_RULE, gradeText, loadRoadmapProgressStats } from '../data/roadmapProgressStats'
 import type { GroupStat, RoadmapProgressStats } from '../data/roadmapProgressStats'
 import { studentTypeClass } from '../data/studentRoster'
 import { PageTitle } from '../components/PageCrumb'
@@ -194,7 +194,7 @@ export default function RoadmapProgress() {
           {stats.laggards.map(row => (
             <div key={row.id} className="rmp-lag-row" role="row">
               <span role="cell"><strong>{studentDisplayName(row.name, row.id)}</strong></span>
-              <span role="cell">{row.major} · {row.grade}학년</span>
+              <span role="cell">{row.major} · {gradeText(row.grade)}</span>
               <span role="cell"><span className={studentTypeClass(row.studentType)}><b>{row.studentType}</b>{row.typeLabel}</span></span>
               <span role="cell" className="rmp-lag-rate">
                 <div className="rmp-track">
