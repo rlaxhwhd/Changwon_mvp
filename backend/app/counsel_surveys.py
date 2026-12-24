@@ -2,7 +2,7 @@
 
 익명 조사다. 제출 여부(participant)와 답변(response·answer)을 따로 저장하고 둘을 잇는 값을 남기지 않는다.
 익명 범위는 화면·API 를 쓰는 상담사·관리자다. DB 에 직접 접속하는 운영자는 트랜잭션 정보(xmin)로 이을 수 있다.
-점수·의견은 마감한 뒤 응답이 MIN_RESPONSES 명 이상이면 공개한다. 진행 중에는 참여 수만 준다.
+점수·의견은 진행 중에도 응답이 1명이라도 있으면 보여 준다(2026-12-24 사용자 확정). 이름·학번은 주지 않는다.
 대상은 진로취업상담(CAREER·JOB)을 그 달에 1회 이상 완료한 학생이다. 심리·교수·집단상담은 세지 않는다.
 """
 from datetime import date
@@ -19,7 +19,6 @@ from .programs import today
 from .survey import SubmitBody, score_summary
 
 router = APIRouter()
-MIN_RESPONSES = 1  # 2026-12-24 사용자 확정 — 응답이 1명이어도 결과를 본다
 
 COUNSEL_DAY = "COALESCE(r.slot_date,(r.completed_at AT TIME ZONE 'Asia/Seoul')::date)"
 COUNSELED = "r.status_code='DONE' AND r.type_code IN ('CAREER','JOB')"
@@ -109,7 +108,7 @@ def my_survey(survey_id: int, user=Depends(student, scope='function'), conn=Depe
 def submit(survey_id: int, body: SubmitBody, user=Depends(student, scope='function'),
            conn=Depends(connection, scope='function')):
     uid = student_access(conn, user, user['intg_uid'])['intg_uid']
-    survey = survey_or_404(conn, survey_id, 'FOR SHARE')  # 제출 중 기간 변경·삭제·결과 공개를 막는다
+    survey = survey_or_404(conn, survey_id, 'FOR SHARE')  # 제출 중 기간 변경·삭제를 막는다
     day = today()  # 잠금을 기다리는 사이 마감됐을 수 있어 잠근 뒤에 본다
     if status_of(survey, day) != 'OPEN':
         raise HTTPException(409, '응답 기간이 아닙니다.')
@@ -146,23 +145,19 @@ def submit(survey_id: int, body: SubmitBody, user=Depends(student, scope='functi
 def score_100(conn, where, params):
     """100점 환산 — 응답자마다 영역 평균의 평균을 내고 응답자 수로 나눈다(KPI 산출식). where 는 조사 s 의 조건.
 
-    영역은 등록 때 저장한 questions 로 가른다(코드관리를 바꿔도 지난 점수는 그대로다). 공개 전 조사는 넣지 않는다.
+    영역은 등록 때 저장한 questions 로 가른다(코드관리를 바꿔도 지난 점수는 그대로다).
     """
-    # 마감 직전에 시작한 제출이 끝나길 기다린다 — 공개한 뒤 늦은 응답이 더해지면 그 차이로 답이 드러난다.
-    ids = [r['id'] for r in conn.execute(f'''SELECT s.id FROM dc.counsel_survey s WHERE {where} AND s.closes_on<%s
-      ORDER BY s.id FOR UPDATE''', [*params, today()]).fetchall()]  # 아래 집계는 여기서 잠근 조사만 본다
-    row = conn.execute('''WITH item AS (
+    row = conn.execute(f'''WITH item AS (
         SELECT s.id AS survey_id,q->>'key' AS area,i->>'code' AS code FROM dc.counsel_survey s
         CROSS JOIN jsonb_array_elements(s.questions) q CROSS JOIN jsonb_array_elements(q->'items') i
-        WHERE s.id=ANY(%s)
-          AND (SELECT count(*) FROM dc.counsel_survey_response r WHERE r.survey_id=s.id)>=%s),
+        WHERE {where}),
       area AS (
         SELECT a.response_id,item.area,avg(a.value) AS mean FROM item
         JOIN dc.counsel_survey_response r ON r.survey_id=item.survey_id
         JOIN dc.counsel_survey_answer a ON a.response_id=r.id AND a.item_code=item.code AND a.value IS NOT NULL
         GROUP BY 1,2),
       person AS (SELECT response_id,avg(mean) AS mean FROM area GROUP BY 1)
-      SELECT round(avg(mean)*20,1) AS score FROM person''', [ids, MIN_RESPONSES]).fetchone()
+      SELECT round(avg(mean)*20,1) AS score FROM person''', params).fetchone()
     return float(row['score']) if row['score'] is not None else None
 
 
@@ -183,10 +178,6 @@ def manage_dto(row, day):
 def managed(conn, survey):
     return manage_dto(conn.execute(LIST+' WHERE s.id=%(id)s', {'id': survey['id'], 'month': survey['survey_month']}).fetchone(),
                       today())
-
-
-def published(dto):
-    return dto['status'] == 'CLOSED' and dto['responses'] >= MIN_RESPONSES
 
 
 def audit(conn, survey_id, before, after, reason, user):
@@ -260,8 +251,6 @@ def update_survey(survey_id: int, body: SurveyUpdate, user=Depends(manager, scop
                   conn=Depends(connection, scope='function')):
     before = locked_version(conn, survey_id, body.expectedVersion)
     check_period(before['survey_month'], body)
-    if published(managed(conn, before)):  # 다시 열면 공개된 결과와의 차이로 새 응답을 알 수 있다
-        raise HTTPException(409, '결과가 공개된 조사는 기간을 바꿀 수 없습니다.')
     after = conn.execute('''UPDATE dc.counsel_survey SET opens_on=%s,closes_on=%s,version=version+1
       WHERE id=%s RETURNING *''', (body.opensOn, body.closesOn, survey_id)).fetchone()
     audit(conn, survey_id, before, after, '상담 만족도 조사 기간 변경', user)
@@ -281,12 +270,9 @@ def delete_survey(survey_id: int, expectedVersion: int = Query(ge=1), user=Depen
 
 @router.get('/counsel-surveys/{survey_id}/stats')
 def survey_stats(survey_id: int, user=Depends(manager, scope='function'), conn=Depends(connection, scope='function')):
-    """문항별 평균·분포, 영역·전체 평균, 의견 목록. 누가 응답했는지는 주지 않는다. 공개 전이면 참여 수만 준다."""
-    survey = survey_or_404(conn, survey_id, 'FOR UPDATE')  # 진행 중인 제출을 기다린다(score_100 과 같은 이유)
-    dto = managed(conn, survey)
-    dto = {**dto, 'published': published(dto), 'minResponses': MIN_RESPONSES}
-    if not dto['published']:
-        return {**dto, 'score': None, 'total': score_summary([]), 'areas': [], 'comments': []}
+    """문항별 평균·분포, 영역·전체 평균, 의견 목록. 누가 응답했는지는 주지 않는다."""
+    # 읽는 동안 제출·삭제를 잠깐 막아 인원·분포·점수가 같은 시점의 값이 되게 한다.
+    survey = survey_or_404(conn, survey_id, 'FOR UPDATE')
     scores, texts = {}, {}
     # 응답 id 는 무작위라 이 순서에서 제출 순서를 알 수 없다.
     for row in conn.execute('''SELECT a.item_code,a.value,a.text_value FROM dc.counsel_survey_response r
@@ -308,5 +294,5 @@ def survey_stats(survey_id: int, user=Depends(manager, scope='function'), conn=D
         if items:
             areas.append({'key': area['key'], 'label': area['label'], 'items': items, **score_summary(values)})
             every += values
-    return {**dto, 'score': score_100(conn, 's.id=%s', [survey_id]),
+    return {**managed(conn, survey), 'score': score_100(conn, 's.id=%s', [survey_id]),
             'total': score_summary(every), 'areas': areas, 'comments': comments}

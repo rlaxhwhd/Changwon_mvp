@@ -1,4 +1,4 @@
-"""월별 상담 만족도 조사(236) — 실제 커밋을 하는 독립 연결로 제출·기간 변경·삭제·결과 공개 경쟁을 본다. *_test DB 전용."""
+"""월별 상담 만족도 조사(236) — 실제 커밋을 하는 독립 연결로 제출·기간 변경·삭제 경쟁을 본다. *_test DB 전용."""
 from concurrent.futures import ThreadPoolExecutor, TimeoutError as Pending
 from datetime import date
 import threading
@@ -25,7 +25,6 @@ def connect(**options):
 def clock(monkeypatch):
     now = {'day': date(2032, 5, 20)}
     monkeypatch.setattr(counsel_surveys, 'today', lambda: now['day'])
-    monkeypatch.setattr(counsel_surveys, 'MIN_RESPONSES', 3)
     return now
 
 
@@ -97,19 +96,14 @@ def test_submit_that_waits_past_the_deadline_is_refused(client, survey, clock):
     assert result.status_code == 409
 
 
-@pytest.mark.parametrize('path', ['/api/v1/counsel-surveys/{id}/stats', '/api/v1/stats/kpi?from=2032-05-01&to=2032-05-31'])
-def test_results_wait_for_a_submit_that_crosses_the_deadline(client, survey, clock, path):
-    with connect(autocommit=True) as db:
-        others_respond(db, survey, SCALES)                          # 2명 — 세 번째가 자정을 넘겨 커밋한다
-        third = db.execute('SELECT intg_uid FROM dc.student WHERE intg_uid<>%s ORDER BY 1 OFFSET 2 LIMIT 1', (UID,)).fetchone()['intg_uid']
-    clock['day'] = date(2032, 6, 1)
+def test_results_are_read_at_one_point_in_time(client, survey):
+    """제출이 커밋되길 기다렸다가 읽어 인원·분포·점수가 어긋나지 않는다."""
+    body = while_locked('FOR SHARE', survey, lambda db: others_respond(db, survey, SCALES, 1),
+                        lambda: client.get(f'/api/v1/counsel-surveys/{survey}/stats', headers=headers(STAFF))).json()
+    assert (body['status'], body['responses'], body['total']['n'], body['score']) == ('OPEN', 1, 9, 80.0)
 
-    def third_submit(db):
-        db.execute('INSERT INTO dc.counsel_survey_participant VALUES(%s,%s,%s)', (survey, third, date(2032, 5, 31)))
-        response = db.execute('INSERT INTO dc.counsel_survey_response(survey_id) VALUES(%s) RETURNING id', (survey,)).fetchone()['id']
-        for code in SCALES:
-            db.execute('INSERT INTO dc.counsel_survey_answer(response_id,item_code,value) VALUES(%s,%s,4)', (response, code))
-    body = while_locked('FOR SHARE', survey, third_submit, lambda: client.get(path.format(id=survey), headers=headers(STAFF))).json()
-    score = body['score'] if 'score' in body else next(
-        i['value'] for g in body['groups'] for i in g['indicators'] if i['key'] == 'counsel_satisfaction')
-    assert score == 80.0
+
+def test_results_after_a_concurrent_delete_are_not_found(client, survey):
+    result = while_locked('FOR UPDATE', survey, lambda db: db.execute('DELETE FROM dc.counsel_survey WHERE id=%s', (survey,)),
+                          lambda: client.get(f'/api/v1/counsel-surveys/{survey}/stats', headers=headers(STAFF)))
+    assert result.status_code == 404

@@ -86,9 +86,7 @@ function ResultModal({ row, onClose }: { row: ManagedCounselSurvey; onClose: () 
     {stats && <div className="pss">
       <p className="csm-summary">대상 <b>{stats.targets}명</b> · 응답 <b>{stats.responses}명</b>
         {stats.score !== null && <> · 100점 환산 <b>{stats.score}점</b></>}</p>
-      {stats.published
-        ? <SatisfactionResult responses={stats.responses} stats={stats} />
-        : <p className="csm-hidden">마감한 뒤 응답이 {stats.minResponses}명 이상이면 점수와 의견을 볼 수 있습니다.</p>}
+      <SatisfactionResult responses={stats.responses} stats={stats} emptyNote="아직 제출된 응답이 없습니다." />
     </div>}
   </AdminModal>
 }

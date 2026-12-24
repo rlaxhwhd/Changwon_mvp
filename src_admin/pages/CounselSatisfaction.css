@@ -5,4 +5,3 @@
 .csm-actions { display: inline-flex; gap: 6px; }
 .csm-summary { margin: 0; font-size: 14px; color: var(--color-text-secondary); }
 .csm-summary b { color: var(--color-text); }
-.csm-hidden { margin: 0; padding: 24px; border-radius: var(--radius-md); background: var(--muted); font-size: 14px; }

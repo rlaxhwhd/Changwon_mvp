@@ -88,7 +88,7 @@ def test_status_follows_the_period(client, db):  # noqa: F811
     assert submit(client, closed['id']).status_code == 409
 
 
-def test_submit_once_and_answers_are_not_linked_to_the_student(client, db, monkeypatch):  # noqa: F811
+def test_submit_once_and_answers_are_not_linked_to_the_student(client, db):  # noqa: F811
     counseled(db, '2031-03-05')
     survey = create(client).json()
     form = client.get(f"/api/v1/my/counsel-surveys/{survey['id']}", headers=headers(STUDENT)).json()
@@ -102,32 +102,32 @@ def test_submit_once_and_answers_are_not_linked_to_the_student(client, db, monke
       WHERE table_schema='dc' AND table_name IN ('counsel_survey_response','counsel_survey_answer')''').fetchall()}
     assert columns == {'id', 'survey_id', 'response_id', 'item_group', 'item_code', 'value', 'text_value'}
     others_respond(db, survey['id'], SCALES)
-    stats = stats_of(client, survey)                                # 진행 중이면 참여 수만
-    assert (stats['responses'], stats['published'], stats['score'], stats['areas'], stats['comments']) == (3, False, None, [], [])
-    close(monkeypatch)
     stats = stats_of(client, survey)
-    assert (stats['responses'], stats['published'], stats['score'], stats['total']['avg']) == (3, True, 80.0, 4.0)
+    assert (stats['status'], stats['responses'], stats['score'], stats['total']['avg']) == ('OPEN', 3, 80.0, 4.0)
     assert [(a['label'], len(a['items'])) for a in stats['areas']] == [
         ('예약 만족도', 2), ('서비스 만족도', 2), ('대응 만족도', 3), ('사후관리 만족도', 2)]
     assert stats['comments'][0]['answers'] == ['친절했습니다']
     assert UID not in str(stats)
 
 
-def test_one_response_is_enough_to_show_results_and_lock_the_period(client, db, monkeypatch):  # noqa: F811
+def test_one_response_shows_results_while_open_and_the_period_can_still_change(client, db, monkeypatch):  # noqa: F811
     counseled(db, '2031-03-05')
     survey = create(client).json()
-    close(monkeypatch)
-    assert (stats_of(client, survey)['published'], stats_of(client, survey)['score']) == (False, None)
-    url, body = f"/api/v1/counsel-surveys/{survey['id']}", {'opensOn': '2031-03-01', 'closesOn': '2031-04-10'}
-    assert client.patch(url, headers=headers(STAFF), json={**body, 'expectedVersion': 1}).json()['status'] == 'OPEN'
-    assert client.patch(url, headers=headers(STAFF), json={**body, 'closesOn': '2031-03-31', 'expectedVersion': 2}).status_code == 200
+    stats = stats_of(client, survey)
+    assert (stats['responses'], stats['score'], stats['total']['avg']) == (0, None, None)
     others_respond(db, survey['id'], SCALES, 1)
     stats = stats_of(client, survey)
-    assert (stats['responses'], stats['published'], stats['score']) == (1, True, 80.0)
-    assert client.patch(url, headers=headers(STAFF), json={**body, 'expectedVersion': 3}).status_code == 409
+    assert (stats['status'], stats['responses'], stats['score']) == ('OPEN', 1, 80.0)
+    close(monkeypatch)
+    assert (stats_of(client, survey)['status'], stats_of(client, survey)['score']) == ('CLOSED', 80.0)
+    extended = client.patch(f"/api/v1/counsel-surveys/{survey['id']}", headers=headers(STAFF),
+                            json={'opensOn': '2031-03-01', 'closesOn': '2031-04-10', 'expectedVersion': 1})
+    assert (extended.status_code, extended.json()['status']) == (200, 'OPEN')
+    assert submit(client, survey['id']).status_code == 201          # 연장하면 다시 응답할 수 있다
+    assert stats_of(client, survey)['responses'] == 2
 
 
-def test_score_averages_areas_not_questions(client, db, monkeypatch):  # noqa: F811
+def test_score_averages_areas_not_questions(client, db):  # noqa: F811
     counseled(db, '2031-03-05')
     survey = create(client).json()
     # 대응(3문항)만 1점 — 문항 평균이면 73.3점, 영역 평균이면 (5+5+1+5)/4×20 = 80점.
@@ -138,8 +138,6 @@ def test_score_averages_areas_not_questions(client, db, monkeypatch):  # noqa: F
     def indicator(**params):
         body = client.get('/api/v1/stats/kpi', params={'from': '2031-03-15', 'to': '2031-03-20', **params}, headers=headers(STAFF)).json()
         return next(i for g in body['groups'] for i in g['indicators'] if i['key'] == 'counsel_satisfaction')
-    assert indicator()['value'] is None                             # 마감 전에는 KPI 에도 넣지 않는다
-    close(monkeypatch)
     # 문항의 영역을 나중에 바꿔도 등록 때 저장한 영역으로 계산한다.
     db.execute("UPDATE dc.code_item SET up_code='RESERVE' WHERE group_code='COUNSEL_SURVEY_ITEM' AND code='Q05'")
     assert stats_of(client, survey)['score'] == 80.0
@@ -194,12 +192,13 @@ def test_menus(db):  # noqa: F811
         ('stu-counsel.5', 'student'), ('counsel.12', 'career'), ('adm-counsel.satisfaction', 'AUTH0006')}
 
 
-def test_kpi_counts_only_the_surveys_it_locked(client, db, monkeypatch):  # noqa: F811
-    counseled(db, '2031-03-05')
-    survey = create(client).json()
-    assert submit(client, survey['id']).status_code == 201
-    others_respond(db, survey['id'], SCALES)
-    days = iter([date(2031, 3, 31)])                                # 잠글 때는 마지막 날, 그다음 자정이 지난다
-    monkeypatch.setattr(counsel_surveys, 'today', lambda: next(days, date(2031, 4, 1)))
-    assert counsel_surveys.score_100(db, 's.id=%s', [survey['id']]) is None
-    assert counsel_surveys.score_100(db, 's.id=%s', [survey['id']]) == 80.0
+def test_kpi_weighs_every_response_equally_within_the_months(client, db):  # noqa: F811
+    def kpi():
+        body = client.get('/api/v1/stats/kpi', params={'from': '2031-02-10', 'to': '2031-03-20'}, headers=headers(STAFF)).json()
+        return next(i['value'] for g in body['groups'] for i in g['indicators'] if i['key'] == 'counsel_satisfaction')
+    ids = {m: create(client, m, f'{m}-01', '2031-03-31').json()['id'] for m in ('2031-01', '2031-02', '2031-03')}
+    assert kpi() is None                                            # 응답 0명
+    others_respond(db, ids['2031-01'], {code: 1 for code in SCALES}, 1)  # 기간 밖
+    others_respond(db, ids['2031-02'], {code: 5 for code in SCALES}, 1)
+    others_respond(db, ids['2031-03'], {code: 2 for code in SCALES}, 2)
+    assert kpi() == 60.0                                            # (100+40+40)/3 — 조사별 평균이면 70

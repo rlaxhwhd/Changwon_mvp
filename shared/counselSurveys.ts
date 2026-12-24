@@ -1,4 +1,4 @@
-// 월별 상담 만족도 조사 — 정본은 서버(dc.counsel_survey*). 상태·대상 여부·집계·공개 여부는 서버가 판정한다.
+// 월별 상담 만족도 조사 — 정본은 서버(dc.counsel_survey*). 상태·대상 여부·집계는 서버가 판정한다.
 // 익명 조사다: 서버는 누가 냈는지와 무엇을 답했는지를 따로 저장하고, 제출한 답은 다시 내려주지 않는다.
 import { api } from './api'
 import type { SatisfactionStats, SurveyArea } from './surveyStore'
@@ -23,10 +23,7 @@ export interface MyCounselSurvey extends CounselSurveyBase {
 export interface MyCounselSurveyForm extends MyCounselSurvey { areas: SurveyArea[] }
 export interface ManagedCounselSurvey extends CounselSurveyBase { version: number; targets: number; responses: number }
 export interface CounselSurveyStats extends ManagedCounselSurvey, Pick<SatisfactionStats, 'total' | 'areas' | 'comments'> {
-  /** 마감했고 응답이 minResponses 명 이상 — 아니면 점수·의견 없이 참여 수만 온다 */
-  published: boolean
-  minResponses: number
-  /** 100점 환산(KPI 「상담 만족도」와 같은 식) */
+  /** 100점 환산(KPI 「상담 만족도」와 같은 식). 응답이 없으면 null */
   score: number | null
 }
 
